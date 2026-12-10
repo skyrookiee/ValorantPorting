@@ -314,6 +314,57 @@ internal static class MatrixExport
                 File.WriteAllText(path, JsonConvert.SerializeObject(scene, Formatting.Indented));
                 Console.WriteLine("WROTE " + path);
             }
+
+            // Phase 5 animated matrix: a real reload with the paired gun track. FP reload pairs with GN; TP UB/LB
+            // pairs with GNTP only when Riot authored one (otherwise no gun clip and the gun follows the hands).
+            var weapon = pair.Weapon;
+            var fpArm = await ExportIdle(provider, $"FP_Core_{weapon}_S0_Reload");
+            var gnReload = await ExportIdle(provider, $"GN_Core_{weapon}_S0_Reload");
+            if (fpArm != null && gnReload != null)
+            {
+                var steps = new List<object>
+                {
+                    new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["Data"] = agentData,
+                        ["Settings"] = new BlenderExportSettings { ReorientBones = true, FirstPersonCamera = true,
+                            SceneRole = "agent" } },
+                    new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["Data"] = gunData,
+                        ["Settings"] = new BlenderExportSettings { ReorientBones = false, SceneRole = "gun",
+                            SceneTarget = "agent:FP" } },
+                    new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["SceneTarget"] = "agent:FP",
+                        ["Data"] = new Dictionary<string, object> { ["Name"] = pair.Name + " FP Reload",
+                            ["Type"] = "Animation", ["AnimationPath"] = fpArm, ["GunAnimationPath"] = gnReload,
+                            ["Repeat"] = 1, ["Mode"] = "Replace" } },
+                };
+                var scene = new Dictionary<string, object> { ["AssetsRoot"] = Assets,
+                    ["Data"] = new Dictionary<string, object> { ["Name"] = pair.Name + " FP Reload", ["Type"] = "Scene", ["Steps"] = steps } };
+                var path = Path.Combine(OutDir, pair.Name + "_anim_fp.json");
+                File.WriteAllText(path, JsonConvert.SerializeObject(scene, Formatting.Indented));
+                Console.WriteLine("WROTE " + path);
+            }
+
+            var tpUpper = await ExportIdle(provider, $"TP_Core_{weapon}_S0_Reload_UB");
+            var tpLower = await ExportIdle(provider, $"TP_Core_{weapon}_S0_Reload_LB");
+            var gntpReload = await ExportIdle(provider, $"GNTP_Core_{weapon}_S0_Reload");
+            if (tpUpper != null && tpLower != null)
+            {
+                var animation = new Dictionary<string, object> { ["Name"] = pair.Name + " TP Reload", ["Type"] = "Animation",
+                    ["AnimationPath"] = tpLower, ["UpperAnimationPath"] = tpUpper, ["Repeat"] = 1, ["Mode"] = "Replace" };
+                if (gntpReload != null) animation["GunAnimationPath"] = gntpReload;
+                var steps = new List<object>
+                {
+                    new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["Data"] = agentData,
+                        ["Settings"] = new BlenderExportSettings { ReorientBones = true, SceneRole = "agent" } },
+                    new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["Data"] = gunData,
+                        ["Settings"] = new BlenderExportSettings { ReorientBones = false, SceneRole = "gun",
+                            SceneTarget = "agent:TP" } },
+                    new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["SceneTarget"] = "agent:TP", ["Data"] = animation },
+                };
+                var scene = new Dictionary<string, object> { ["AssetsRoot"] = Assets,
+                    ["Data"] = new Dictionary<string, object> { ["Name"] = pair.Name + " TP Reload", ["Type"] = "Scene", ["Steps"] = steps } };
+                var path = Path.Combine(OutDir, pair.Name + "_anim_tp.json");
+                File.WriteAllText(path, JsonConvert.SerializeObject(scene, Formatting.Indented));
+                Console.WriteLine("WROTE " + path + " gunPair=" + (gntpReload != null));
+            }
         }
         return 0;
     }
