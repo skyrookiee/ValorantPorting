@@ -55,16 +55,17 @@ public class BlenderService : SocketServiceBase
     public static void SendAnimation(string name, string psaPath, string? upperPsaPath = null, int repeat = 1,
         bool lowerLoops = false, bool upperLoops = false, IReadOnlyList<string>? sequencePaths = null,
         IReadOnlyList<AnimationSounds.Placed>? sounds = null, string? mode = null, AnimationExport.AdditiveInfo? additive = null,
-        SavedScenes.Animation? preset = null, IReadOnlyList<AgentEffects.Spawn>? effects = null) =>
+        SavedScenes.Animation? preset = null, IReadOnlyList<AgentEffects.Spawn>? effects = null, string? gunAnimationPath = null) =>
         SendMessage(JsonConvert.SerializeObject(AnimationMessage(name, psaPath, upperPsaPath, repeat, lowerLoops, upperLoops, sequencePaths,
-            sounds: sounds, mode: mode, additive: additive, preset: preset, effects: effects)));
+            sounds: sounds, mode: mode, additive: additive, preset: preset, effects: effects, gunAnimationPath: gunAnimationPath)));
 
     // sceneTarget: in a scene, which armature it goes on ("agent:TP", "agent:FP", "agent:CS" or "gun")
+    // gunAnimationPath: the GN clip the gun's own skeleton plays alongside a 1st person arm clip
     public static object AnimationMessage(string name, string psaPath, string? upperPsaPath = null, int repeat = 1,
         bool lowerLoops = false, bool upperLoops = false, IReadOnlyList<string>? sequencePaths = null, string? sceneTarget = null,
         IReadOnlyList<AnimationSounds.Placed>? sounds = null, string? mode = null, AnimationExport.AdditiveInfo? additive = null,
         SavedScenes.Animation? preset = null, double? chainBlend = null, double? chainCutFrame = null,
-        IReadOnlyList<AgentEffects.Spawn>? effects = null) => new
+        IReadOnlyList<AgentEffects.Spawn>? effects = null, string? gunAnimationPath = null) => new
     {
         AssetsRoot = App.AssetsFolder.FullName.Replace("\\", "/"),
         SceneTarget = sceneTarget,
@@ -72,6 +73,7 @@ public class BlenderService : SocketServiceBase
         {
             Name = name, Type = "Animation", AnimationPath = psaPath.Replace("\\", "/"),
             UpperAnimationPath = upperPsaPath?.Replace("\\", "/"),
+            GunAnimationPath = gunAnimationPath?.Replace("\\", "/"),
             Repeat = repeat, LowerLoops = lowerLoops, UpperLoops = upperLoops,
             Mode = mode ?? "Replace",
             // "Chain": the blend into it (seconds) and whether it starts at Blender's current frame, cutting the rest

@@ -9,11 +9,31 @@ using ValorantPorting.Export;
 using ValorantPorting.Export.Blender;
 using ValorantPorting.Services;
 using ValorantPorting.ViewModels;
+using ValorantPorting.Views.Controls;
 
 internal static class Program
 {
     private static async Task<int> Main()
     {
+        var args = Environment.GetCommandLineArgs();
+        if (args.Contains("pairnames"))
+        {
+            foreach (var action in new[] { "Equip", "Fire", "Reload" })
+            {
+                var fp = $"FP_Core_AK_S0_{action}";
+                Console.WriteLine($"{fp} -> {AnimationPairs.GunClipName(fp) ?? "none"}");
+            }
+            Console.WriteLine($"FP_Core_AK_S0_IdlePose -> {AnimationPairs.GunClipName("FP_Core_AK_S0_IdlePose") ?? "none"}");
+            Console.WriteLine($"TP_Core_AK_S0_Equip_UB -> {AnimationPairs.GunClipName("TP_Core_AK_S0_Equip_UB") ?? "none"}");
+            var folder = "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims";
+            var fpItem = new AnimationItem(folder + "/FP_Core_AK_S0_Reload", "FP_Core_AK_S0_Reload");
+            var gunItem = new AnimationItem(folder + "/GN_Core_AK_S0_Reload", "GN_Core_AK_S0_Reload");
+            var idleItem = new AnimationItem(folder + "/FP_Core_AK_S0_IdlePose", "FP_Core_AK_S0_IdlePose");
+            Console.WriteLine("Resolve FP_Core_AK_S0_Reload -> " + (AnimationPairs.GunClipFor(fpItem, new[] { gunItem })?.Name ?? "none"));
+            Console.WriteLine("Resolve FP_Core_AK_S0_IdlePose -> " + (AnimationPairs.GunClipFor(idleItem, new[] { gunItem })?.Name ?? "none"));
+            return 0;
+        }
+
         var outDir = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export";
         Directory.SetCurrentDirectory(outDir);
         Directory.CreateDirectory(Path.Combine(outDir, "Assets"));
