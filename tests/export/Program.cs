@@ -283,6 +283,109 @@ internal static class Program
             return 0;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("sequencecheck"))
+        {
+            static string Normalize(string path) => path.Replace("/Game/", "ShooterGame/Content/");
+            var candidates = new[]
+            {
+                "ShooterGame/Content/Characters/Phoenix/S0/CharSelect/Anims/CS_Phoenix_S0_CharSelect_Montage",
+                "ShooterGame/Content/Characters/Wushu/S0/CharSelect/Anims/CS_Wushu_S0_CharSelect_Montage",
+                "ShooterGame/Content/Characters/Sprinter/S0/CharSelect/Anims/CS_Sprinter_S0_CharSelect_Intro_Montage",
+            };
+            foreach (var package in candidates)
+            {
+                var name = package[(package.LastIndexOf('/') + 1)..];
+                var montageItem = new ValorantPorting.Views.Controls.AnimationItem(package, name);
+                var items = new List<ValorantPorting.Views.Controls.AnimationItem> { montageItem };
+                try
+                {
+                    var montage = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.Animation.UAnimMontage>(package + "." + name);
+                    if (montage == null) { Console.WriteLine("SEQUENCE_MISSING " + package); continue; }
+                    foreach (var clipPath in montage.SlotAnimTracks.SelectMany(t => t.AnimTrack?.AnimSegments ?? [])
+                                 .Select(s => s.AnimReference?.ResolvedObject?.GetPathName()).Where(p => p != null))
+                    {
+                        var normalized = Normalize(clipPath!);
+                        var dot = normalized.LastIndexOf('.');
+                        if (dot <= 0) continue;
+                        var clipPackage = normalized[..dot];
+                        var clipName = normalized[(dot + 1)..];
+                        items.Add(new ValorantPorting.Views.Controls.AnimationItem(clipPackage, clipName));
+                    }
+                    var classified = ValorantPorting.Export.AnimationMontages.Classify(vm.Provider, items);
+                    var sequence = classified.Sequences.TryGetValue(montageItem, out var clips);
+                    Console.WriteLine("SEQUENCE " + name + " montageClips=" + (clips?.Count ?? 0) +
+                                      " sequence=" + sequence + " hidden=" + classified.Hidden.Contains(montageItem));
+                    if (sequence)
+                    {
+                        foreach (var clip in clips!)
+                            Console.WriteLine("  SEQUENCE_CLIP " + clip.Name);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("SEQUENCE_ERROR " + name + " " + ex.Message);
+                }
+            }
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("sequenceexport"))
+        {
+            static string Normalize(string path) => path.Replace("/Game/", "ShooterGame/Content/");
+            var package = "ShooterGame/Content/Characters/Wushu/S0/CharSelect/Anims/CS_Wushu_S0_CharSelect_Montage";
+            var name = package[(package.LastIndexOf('/') + 1)..];
+            var montageItem = new AnimationItem(package, name);
+            var montage = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.Animation.UAnimMontage>(package + "." + name);
+            if (montage == null) { Console.WriteLine("SEQUENCE_MISSING " + package); return 2; }
+            var clips = new List<AnimationItem>();
+            foreach (var clipPath in montage.SlotAnimTracks.SelectMany(t => t.AnimTrack?.AnimSegments ?? [])
+                         .Select(s => s.AnimReference?.ResolvedObject?.GetPathName()).Where(p => p != null))
+            {
+                var normalized = Normalize(clipPath!);
+                var dot = normalized.LastIndexOf('.');
+                if (dot <= 0) continue;
+                clips.Add(new AnimationItem(normalized[..dot], normalized[(dot + 1)..]));
+            }
+            var paths = new List<string>();
+            foreach (var clip in clips.DistinctBy(c => c.ObjectPath))
+            {
+                var psa = await ValorantPorting.Export.AnimationExport.ExportPsa(clip);
+                Console.WriteLine("SEQUENCE_PSA " + clip.Name + " " + (psa ?? "null"));
+                if (psa == null) return 3;
+                paths.Add(psa);
+            }
+            var baseScene = Path.Combine(outDir, "matrix", "Jett_VandalGold_anim_tp.json");
+            var root = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(baseScene));
+            var steps = (Newtonsoft.Json.Linq.JArray)root["Data"]!["Steps"]!;
+            var kept = new Newtonsoft.Json.Linq.JArray();
+            foreach (var step in steps)
+            {
+                var type = step["Data"]?["Type"]?.ToString();
+                if (type is "Character" or "Weapon") kept.Add(step.DeepClone());
+            }
+            var sequenceName = "Wushu CharSelect Sequence";
+            kept.Add(Newtonsoft.Json.Linq.JObject.FromObject(new Dictionary<string, object?>
+            {
+                ["AssetsRoot"] = App.AssetsFolder.FullName,
+                ["Data"] = new Dictionary<string, object?>
+                {
+                    ["Name"] = sequenceName,
+                    ["Type"] = "Animation",
+                    ["AnimationPath"] = paths[0],
+                    ["SequencePaths"] = paths,
+                    ["Repeat"] = 1,
+                    ["Mode"] = "Replace",
+                },
+                ["Settings"] = new Dictionary<string, object?> { ["SceneTarget"] = "agent:TP" },
+            }));
+            root["Data"]!["Name"] = sequenceName;
+            root["Data"]!["Steps"] = kept;
+            var scenePath = Path.Combine(outDir, "matrix", "Sequence_Wushu_CharSelect_tp.json");
+            File.WriteAllText(scenePath, root.ToString(Newtonsoft.Json.Formatting.Indented));
+            Console.WriteLine("SEQUENCE_SCENE " + scenePath);
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("animregistry"))
         {
             var registry = vm.AssetDataBuffers.Where(a => a is not null).ToList();
