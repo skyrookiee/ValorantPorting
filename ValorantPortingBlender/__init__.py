@@ -774,54 +774,81 @@ def face_like_rig(child, rig, bone, offset=None):
     child.matrix_basis = (rest_bone @ constraint.inverse_matrix).inverted() @ wanted
 
 
-# The 1P viewmodel FOV, not the gameplay world FOV. The Kingdom viewer's runtime camera reports
-# 43.383 degrees vertical at 16:9, i.e. 70.53 degrees horizontal; the 103-degree world camera is a
-# different camera and makes the gun/arms look wrong in previews.
-FIRST_PERSON_FOV = 70.53
+# The gameplay world/viewmodel FOV: a 103-degree horizontal camera. The Kingdom Archives model viewer uses a
+# different, narrower model-viewer camera (43.383 degrees vertical at 16:9, ~70.53 horizontal); keep both. Comparing a
+# 103-degree gameplay frame with the 43-degree model-viewer frame is not a like-for-like test.
+FIRST_PERSON_FOV = 103.0
+# Model-viewer camera extracted from the Kingdom Archives runtime WebGL view matrix (vertical FOV, 16:9).
+REFERENCE_VIEWER_FOV = 43.383
 
 
 def add_first_person_camera(objects, collection):
-    """A camera where the player's eyes are: the 1st person arms' "Camera" bone, looking forward, with the game's field
-    of view. It follows the bone, so animations that move the view (inspects, equips) move the camera too."""
+    """Two cameras on the 1st person arms' "Camera" bone, both following it as animations move the view:
+    - "1st person camera": the gameplay view (103-degree horizontal), where the gun should look like in game.
+    - "Reference viewer (1P)": the Kingdom Archives model-viewer view (43.383 vertical, ~70.53 horizontal),
+      for like-for-like comparison with its reference screenshots."""
     rigs = [o for o in objects if o is not None and o.type == 'ARMATURE' and "Camera" in o.data.bones]
     rig = next((o for o in rigs if o.name.upper().startswith("FP_")), rigs[0] if rigs else None)
     if rig is None:
         Log.warning("No 1st person arms with a Camera bone; no camera added")
         return None
-    data = bpy.data.cameras.new("1st person camera")
-    data.sensor_fit = 'HORIZONTAL'
-    data.angle = math.radians(FIRST_PERSON_FOV)
-    data.clip_start = 0.01  # the arms are a few cm from the eyes
-    camera = bpy.data.objects.new("1st person camera", data)
-    collection.objects.link(camera)
-    # at rest the bone is at eye height and the arms point along +X; the camera looks along +X, up +Z
-    rest = rig.matrix_world @ rig.data.bones["Camera"].matrix_local
-    camera.matrix_world = Matrix.Translation(rest.translation) @ Euler((math.pi / 2, 0, -math.pi / 2)).to_matrix().to_4x4()
-    constraint = camera.constraints.new('CHILD_OF')
-    constraint.name = "Valorant Porting camera"
-    constraint.target = rig
-    constraint.subtarget = "Camera"
-    constraint.inverse_matrix = rest.inverted()  # rest pose = where it was placed; the bone's motion moves it
+
+    # a re-sent scene/agent must not leave the previous preview cameras behind (name.001, name.002, ...)
+    for name in ("1st person camera", "Reference viewer (1P)"):
+        old = bpy.data.objects.get(name)
+        if old is not None and old.type == 'CAMERA':
+            bpy.data.objects.remove(old, do_unlink=True)
+
+    def camera(name, angle, fit):
+        data = bpy.data.cameras.new(name)
+        data.sensor_fit = fit
+        data.angle = math.radians(angle)
+        data.clip_start = 0.01  # the arms are a few cm from the eyes
+        obj = bpy.data.objects.new(name, data)
+        collection.objects.link(obj)
+        # at rest the bone is at eye height and the arms point along +X; the camera looks along +X, up +Z
+        rest = rig.matrix_world @ rig.data.bones["Camera"].matrix_local
+        obj.matrix_world = Matrix.Translation(rest.translation) @ Euler((math.pi / 2, 0, -math.pi / 2)).to_matrix().to_4x4()
+        constraint = obj.constraints.new('CHILD_OF')
+        constraint.name = "Valorant Porting camera"
+        constraint.target = rig
+        constraint.subtarget = "Camera"
+        constraint.inverse_matrix = rest.inverted()  # rest pose = where it was placed; the bone's motion moves it
+        return obj
+
+    camera_gameplay = camera("1st person camera", FIRST_PERSON_FOV, 'HORIZONTAL')
+    reference = camera("Reference viewer (1P)", REFERENCE_VIEWER_FOV, 'VERTICAL')
     if bpy.context.scene.camera is None:
-        bpy.context.scene.camera = camera
-    Log.information(f"Added a 1st person camera on {rig.name}")
-    return camera
+        bpy.context.scene.camera = camera_gameplay
+    Log.information(f"Added gameplay and reference-viewer cameras on {rig.name}")
+    return camera_gameplay
 
 
 def remove_disabled_sections(mesh_object, sections):
     """Deletes the faces of mesh sections the game never draws (Unreal "disabled" sections, e.g. the body part a cloth
-    piece replaces); drawn, they cover the real surface with stray texture. The .psk has one material slot per section."""
-    if not sections or mesh_object is None or mesh_object.type != 'MESH':
+    piece replaces); drawn, they cover the real surface with stray texture. The .psk has one material slot per section.
+    A scene exported before the exporter marked the outline shells can still name no disabled section: the
+    "HiddenOutline" stencil shells are always hidden (they are outline-only, never in the normal pass)."""
+    if mesh_object is None or mesh_object.type != 'MESH':
+        return
+    disabled = set(sections or [])
+    outline = {i for i, slot in enumerate(mesh_object.material_slots)
+               if slot.material is not None and "hiddenoutline" in slot.material.name.lower()}
+    disabled |= outline
+    if not disabled:
         return
     import bmesh
     bm = bmesh.new()
     bm.from_mesh(mesh_object.data)
-    doomed = [f for f in bm.faces if f.material_index in set(sections)]
+    doomed = [f for f in bm.faces if f.material_index in disabled]
     if doomed:
         bmesh.ops.delete(bm, geom=doomed, context='FACES')
         bm.to_mesh(mesh_object.data)
         mesh_object.data.update()
     bm.free()
+    if outline:
+        Log.information(f"Removed {len(doomed)} face(s) of {len(outline)} HiddenOutline shell section(s) from "
+                        f"{mesh_object.name}")
 
 
 def add_iridescence(nodes, links, shader, material_data):
@@ -2814,8 +2841,6 @@ def import_response(response, holder=None, use_selection=True):
                 "Mesh": mesh
             })
 
-            remove_disabled_sections(mesh, part.get("DisabledSections") or [])
-
             for material in part.get("Materials"):
                 index = material.get("SlotIndex")
                 if len(mesh.material_slots) > index:
@@ -2829,6 +2854,10 @@ def import_response(response, holder=None, use_selection=True):
                 index = style_material.get("SlotIndex")
                 if len(mesh.material_slots) > index:
                     import_material(mesh.material_slots.values()[index], style_material, import_type)
+
+            # after the materials are assigned: a stale scene may name no disabled section, but the imported
+            # HiddenOutline shells are still identified by their material names
+            remove_disabled_sections(mesh, part.get("DisabledSections") or [])
 
             # ability props: a section with no material in the files (Fade's Haunt orb body; the game draws it with
             # effects) takes the prop's own material instead of plain white

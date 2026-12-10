@@ -25,8 +25,9 @@ This is a community-updated fork of [Ka1serM/ValorantPorting](https://github.com
   "jett dash"): listen, save as .wav, or put them on Blender's timeline.
 - **Animation sounds**: animations that make sounds in game (equips, reloads, inspects, ability casts) bring them into
   Blender's Video Sequencer, each at its moment.
-- **1st person camera**: exporting an agent's 1st person arms can add a camera at the player's eyes, with Valorant's
-  field of view, that follows the animations.
+- **1st person cameras**: exporting an agent's 1st person arms adds `1st person camera` (gameplay, 103° horizontal)
+  and `Reference viewer (1P)` (Kingdom Archives model-viewer, 43.383° vertical), both on the `Camera` bone and
+  following the animations. The game's `HiddenOutline` stencil shells are removed so the real glove/sleeve shows.
 - **Maps tab** (experimental): exports a whole map (USD) and imports it into Blender with Valorant's environment
   shaders rebuilt (two-layer blends, tints, painted vertex colors), the map's sun and a sky light.
 - **Abilities tab**: ability models (Skye's dog, Raze's Boom Bot and grenade, Killjoy's turret, ...) with their in-game
