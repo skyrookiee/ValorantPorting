@@ -24,7 +24,10 @@ Mappings: local UsmapGen mapping for the installed 13.11 executable
 > the left hand on top. The pak mesh keeps `R_WeaponPoint`: measured on the real idle, 1P barrel dot 0.995, right
 > 7.0 cm, left 3.3 cm; 3P barrel dot 0.995, right 9.2 cm, left 14.0 cm. A scene also hides the unused FP/TP/CS
 > models, so a gun preview shows **one agent**, not two. The fixture's assets are actually **AK Hellfire**, not
-> Primordium; that name/asset mismatch is still open.
+> Primordium; that name/asset mismatch is still open. See `docs/PAK_ASSET_AUDIT.md` for the full side-by-side
+> GLB-versus-pak audit: our FP bone/idle/gun world transforms match the Kingdom GLBs to millimetres; the visible
+> differences are the preview camera, the gun skin, the missing `GN_Core_AK_S0_*` gun animations and the
+> `HiddenOutline` FP sections.
 
 ## First-person gameplay reference (2026-12-10)
 

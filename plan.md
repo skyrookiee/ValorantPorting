@@ -38,9 +38,14 @@ parents the camera to the `Camera` bone with offset `(0,1,0)` and FOV `43.383`, 
 rolls the left hand on top of the gun. The pak mesh uses `R_WeaponPoint`. We have not yet implemented the separate
 gun animation track or the viewer's camera for previews; those are the next gaps.
 
-Remaining work: verify equip/reload/inspect/fire frame-by-frame against gameplay; solve the 1P viewmodel camera
-(the current preview camera sits inside the shoulder/sleeve mesh, unlike the game); identify the game's per-section
-1P visibility; restore the magazine/gun animation; fix the fixture name/asset mismatch; reinstall the add-on.
+Full asset audit: `docs/PAK_ASSET_AUDIT.md`. It proves the FP skeleton, idle pose and gun world transform in our
+pak scene match the Kingdom Archives GLBs to millimetres. The remaining visual differences are the preview camera
+(43.383-degree model-viewer view versus the 103-degree gameplay view), the fixture using Hellfire instead of the
+default Vandal, missing `GN_Core_AK_S0_*` gun animation tracks, and the FP mesh's `HiddenOutline` sections.
+
+Remaining work: add the reference-viewer camera; use the default Vandal fixture; pair FP arm + GN gun clips;
+hide the `HiddenOutline` sections; use the 3P UB+LB animation pairs; fix the fixture name/asset mismatch; reinstall
+the add-on.
 The old status table and its "0.0000" contacts are retained only as history below.
 
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire

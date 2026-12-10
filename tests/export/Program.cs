@@ -119,6 +119,7 @@ internal static class Program
                          "ShooterGame/Content/Characters/Cashew/S0/1P/Models/FP_Cashew_S0_Skelmesh",
                          "ShooterGame/Content/Characters/Cashew/S0/1P/Models/FP_Cashew_S0_Skelmesh_Skeleton",
                          "ShooterGame/Content/Equippables/Guns/_Core/Models/GN_Core_Skeleton",
+                         "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/Models/GN_AK_S0_Skelmesh",
                          "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/Models/GN_AK_Hellfire_Skelmesh",
                      })
             {
@@ -129,6 +130,7 @@ internal static class Program
                     Console.WriteLine("  EXPORT " + export.Name + " :: " + export.ExportType);
                     if (export is CUE4Parse.UE4.Assets.Exports.Animation.USkeleton skeleton)
                     {
+                        Console.WriteLine("    BONECOUNT " + skeleton.BoneCount);
                         var refs = skeleton.ReferenceSkeleton;
                         for (var i = 0; i < refs.FinalRefBoneInfo.Length; i++)
                         {
@@ -146,7 +148,8 @@ internal static class Program
                     }
                     if (export is CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMesh mesh)
                     {
-                        Console.WriteLine("    SKELETON " + (mesh.Skeleton?.Name ?? "null"));
+                        Console.WriteLine("    SKELETON " + (mesh.Skeleton?.Name ?? "null") +
+                                          " refbones=" + (mesh.ReferenceSkeleton?.FinalRefBoneInfo.Length ?? -1));
                         foreach (var socket in mesh.Sockets.Select(s => s?.Load()).OfType<CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMeshSocket>())
                             Console.WriteLine($"    MESHSOCKET {socket.SocketName.Text} bone={socket.BoneName.Text} " +
                                               $"loc={socket.RelativeLocation} rot={socket.RelativeRotation} scale={socket.RelativeScale}");
@@ -223,6 +226,13 @@ internal static class Program
                 ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_GunDownPose", "FP_Core_AK_S0_GunDownPose"),
                 ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/TP_Core_AK_S0_IdlePose_UB", "TP_Core_AK_S0_IdlePose_UB"),
                 ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/TP_Core_AK_UB_AimOffset", "TP_Core_AK_UB_AimOffset"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/GN_Core_AK_S0_Equip", "GN_Core_AK_S0_Equip"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/GN_Core_AK_S0_Fire", "GN_Core_AK_S0_Fire"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/GN_Core_AK_S0_Reload", "GN_Core_AK_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Equip", "FP_Core_AK_S0_Equip"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Reload", "FP_Core_AK_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Fire", "FP_Core_AK_S0_Fire"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Inspect", "FP_Core_AK_S0_Inspect"),
             };
             foreach (var (package, name) in items)
             {

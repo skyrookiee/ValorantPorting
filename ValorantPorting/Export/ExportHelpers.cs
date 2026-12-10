@@ -642,7 +642,16 @@ public static class ExportHelpers
         AddSectionMaterials(exportPart, convertedMesh.LODs[0].Sections, section => convertedMesh.GetMaterial(section)?.Material);
         if (skeletalMesh.LODModels?.FirstOrDefault()?.Sections is { } sourceSections && sourceSections.Length == exportPart.SectionMaterialSlots.Count)
             for (var i = 0; i < sourceSections.Length; i++)
-                if (sourceSections[i].bDisabled) exportPart.DisabledSections.Add(i);
+            {
+                // The game's "HiddenOutline" shells are stencil/outline-only and are not drawn in the normal pass
+                // (Kingdom's FP GLB has only the five visible materials). Leave them out of the imported mesh.
+                var materialName = convertedMesh.LODs[0].Sections.Length > i
+                    ? convertedMesh.GetMaterial(convertedMesh.LODs[0].Sections[i])?.Material?.Name
+                    : null;
+                if (sourceSections[i].bDisabled ||
+                    (materialName?.Contains("HiddenOutline", StringComparison.OrdinalIgnoreCase) ?? false))
+                    exportPart.DisabledSections.Add(i);
+            }
         exportParts.Add(exportPart);
         return exportParts.Count - 1;
     }
