@@ -345,8 +345,10 @@ public static class AgentGlow
             if (index < 0) return;
             parts[index].Part = "UltProp";
             parts[index].AttachToBone = new PartBoneAttachment(prop.Bone, prop.Offset, FRotator.ZeroRotator, FVector.OneVector);
-            if (AppVM.CUE4ParseVM.Provider.TryLoadPackageObject(prop.Material, out UMaterialInstanceConstant material))
-                ExportHelpers.OverrideMaterials([material], parts[index]);
+            if (AppVM.CUE4ParseVM.Provider.TryLoadPackageObject(prop.Material,
+                    out CUE4Parse.UE4.Assets.Exports.UObject materialObject) &&
+                materialObject is UMaterialInterface material)
+                ExportHelpers.OverrideMaterial(material, parts[index]);
         }
         catch (Exception)
         {

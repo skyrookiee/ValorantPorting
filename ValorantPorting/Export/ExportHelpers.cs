@@ -260,6 +260,16 @@ public static class ExportHelpers
             var index = Mesh(mesh, exportParts);
             if (index < 0) return;
             var part = exportParts[index];
+            // A few skins' silencer/scope attachment classes carry no material list; the level's list still has
+            // Silencer_* or Scope_* (Luger Edge2, Doublesniper Spirit2). Use that namesake instead of exporting
+            // the attachment with no material slots.
+            if (materials is not { Length: > 0 })
+            {
+                var keyword = socket.Equals("Barrel", StringComparison.OrdinalIgnoreCase) ? "Silencer" : "Scope";
+                var namesake = levelTuple.Item2.FirstOrDefault(m =>
+                    m != null && m.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+                if (namesake != null) materials = [namesake];
+            }
             gun.Attatchments.Add(new ExportAttatchment { BoneName = socket, AttatchmentName = part.MeshName });
             OverrideMaterials(materials, part);
             if (style == null) return;
@@ -286,11 +296,64 @@ public static class ExportHelpers
         ["Barrel"] = ("1p Mesh", ["1p MaterialOverrides", "1p Material Overrides"], "3p MaterialOverrides")
     };
 
+    // Levels and Chromas are hard class arrays on most skins but soft-class arrays on others (melee). Resolve both
+    // so a soft level's SkinAttachment, mesh and materials are not silently skipped.
+    private static object? RawProperty(UObject? source, string name) =>
+        source?.Properties.FirstOrDefault(p => p.Name.Text == name)?.Tag?.GenericValue;
+
+    private static UBlueprintGeneratedClass[] LoadClassArray(UObject? source, string name)
+    {
+        if (source == null) return [];
+        var result = new List<UBlueprintGeneratedClass>();
+        if (RawProperty(source, name) is UBlueprintGeneratedClass[] hard) result.AddRange(hard.Where(c => c != null));
+        if (RawProperty(source, name) is CUE4Parse.UE4.Assets.Objects.UScriptArray array &&
+            array?.Properties is { Count: > 0 } properties)
+        {
+            foreach (var property in properties)
+            {
+                var value = property?.GenericValue;
+                if (value is UBlueprintGeneratedClass direct) { result.Add(direct); continue; }
+                if (value is CUE4Parse.UE4.Objects.UObject.FPackageIndex index &&
+                    index.Load() is UBlueprintGeneratedClass indexed) { result.Add(indexed); continue; }
+                if (value is FSoftObjectPath soft && soft.TryLoad(AppVM.CUE4ParseVM.Provider, out UBlueprintGeneratedClass loaded))
+                    result.Add(loaded);
+            }
+        }
+        return result.Distinct().ToArray();
+    }
+
+    // CUE4Parse exposes some MaterialOverrides properties as UScriptArray (melee level skins do this), which the
+    // typed GetInherited<UMaterialInstanceConstant[]> does not unwrap. Read the elements explicitly in that case.
+    private static UMaterialInstanceConstant[] MaterialsOf(UObject? source, string name)
+    {
+        if (source == null) return [];
+        if (RawProperty(source, name) is UMaterialInstanceConstant[] typed && typed is { Length: > 0 }) return typed;
+        if (RawProperty(source, name) is CUE4Parse.UE4.Assets.Objects.UScriptArray array &&
+            array?.Properties is { Count: > 0 } properties)
+        {
+            var result = new List<UMaterialInstanceConstant>();
+            foreach (var property in properties)
+            {
+                var value = property?.GenericValue;
+                if (value is UMaterialInstanceConstant material) { result.Add(material); continue; }
+                if (value is CUE4Parse.UE4.Objects.UObject.FPackageIndex index &&
+                    index.Load() is UMaterialInstanceConstant indexed) result.Add(indexed);
+            }
+            return result.ToArray();
+        }
+        return [];
+    }
+
     private static UMaterialInstanceConstant[] FirstMaterialList(UObject? source, params string[] names)
     {
         if (source == null) return [];
         foreach (var name in names)
-            if (GetInherited<UMaterialInstanceConstant[]>(source, name) is { Length: > 0 } list) return list;
+        {
+            var list = GetInherited<UMaterialInstanceConstant[]>(source, name);
+            if (list is { Length: > 0 }) return list;
+            list = MaterialsOf(source, name);
+            if (list.Length > 0) return list;
+        }
         return [];
     }
 
@@ -411,7 +474,7 @@ public static class ExportHelpers
         UMaterialInstanceConstant[] highestMagMaterialUsed = { };
         UStaticMesh highestMagMeshUsed = null;
         //
-        var levels = mainAsset.GetOrDefault("Levels", Array.Empty<UBlueprintGeneratedClass>());
+        var levels = LoadClassArray(mainAsset, "Levels");
         for (var i = 0; i < levels.Length && (upToLevel is null || i <= upToLevel); i++)
         {
             // Riot's Levels/Chromas arrays contain null holes on some skins (Carbine Lore, Raygun, SOL, ...).
@@ -420,8 +483,12 @@ public static class ExportHelpers
             if (activeO is null) continue;
             var cdoLo = activeO.ClassDefaultObject?.Load();
             if (cdoLo is null) continue;
-            UBlueprintGeneratedClass localUob;
-            if (cdoLo.TryGetValue(out localUob, "SkinAttachment"))
+            UBlueprintGeneratedClass localUob = null;
+            var skinAttachment = RawProperty(cdoLo, "SkinAttachment");
+            if (skinAttachment is UBlueprintGeneratedClass hardSkin) localUob = hardSkin;
+            else if (skinAttachment is FSoftObjectPath softSkin)
+                softSkin.TryLoad(AppVM.CUE4ParseVM.Provider, out localUob);
+            if (localUob != null)
             {
                 var ready = localUob.ClassDefaultObject.Load();
                 ready.TryGetValue(out USkeletalMesh cosmeticMesh, "Weapon 1P Cosmetic");
@@ -542,10 +609,10 @@ public static class ExportHelpers
                     ? (cosmeticMesh ?? actualWeaponMesh ?? newMesh)
                     : (actualWeaponMesh ?? newMesh ?? cosmeticMesh);
                 if (localMeshUsed != null) highestMeshUsed = localMeshUsed;
-                ready.TryGetValue(out UMaterialInstanceConstant[] localMatUsed, "1p MaterialOverrides");
-                if (localMatUsed != null) highestWeapMaterialUsed = localMatUsed;
-                ready.TryGetValue(out UMaterialInstanceConstant[] magOverrides, "1pMagazine MaterialOverrides");
-                if (magOverrides != null) highestMagMaterialUsed = magOverrides;
+                var localMatUsed = MaterialsOf(ready, "1p MaterialOverrides");
+                if (localMatUsed.Length > 0) highestWeapMaterialUsed = localMatUsed;
+                var magOverrides = MaterialsOf(ready, "1pMagazine MaterialOverrides");
+                if (magOverrides.Length > 0) highestMagMaterialUsed = magOverrides;
                 ready.TryGetValue(out UStaticMesh magMesh, "Magazine 1P", "SpeedLoader");
                 if (magMesh != null) highestMagMeshUsed = magMesh;
             }
@@ -566,8 +633,39 @@ public static class ExportHelpers
             {
                 var loadedEquippable = localEqippable.ClassDefaultObject.Load();
                 if (loadedEquippable.TryGetValue(out UObject objectReturn, "Mesh1P") &&
-                    objectReturn.TryGetValue(out USkeletalMesh skeletalMesh, "SkeletalMesh"))
+                    GetInherited<USkeletalMesh>(objectReturn, "SkeletalMesh") is { } skeletalMesh)
                     return skeletalMesh;
+            }
+        }
+
+        // Some base weapons (e.g. every LeverSniper skin) set WeaponMesh1P's SkeletalMesh in the blueprint
+        // construction graph, not in the serialized component. Fall back to the family's S0 1P mesh under the
+        // equippable's folder: .../Leversniper/S0/1P/Models/GN_Leversniper_S0_Skelmesh.
+        var equippablePath = equippable?.Owner?.Name ?? equippable?.GetPathName();
+        if (equippablePath is not null)
+        {
+            if (equippablePath.StartsWith("/Game/", StringComparison.OrdinalIgnoreCase))
+                equippablePath = "ShooterGame/Content/" + equippablePath["/Game/".Length..];
+            var slash = equippablePath.LastIndexOf('/');
+            if (slash > 0)
+            {
+                var familyFolder = equippablePath[..slash];
+                var candidate = AppVM.CUE4ParseVM.Provider.Files.Keys
+                    .Where(p => p.StartsWith(familyFolder + "/", StringComparison.OrdinalIgnoreCase) &&
+                                p.Contains("/S0/1P/Models/", StringComparison.OrdinalIgnoreCase) &&
+                                p.EndsWith("_Skelmesh.uasset", StringComparison.OrdinalIgnoreCase) &&
+                                !p.Contains("Scope", StringComparison.OrdinalIgnoreCase) &&
+                                !p.Contains("Magazine", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(p => Path.GetFileName(p).StartsWith("GN_", StringComparison.OrdinalIgnoreCase))
+                    .ThenBy(p => p.Length)
+                    .FirstOrDefault();
+                if (candidate is not null)
+                {
+                    var package = candidate[..^".uasset".Length];
+                    var meshName = package[(package.LastIndexOf('/') + 1)..];
+                    if (AppVM.CUE4ParseVM.Provider.TryLoadPackageObject($"{package}.{meshName}", out USkeletalMesh baseMesh))
+                        return baseMesh;
+                }
             }
         }
         return null;
@@ -745,6 +843,22 @@ public static class ExportHelpers
 
     // Applies materials to the sections whose own material has the same name apart from a chroma/3P suffix
     // (e.g. "Scope_MI" <- "Scope_v2_MI"), for lists whose slot order doesn't match the mesh.
+    // One direct material override (no slot list), for props whose material is a plain UMaterialInterface.
+    public static void OverrideMaterial(UMaterialInterface? material, ExportPart part)
+    {
+        if (material is null) return;
+        try
+        {
+            var exportMaterial = new ExportMaterial { MaterialName = material.Name, SlotIndex = 0 };
+            DescribeMaterial(material, exportMaterial);
+            part.OverrideMaterials.Add(exportMaterial);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warning($"Skipped a prop material due to an error: {ex.Message}");
+        }
+    }
+
     public static void OverrideMaterialsByName(IEnumerable<UMaterialInstanceConstant?> candidates, ExportPart part)
     {
         var byName = new Dictionary<string, UMaterialInstanceConstant>();

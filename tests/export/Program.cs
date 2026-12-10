@@ -145,6 +145,18 @@ internal static class Program
             return 0;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("listexports"))
+        {
+            var packages = Environment.GetCommandLineArgs().SkipWhile(a => a != "listexports").Skip(1).ToList();
+            foreach (var package in packages)
+            {
+                Console.WriteLine("LISTEXPORTS " + package);
+                foreach (var export in vm.Provider.LoadPackageObjects(package))
+                    Console.WriteLine("  " + export.Name + " :: " + export.ExportType);
+            }
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("dumpasset"))
         {
             var objectPaths = Environment.GetCommandLineArgs().SkipWhile(a => a != "dumpasset").Skip(1).ToList();
@@ -167,7 +179,31 @@ internal static class Program
                         null => "null",
                         _ => value.ToString() ?? "null",
                     };
-                    Console.WriteLine("  PROP " + property.Name.Text + " = " + text);
+                    Console.WriteLine("  PROP " + property.Name.Text + " = " + text +
+                                      " [CLR " + (value?.GetType().FullName ?? "null") + "]");
+                    if (value is System.Collections.IEnumerable items and not string)
+                    {
+                        var itemIndex = 0;
+                        foreach (var item in items)
+                        {
+                            Console.WriteLine("    ITEM " + itemIndex++ + " " +
+                                              (item is UObject objItem ? objItem.Name + " :: " + objItem.ExportType : item?.ToString() ?? "null"));
+                        }
+                    }
+                    else if (value is CUE4Parse.UE4.Assets.Objects.UScriptArray scriptArray)
+                    {
+                        var itemIndex = 0;
+                        foreach (var item in scriptArray.Properties)
+                        {
+                            var itemValue = item?.GenericValue;
+                            Console.WriteLine("    ITEM " + itemIndex++ + " " +
+                                              (itemValue is UObject objItem ? objItem.Name + " :: " + objItem.ExportType :
+                                               itemValue is CUE4Parse.UE4.Objects.UObject.FPackageIndex index
+                                                   ? index.Name + " :: " + (index.Load()?.ExportType ?? "unloaded")
+                                                   :
+                                               itemValue?.ToString() ?? "null"));
+                        }
+                    }
                 }
             }
             return 0;
@@ -567,7 +603,8 @@ internal static class Program
                         new ExportChoices(null, ECharacterModels.All), cdo);
                     var parts = exportData.Parts;
                     var meshes = parts.Count(p => !string.IsNullOrEmpty(p.MeshPath));
-                    var materials = parts.Sum(p => p.Materials.Count(m => !string.IsNullOrEmpty(m.MaterialPath)));
+                    var materials = parts.Sum(p => p.Materials.Concat(p.OverrideMaterials).Concat(p.StyleMaterials)
+                        .Count(m => !string.IsNullOrEmpty(m.MaterialPath)));
                     var passed = parts.Count > 0 && meshes == parts.Count && materials > 0;
                     Console.WriteLine("SKINPROBE " + (passed ? "PASS" : "FAIL") + " " + (cdo.Name ?? skinPath) +
                                       " parts=" + parts.Count + " meshes=" + meshes + " materials=" + materials +
@@ -575,7 +612,7 @@ internal static class Program
                     if (!passed)
                         foreach (var part in parts)
                             Console.WriteLine("  PART " + part.MeshName + " path=" + (part.MeshPath ?? "null") +
-                                              " materials=" + part.Materials.Count);
+                                              " materials=" + (part.Materials.Count + part.OverrideMaterials.Count + part.StyleMaterials.Count));
                 }
                 catch (Exception ex)
                 {
@@ -583,6 +620,139 @@ internal static class Program
                 }
             }
             return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("agentaudit"))
+        {
+            var agents = ValorantPorting.Export.AssetCatalog.Characters(vm.AssetDataBuffers);
+            var failures = new List<string>();
+            int ok = 0, fp = 0, tp = 0;
+            foreach (var agentPath in agents)
+            {
+                Console.WriteLine("AGENTAUDIT " + agentPath);
+                try
+                {
+                    var cls = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(agentPath + "_C");
+                    var agentCdo = cls?.ClassDefaultObject.Load();
+                    if (agentCdo == null) { failures.Add(agentPath + "|load"); continue; }
+                    var characterObject = agentCdo.GetOrDefault<UObject>("Character");
+                    var character = characterObject is CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass characterClass
+                        ? characterClass.ClassDefaultObject.Load() : characterObject;
+                    if (character == null) { failures.Add(agentPath + "|character"); continue; }
+                    var agentData = ValorantPorting.Export.ExportData.Create(character, EAssetType.Character, agentCdo,
+                        new ExportChoices(null, ECharacterModels.FirstPerson | ECharacterModels.ThirdPerson), agentCdo).GetAwaiter().GetResult();
+                    if (agentData.Parts.Count == 0) { failures.Add(agentPath + "|no-parts"); continue; }
+                    foreach (var part in agentData.Parts)
+                    {
+                        if (string.IsNullOrEmpty(part.MeshPath)) { failures.Add(agentPath + "|mesh:" + part.MeshName); continue; }
+                        var materials = part.Materials.Concat(part.OverrideMaterials).Concat(part.StyleMaterials).ToList();
+                        if (materials.Count == 0) { failures.Add(agentPath + "|no-materials:" + part.MeshName); continue; }
+                        foreach (var material in materials)
+                            if (string.IsNullOrEmpty(material.MaterialPath)) failures.Add(agentPath + "|material:" + material.MaterialName);
+                        if (part.MeshName.StartsWith("FP_", StringComparison.OrdinalIgnoreCase)) fp++;
+                        if (part.MeshName.StartsWith("TP_", StringComparison.OrdinalIgnoreCase)) tp++;
+                    }
+                    ok++;
+                }
+                catch (Exception ex) { failures.Add(agentPath + "|" + ex.Message); }
+            }
+            Console.WriteLine("AGENTAUDIT_TOTAL agents=" + agents.Count + " ok=" + ok + " fp_parts=" + fp + " tp_parts=" + tp +
+                              " failures=" + failures.Count);
+            foreach (var failure in failures.Take(30)) Console.WriteLine("AGENTAUDIT_FAIL " + failure);
+            File.WriteAllLines(Path.Combine(outDir, "agentaudit-failures.txt"), failures);
+            return failures.Count == 0 ? 0 : 1;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("exportaudit"))
+        {
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "exportaudit").Skip(1).ToList();
+            var baseOnly = terms.RemoveAll(t => t.Equals("base", StringComparison.OrdinalIgnoreCase)) > 0;
+            var range = terms.FirstOrDefault(t => t.Contains(':') && t.Split(':') is { Length: 2 } parts &&
+                                                  int.TryParse(parts[0], out _) && int.TryParse(parts[1], out _));
+            terms.RemoveAll(t => t == range);
+            var skins = ValorantPorting.Export.AssetCatalog.WeaponSkins(vm.AssetDataBuffers)
+                .Where(p => terms.Count == 0 || terms.Any(t => p.Contains(t, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (range is not null)
+            {
+                var parts = range.Split(':');
+                var start = Math.Max(0, int.Parse(parts[0]));
+                var end = Math.Min(skins.Count, int.Parse(parts[1]));
+                skins = skins.Skip(start).Take(Math.Max(0, end - start)).ToList();
+            }
+            var failures = new List<string>();
+            int exports = 0, skinsOk = 0, levels = 0, chromas = 0;
+            static string? Validate(UObject cdo, UObject? style, int? level, string label)
+            {
+                try
+                {
+                    var data = ValorantPorting.Export.ExportData.Create(cdo, EAssetType.Weapon, style,
+                        new ExportChoices(level, ECharacterModels.All), cdo).GetAwaiter().GetResult();
+                    if (data.Parts.Count == 0) return label + "|no-parts";
+                    foreach (var part in data.Parts)
+                    {
+                        if (string.IsNullOrEmpty(part.MeshPath)) return label + "|mesh:" + part.MeshName;
+                        var materials = part.Materials.Concat(part.OverrideMaterials).Concat(part.StyleMaterials).ToList();
+                        if (materials.Count == 0) return label + "|no-materials:" + part.MeshName;
+                        foreach (var material in materials)
+                            if (string.IsNullOrEmpty(material.MaterialPath))
+                                return label + "|material:" + material.MaterialName;
+                    }
+                    return null;
+                }
+                catch (Exception ex) { return label + "|" + ex.Message; }
+            }
+
+            var index = 0;
+            foreach (var skinPath in skins)
+            {
+                index++;
+                try
+                {
+                    var cls = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(skinPath + "_C");
+                    var cdo = cls?.ClassDefaultObject.Load();
+                    if (cdo == null) { failures.Add(skinPath + "|skin-load"); continue; }
+                    var levelsArray = cdo.GetOrDefault("Levels", Array.Empty<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>());
+                    var chromasArray = cdo.GetOrDefault("Chromas", Array.Empty<UObject>());
+                    var standard = chromasArray.FirstOrDefault(c => c is CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass &&
+                                                                   c.Name.Contains("Standard", StringComparison.OrdinalIgnoreCase))
+                                   ?? chromasArray.FirstOrDefault(c => c is CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass);
+                    var maxLevel = Array.FindLastIndex(levelsArray, l => l != null);
+                    Console.WriteLine("EXPORTAUDIT_SKIN " + index + "/" + skins.Count + " " + skinPath);
+                    // every skin: standard chroma at its max level
+                    var error = Validate(cdo, standard, maxLevel >= 0 ? maxLevel : null, skinPath + "|base");
+                    exports++;
+                    if (error != null) failures.Add(error); else skinsOk++;
+                    if (!baseOnly)
+                    {
+                        // every registered level, standard chroma
+                        for (var i = 0; i < levelsArray.Length; i++)
+                        {
+                            if (levelsArray[i] == null) continue;
+                            levels++;
+                            error = Validate(cdo, standard, i, skinPath + "|level" + (i + 1));
+                            exports++;
+                            if (error != null) failures.Add(error);
+                        }
+                        // every registered chroma, max level
+                        foreach (var chroma in chromasArray)
+                        {
+                            if (chroma is not CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass) continue;
+                            chromas++;
+                            error = Validate(cdo, chroma, maxLevel >= 0 ? maxLevel : null, skinPath + "|" + chroma.Name);
+                            exports++;
+                            if (error != null) failures.Add(error);
+                        }
+                    }
+                }
+                catch (Exception ex) { failures.Add(skinPath + "|skin|" + ex.Message); }
+                if (index % 50 == 0)
+                    Console.WriteLine("EXPORTAUDIT_PROGRESS skins=" + index + "/" + skins.Count + " exports=" + exports + " failures=" + failures.Count);
+            }
+            Console.WriteLine("EXPORTAUDIT_TOTAL skins=" + skins.Count + " skins_ok=" + skinsOk + " levels=" + levels +
+                              " chromas=" + chromas + " exports=" + exports + " failures=" + failures.Count);
+            foreach (var failure in failures.Take(40)) Console.WriteLine("EXPORTAUDIT_FAIL " + failure);
+            File.WriteAllLines(Path.Combine(outDir, "exportaudit-failures.txt"), failures);
+            return failures.Count == 0 ? 0 : 1;
         }
 
         if (Environment.GetCommandLineArgs().Contains("skindebug"))

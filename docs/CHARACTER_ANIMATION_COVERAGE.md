@@ -12,13 +12,15 @@ dotnet run --project tests/export/GoldExport.csproj -c Release -- charload
 dotnet run --project tests/export/GoldExport.csproj -c Release -- charvisibility
 dotnet run --project tests/export/GoldExport.csproj -c Release -- filtercheck
 dotnet run --project tests/export/GoldExport.csproj -c Release -- skinrefs
+dotnet run --project tests/export/GoldExport.csproj -c Release -- exportaudit
 ```
 
 `charcount` writes `%TEMP%\opencode\gold-export\char-anim-files.txt`; `charload` loads every package and writes
 `char-anims.tsv`; `charvisibility` calls the app's own `AnimationCatalog.Build` and verifies each sequence survives
-the montage/non-animation filter; `filtercheck` verifies the per-agent filter includes shared `_Core_` clips and
-excludes other agents; `skinrefs` loads every registered weapon skin, level and chroma through
-`AssetCatalog.WeaponSkins` and reports any pak reference that does not resolve.
+the montage/non-animation filter; `filtercheck` verifies the per-agent and per-gun filters; `skinrefs` loads every
+registered weapon skin, level and chroma through `AssetCatalog.WeaponSkins` and reports any pak reference that does
+not resolve; `exportaudit` runs the app's actual `ExportData.Create` for every skin, non-null level and non-null
+chroma and checks that every part has a mesh and materials.
 
 ## Result (2026-12-11)
 
@@ -72,6 +74,37 @@ SKINPROBE PASS AssaultRifle_AK_Standard parts=3 meshes=3 materials=4  (default V
 SKINPROBE PASS BasePistol_Standard     parts=2 meshes=2 materials=3  (default Ghost)
 ```
 
+## Full export validation
+
+`exportaudit base` runs the app's `ExportData.Create` on the max level + Standard chroma of **every registered skin**:
+
+```text
+EXPORTAUDIT_TOTAL skins=1443 skins_ok=1443 failures=0
+```
+
+The required full level/chroma sample (all 20 base families' Standard skins + Hellfire Gold + the previously broken
+Carbine Lore, PumpShotgun AirSquad, BoltSniper SOL, Melee Haunted, Luger Edge2 and Doublesniper Spirit2) exports
+every non-null level and chroma:
+
+```text
+EXPORTAUDIT_TOTAL skins=28 skins_ok=28 levels=41 chromas=42 exports=111 failures=0
+```
+
+`agentaudit` runs the same app export path on every unique agent:
+
+```text
+AGENTAUDIT_TOTAL agents=30 ok=30 fp_parts=31 tp_parts=31 failures=0
+```
+
+These passes required real exporter fixes:
+- soft `Levels` / `Chromas` / `SkinAttachment` references are resolved (melee skins previously lost their level
+  mesh and materials);
+- base weapons whose `WeaponMesh1P` is built in the blueprint graph fall back to the family's
+  `S0/1P/Models/GN_<family>_S0_Skelmesh` (all 53 LeverSniper skins);
+- silencer/scope attachments without their own material list use the level's `Silencer_*`/`Scope_*` namesake
+  (Luger Edge2, Doublesniper Spirit2);
+- the audit counts `Materials`, `OverrideMaterials` and `StyleMaterials` (Blender applies all three).
+
 ## Per-agent filter fix
 
 `MainViewModel.AnimationMatchesFilter` previously required `_Core_` in the **name** to share core clips with an
@@ -101,3 +134,7 @@ is right-hand-only, so its left target is reported, not failed. The strict audit
 values over 50 mm (the stale generic-upper Judge scene measured 1.26 m).
 
 Scene folder: `%TEMP%\opencode\gold-export\matrix\*_loco_*.json`.
+
+All **40 family idle scenes** (20 families × FP/TP) pass socket + barrel + one visible role; minimum barrel is
+**0.9989** (`Family_Sidearms_AutoPistol_fp`). Snipers show their authored 278 mm left-target value while their
+trigger-to-finger distance is 24 mm, the same as their normal idle. Evidence: `family-idle-summary.json`.
