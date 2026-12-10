@@ -55,6 +55,39 @@ internal static class Program
             return 2;
         }
 
+        if (args.Contains("tejoagent"))
+        {
+            var primary = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(
+                "ShooterGame/Content/Characters/Cashew/Cashew_PrimaryAsset.Cashew_PrimaryAsset_C");
+            var dataAsset = primary?.ClassDefaultObject.Load();
+            var characterClass = dataAsset?.GetOrDefault<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>("Character");
+            var main = characterClass?.ClassDefaultObject.Load();
+            if (main == null)
+            {
+                Console.WriteLine("TEJO_MISSING");
+                return 2;
+            }
+
+            var tejoData = await ExportData.Create(main, EAssetType.Character, null,
+                new ExportChoices(0, ECharacterModels.All), dataAsset);
+            tejoData.Name = "Tejo";
+            var tejoSettings = new BlenderExportSettings
+            {
+                ReorientBones = true,
+                FirstPersonCamera = true,
+                SceneRole = "agent",
+                AnimationFilterKey = "character|Characters/Cashew/|Tejo"
+            };
+            var tejoMessage = BlenderService.ExportMessage(tejoData, tejoSettings);
+            var tejoPath = Path.Combine(@"C:\Users\WH04M1\AppData\Local\Temp\opencode\tejo-vandal-default", "tejo-agent.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(tejoPath));
+            await File.WriteAllTextAsync(tejoPath, JsonConvert.SerializeObject(tejoMessage));
+            Console.WriteLine("TEJO_AGENT " + tejoPath);
+            foreach (var part in tejoData.Parts)
+                Console.WriteLine("TEJO_PART " + part.MeshName + " disabled=[" + string.Join(",", part.DisabledSections) + "]");
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("defaultvandal"))
         {
             var primary = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(

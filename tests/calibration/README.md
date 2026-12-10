@@ -1,6 +1,6 @@
 # Weapon/agent calibration harness
 
-Phase 0/2 of `plan.md`: measure whether a gun and its animations are actually placed like the game before
+Phase 0/1/2 of `plan.md`: measure whether a gun and its animations are actually placed like the game before
 changing code.
 
 ## Real-pak audit (2026-12-11)
@@ -42,6 +42,31 @@ Measured on Tejo + default Vandal (Blender 5.2): 1P idle left target 0.8 µm, ba
 `*` equip/reload intentionally tilt the gun; only fire is asserted against the camera. The trigger number is the
 authored pak/viewer hold measured to the finger segment; the old `<3 cm` figure came from the removed IK
 calibration, which moved the gun and hands. Do not reintroduce that.
+
+### Phase 1 cameras and FP sections
+
+`audit_scene.py` also reports both cameras and the number of HiddenOutline faces. A valid FP scene has:
+
+```json
+"cameras": {
+  "gameplay":  { "name": "1st person camera", "sensor_fit": "HORIZONTAL", "angle_deg": 103.0, "parent": "Camera" },
+  "reference": { "name": "Reference viewer (1P)", "sensor_fit": "VERTICAL", "angle_deg": 43.383, "parent": "Camera" }
+},
+"hidden_outline_faces": 0
+```
+
+Render the like-for-like pair with:
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python "F:\ValorantPorting\tests\calibration\render_reference_viewer.py" -- `
+  --scene "F:\tests\Tejo_Default_Vandal\scene.json" `
+  --anim "...\FP_Core_AK_S0_IdlePose.psa" `
+  --out "F:\tests\Tejo_Default_Vandal\previews\phase1"
+```
+
+It writes `Reference_viewer_1P.png` and `1st_person_camera.png`, and fails if any HiddenOutline face remains.
+The fixture's five outline shells are 15,980 faces (37,284 -> 21,304); the real black glove/dark sleeve is visible.
 
 ## Run
 

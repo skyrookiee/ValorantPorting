@@ -99,6 +99,48 @@ def integer_frames(action):
     return range(int(math.floor(start)), int(math.ceil(end)) + 1)
 
 
+def camera_report():
+    """The two 1P cameras: the gameplay view and the Kingdom model-viewer view, both on the Camera bone."""
+    gameplay = bpy.data.objects.get("1st person camera")
+    reference = bpy.data.objects.get("Reference viewer (1P)")
+
+    def spec(camera):
+        if camera is None:
+            return None
+        parent = next((c for c in camera.constraints if c.type == 'CHILD_OF'), None)
+        return {
+            "name": camera.name,
+            "sensor_fit": camera.data.sensor_fit,
+            "angle_deg": math.degrees(camera.data.angle),
+            "parent": parent.subtarget if parent is not None else None,
+        }
+
+    return {"gameplay": spec(gameplay), "reference": spec(reference)}
+
+
+def camera_checks(cameras):
+    gameplay, reference = cameras.get("gameplay"), cameras.get("reference")
+    checks = [
+        ("gameplay camera", gameplay is not None and gameplay["sensor_fit"] == "HORIZONTAL" and
+         abs(gameplay["angle_deg"] - 103.0) < 0.05 and gameplay["parent"] == "Camera"),
+        ("reference viewer camera", reference is not None and reference["sensor_fit"] == "VERTICAL" and
+         abs(reference["angle_deg"] - 43.383) < 0.05 and reference["parent"] == "Camera"),
+    ]
+    return checks
+
+
+def hidden_outline_faces():
+    """Faces still drawn from Cashew-style HiddenOutline stencil shells (must be 0 in a normal preview)."""
+    mesh = next((o for o in bpy.data.objects
+                 if o.type == "MESH" and o.name.startswith("FP_")), None)
+    if mesh is None:
+        return None, None
+    outline = {i for i, slot in enumerate(mesh.material_slots)
+               if slot.material is not None and "hiddenoutline" in slot.material.name.lower()}
+    faces = sum(1 for poly in mesh.data.polygons if poly.material_index in outline)
+    return len(mesh.data.polygons), faces
+
+
 def audit_pairs(args, vp, scene_data):
     """Apply each FP arm clip and its matching GN gun clip through the app's own message path, then sample every
     frame: the authored hand targets, the barrel while firing, and the gun parts' own local motion."""
@@ -130,7 +172,11 @@ def audit_pairs(args, vp, scene_data):
         print("AUDIT_FAIL gun socket", socket, "expected R_WeaponPoint")
         return 1
 
-    results, passed = [], True
+    cameras = camera_report()
+    preview_checks = camera_checks(cameras)
+    fp_faces, hidden_faces = hidden_outline_faces()
+    preview_checks.append(("hidden outline removed", hidden_faces == 0))
+    results, passed = [], all(ok for _, ok in preview_checks)
     for spec in manifest.get("actions") or []:
         name = spec["name"]
         arm_path = clip_path(spec["fp"], assets)
@@ -226,6 +272,10 @@ def audit_pairs(args, vp, scene_data):
         "socket": socket,
         "visible_agents": visible,
         "pairs": args.pairs,
+        "cameras": cameras,
+        "fp_mesh_faces": fp_faces,
+        "hidden_outline_faces": hidden_faces,
+        "preview_checks": [{"name": n, "passed": c} for n, c in preview_checks],
         "actions": results,
         "passed": passed,
     }
@@ -303,6 +353,12 @@ def main():
         print("AUDIT_FAIL gun socket", socket, "expected R_WeaponPoint")
         return 1
 
+    cameras = camera_report() if args.view == "fp" else None
+    fp_faces, hidden_faces = hidden_outline_faces() if args.view == "fp" else (None, None)
+    preview_checks = camera_checks(cameras or {}) if args.view == "fp" else []
+    if args.view == "fp":
+        preview_checks.append(("hidden outline removed", hidden_faces == 0))
+
     if args.view == "fp":
         if not args.anim:
             print("AUDIT_FAIL --anim (FP arm clip) is required for fp")
@@ -341,7 +397,7 @@ def main():
         end = int(gun_action.frame_range[1]) if gun_action else 0
         sample_frames = sorted(set(sample_frames) | {0, end // 2, end})
 
-    checks = []
+    checks = list(preview_checks)
     records = []
     for frame in sample_frames:
         scene.frame_set(frame)
@@ -399,6 +455,10 @@ def main():
         "gun": gun.name,
         "socket": socket,
         "visible_agents": visible,
+        "cameras": cameras,
+        "fp_mesh_faces": fp_faces,
+        "hidden_outline_faces": hidden_faces,
+        "preview_checks": [{"name": n, "passed": c} for n, c in preview_checks],
         "animations": {"fp": args.anim, "upper": args.upper, "lower": args.lower, "gun": args.gun_anim},
         "records": records,
         "gun_motion_m": gun_motion,
