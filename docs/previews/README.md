@@ -3,7 +3,7 @@
 `contact_sheet.png` is the labeled overview of the current preview set. The full-resolution PNGs and
 `manifest.json` are in `F:\tests\ValorantPorting_Previews_20261211\`.
 
-The set covers:
+The set covers 17 rendered cases:
 
 - default Vandal (Tejo FP idle/reload);
 - Hellfire Gold v3, Hellfire v1/Level 2 (Jett FP);
@@ -11,7 +11,9 @@ The set covers:
 - Spectre Acrylic v3, Ares Alien Level 1, Judge Cyberknight v3 (Tejo FP);
 - Sheriff Antares v3 (KAY/O FP);
 - Operator Dragon (Tejo FP);
-- Jett Vandal Gold TP idle and Tejo default Vandal TP reload.
+- Jett Vandal Gold TP idle and Tejo default Vandal TP reload;
+- Jett Vandal Gold FP walk, FP crouch-in and TP crouch-walk;
+- Tejo Judge TP jump.
 
 FP images use the Kingdom Archives reference-viewer camera (`Reference viewer (1P)`, 43.383° vertical on the
 `Camera` bone). TP images use a separate three-quarter bot camera. The scenes are the headless app exports under

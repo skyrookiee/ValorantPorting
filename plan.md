@@ -443,8 +443,8 @@ phases to execute now, one at a time.
     buddy `GN_Buddies_Charm_809` attaches to `Gun_Buddy` on the gun.
 - Remaining coverage: the matrix is representative (9 gun pairs + melee/buddy), not every skin/agent combination in
   the pak. Ability models are a separate prop path.
-- Previews: `C:\Users\WH04M1\AppData\Local\Temp\opencode\preview-set\` (13 labeled images + `contact_sheet.png` +
-  `manifest.json`); committed contact sheet in `docs/previews/`.
+- Previews: 17 labeled images + `contact_sheet.png` + `manifest.json`, including FP walk/crouch-in and TP
+  crouch-walk/jump; `F:\tests\ValorantPorting_Previews_20261211\` and the committed `docs/previews/contact_sheet.png`.
 
 ### Phase 6 - regression and docs
 
@@ -464,6 +464,11 @@ phases to execute now, one at a time.
     be rebuilt from the pak. The app refuses them with a warning instead of exporting a broken delta.
   - Character list: 10,727 packages, 10,128 animation assets, **8,847 visible, 0 sequences missing**; per-agent
     filter includes all `Characters/_Core` clips. Full evidence: `docs/CHARACTER_ANIMATION_COVERAGE.md`.
+  - Pak-wide skin references: **1,443 unique skins / 2,746 levels / 2,997 chromas** all resolve; 8 null levels and
+    3 null chromas are Riot data holes, now skipped by `ExportHelpers.GetHighestLevel` (Carbine Lore, AirSquad, SOL,
+    Haunted export cleanly). The app and audits share `AnimationCatalog` / `AssetCatalog`.
+  - Agent/gun animation selection is enforced per scene: `SceneAnimationFits` rejects another agent's arm/body
+    clip or another gun's `GN_`/`GNTP_` clip, when adding and when sending saved presets. `filtercheck` 14/14.
   - NLA is not used by design (Blender 5 action slots are); the matrix is representative of categories, not every
     pair of 1,443 skins × agents.
 

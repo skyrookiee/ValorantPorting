@@ -151,8 +151,42 @@ public partial class MainViewModel
             upper.IsLoop || lower.IsLoop ? RepeatCount : 1));
     }
 
+    // An agent or gun animation must match the scene's selected model; shared _Core_ clips pass for every agent.
+    private bool SceneAnimationFits(SceneAnimation animation)
+    {
+        var items = animation.Item is { } single ? new[] { single } : new[] { animation.Upper!, animation.Lower! };
+        foreach (var item in items)
+        {
+            var prefix = item.Name.Split('_')[0].ToUpperInvariant();
+            if (SceneAgent is { } agent && prefix is "FP" or "TP" or "CS")
+            {
+                var key = BuildAnimationFilterKey(EAssetType.Character, agent.Item) + "|" + prefix;
+                if (AnimationFilterOption.Parse(key) is not { } filter || !AnimationMatchesFilter(item, filter))
+                {
+                    MessageBox.Show($"\"{item.Name}\" is not one of {agent.Name}'s {prefix} animations.\n\n" +
+                                    "Pick it in the Animations tab while this agent is selected, or change the scene's agent.",
+                        "Animation does not match this agent", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return false;
+                }
+            }
+            if (SceneGun is { } gun && prefix is "GN" or "GNTP")
+            {
+                var key = BuildAnimationFilterKey(EAssetType.Weapon, gun.Item);
+                if (AnimationFilterOption.Parse(key) is not { } filter || !AnimationMatchesFilter(item, filter))
+                {
+                    MessageBox.Show($"\"{item.Name}\" is not a {gun.Name} gun animation.\n\n" +
+                                    "Pick it in the Animations tab while this gun is selected, or change the scene's gun.",
+                        "Animation does not match this gun", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private void PutInScene(SceneAnimation animation)
     {
+        if (!SceneAnimationFits(animation)) return;
         switch (animation.Model)
         {
             case "TP" or "FP" or "CS":
@@ -442,7 +476,8 @@ public partial class MainViewModel
                 if (saved is { Count: > 0 })
                 {
                     foreach (var step in saved)
-                        if (SceneAnimationOf(step.Animation) is { } animation && await AnimationMessage(animation, target, step) is { } message)
+                        if (SceneAnimationOf(step.Animation) is { } animation && SceneAnimationFits(animation) &&
+                            await AnimationMessage(animation, target, step) is { } message)
                             steps.Add(message);
                 }
                 else if (single is not null && await AnimationMessage(single, target) is { } message)

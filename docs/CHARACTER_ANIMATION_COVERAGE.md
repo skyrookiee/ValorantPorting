@@ -76,17 +76,26 @@ SKINPROBE PASS Melee_Haunted     parts=1 meshes=1 materials=2
 agent. That dropped older core clips such as `FP_Rifle_Idle`, `FP_Pistol_GunDown_Additive` and
 `FP_Grenade_Idle_Additive` (they live in `Characters/_Core/` but are not named `_Core_`). The filter now includes
 everything under `Characters/_Core/` for the matching view, while still excluding other agents' folders and
-weapon clips that do not contain `_Core_`. `filtercheck` passes 10/10 (shared FP/TP core clips included, other
-agents excluded, CS isolation kept).
+weapon clips that do not contain `_Core_`. `filtercheck` passes 14/14: shared FP/TP core clips included, other
+agents excluded, CS isolation kept, and a Vandal filter accepts only its own `GN_`/`GNTP_` clips (not Carbine's,
+not the FP arm clip).
+
+The scene builder also enforces this: `MainViewModel.SceneAnimationFits` rejects an agent animation that does not
+belong to the scene's agent and a gun animation that does not belong to the scene's gun, both when adding to the
+scene and when sending a saved preset. Agent, gun and ability animation slots stay separate.
 
 ## Locomotion scenes and previews
 
 The matrix now exports 78 locomotion scenes across the 9 agent/gun pairs (walk/run/jump/jump-land/crouch-in/
 crouch-out FP; crouch-walk/crouch-idle/jump/jump-land TP). 3P crouch uses the weapon-holding
-`TP_Core_<weapon>_S0_CrouchPose_UB` (or `Crouch_UB` for AK) over the crouch lower-body clip, and the weapon's own
-`CrouchWalk_E_UB/LB` pair when authored (HMG); the generic `TP_Core_CrouchWalkE_UB` is an unarmed pose and is not
-used. Families without a per-gun FP locomotion clip fall back to `FP_Core_Rifle_Run_Additive` /
-`FP_Core_Rifle_Jump` / `FP_Core_Rifle_JumpLand`. Tejo Judge crouch walk left target is **34.98 mm** (the stale
-generic-upper scene measured 1.26 m and was rejected by the strict audit).
+`TP_Core_<weapon>_S0_CrouchPose_UB` (or `Crouch_UB` for AK) over the generic `TP_Core_CrouchWalkE_LB` legs; the
+generic `TP_Core_CrouchWalkE_UB` is an unarmed pose and is not used. The weapon-specific `CrouchWalk_E_UB` clips
+are a different composition (HMG hands land 1.19 m from the gun target) and are not used as a full upper. Families
+without a per-gun FP locomotion clip fall back to `FP_Core_Rifle_Run_Additive` / `FP_Core_Rifle_Jump` /
+`FP_Core_Rifle_JumpLand`. Measured TP crouch-hold left targets: AK 14.76 mm, Phantom 35.8 mm, Judge 34.98 mm,
+Ares 1.96 mm, Spectre 0.04 mm. The Operator's 271 mm left-target value equals its TP idle (278 mm) because its
+gun's `Left_Hand_Target` bone is not at the hand; its trigger-to-finger distance is 24 mm, matching idle. Sheriff
+is right-hand-only, so its left target is reported, not failed. The strict audit rejects non-sidearm/non-sniper
+values over 50 mm (the stale generic-upper Judge scene measured 1.26 m).
 
 Scene folder: `%TEMP%\opencode\gold-export\matrix\*_loco_*.json`.

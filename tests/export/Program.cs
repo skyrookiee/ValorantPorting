@@ -145,6 +145,34 @@ internal static class Program
             return 0;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("dumpasset"))
+        {
+            var objectPaths = Environment.GetCommandLineArgs().SkipWhile(a => a != "dumpasset").Skip(1).ToList();
+            foreach (var objectPath in objectPaths)
+            {
+                Console.WriteLine("DUMPASSET " + objectPath);
+                var obj = vm.Provider.LoadPackageObject(objectPath);
+                if (obj is CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass cls)
+                    obj = cls.ClassDefaultObject.Load();
+                if (obj == null) { Console.WriteLine("  NULL"); continue; }
+                Console.WriteLine("  OBJECT " + obj.Name + " :: " + obj.ExportType);
+                foreach (var property in obj.Properties)
+                {
+                    var value = property.Tag?.GenericValue;
+                    var text = value switch
+                    {
+                        CUE4Parse.UE4.Objects.UObject.FPackageIndex index => index.Name ?? "null",
+                        CUE4Parse.UE4.Objects.UObject.FName name => name.Text,
+                        CUE4Parse.UE4.Objects.UObject.FSoftObjectPath softPath => softPath.AssetPathName.Text,
+                        null => "null",
+                        _ => value.ToString() ?? "null",
+                    };
+                    Console.WriteLine("  PROP " + property.Name.Text + " = " + text);
+                }
+            }
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("dumpweapon"))
         {
             void Describe(UObject? obj, string indent)
@@ -158,7 +186,7 @@ internal static class Program
                     {
                         CUE4Parse.UE4.Objects.UObject.FPackageIndex index => index.Name ?? "null",
                         CUE4Parse.UE4.Objects.UObject.FName name => name.Text,
-                        CUE4Parse.UE4.Objects.UObject.FSoftObjectPath path => path.AssetPathName.Text,
+                        CUE4Parse.UE4.Objects.UObject.FSoftObjectPath softPath => softPath.AssetPathName.Text,
                         null => "null",
                         _ => value.ToString() ?? "null"
                     };
@@ -176,7 +204,7 @@ internal static class Program
                             };
                             var valueText = mapValue?.GenericValue switch
                             {
-                                CUE4Parse.UE4.Objects.UObject.FSoftObjectPath path => path.AssetPathName.Text,
+                                CUE4Parse.UE4.Objects.UObject.FSoftObjectPath softPath => softPath.AssetPathName.Text,
                                 CUE4Parse.UE4.Objects.UObject.FPackageIndex index => index.Name ?? "null",
                                 CUE4Parse.UE4.Assets.Objects.FStructFallback fallback =>
                                     string.Join(",", fallback.Properties.Select(p => p.Name.Text + "=" + p.Tag?.GenericValue)),
@@ -347,6 +375,10 @@ internal static class Program
                 ("agent|Characters/Clay/|Raze|TP", Item("Characters/Wushu/S0/3P/Anims/TP_Wushu_S0_4_Walk_LB", "TP_Wushu_S0_4_Walk_LB"), false, "another agent's TP walk"),
                 ("agent|Characters/Clay/|Raze|CS", Item("Characters/Clay/S0/CharSelect/Anims/CS_Clay_S0_CharSelect_Idle", "CS_Clay_S0_CharSelect_Idle"), true, "own character-select idle"),
                 ("agent|Characters/Clay/|Raze|CS", Item("Characters/Wushu/S0/CharSelect/Anims/CS_Wushu_S0_Idle_Loop", "CS_Wushu_S0_Idle_Loop"), false, "another agent's character-select idle"),
+                ("weapon|Equippables/Guns/Rifles/AK/|Vandal", Item("Equippables/Guns/Rifles/AK/S0/1P/Anims/GN_Core_AK_S0_Reload", "GN_Core_AK_S0_Reload"), true, "Vandal's own 1P gun reload"),
+                ("weapon|Equippables/Guns/Rifles/AK/|Vandal", Item("Equippables/Guns/Rifles/AK/S0/3P/Anims/GNTP_Core_AK_S0_Reload", "GNTP_Core_AK_S0_Reload"), true, "Vandal's own 3P gun reload"),
+                ("weapon|Equippables/Guns/Rifles/AK/|Vandal", Item("Equippables/Guns/Rifles/Carbine/S0/1P/Anims/GN_Core_Carbine_S0_Reload", "GN_Core_Carbine_S0_Reload"), false, "another gun's 1P reload"),
+                ("weapon|Equippables/Guns/Rifles/AK/|Vandal", Item("Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Reload", "FP_Core_AK_S0_Reload"), false, "the agent's arm reload is not a gun clip"),
             };
             var failed = 0;
             foreach (var c in cases)
@@ -425,6 +457,20 @@ internal static class Program
                               " missingSequences=" + missingSequences.Count);
             foreach (var missing in missingSequences.Take(20)) Console.WriteLine("CHARVIS_MISSING " + missing);
             return missingSequences.Count == 0 ? 0 : 1;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("exportpsa"))
+        {
+            var names = Environment.GetCommandLineArgs().SkipWhile(a => a != "exportpsa").Skip(1).ToList();
+            foreach (var name in names)
+            {
+                if (ValorantPorting.Export.AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers)
+                        .FirstOrDefault(i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is not { } item)
+                { Console.WriteLine("EXPORTPSA_MISSING " + name); continue; }
+                var psa = await ValorantPorting.Export.AnimationExport.ExportPsa(item);
+                Console.WriteLine("EXPORTPSA " + name + " -> " + (psa ?? "null"));
+            }
+            return 0;
         }
 
         if (Environment.GetCommandLineArgs().Contains("additiveaudit"))

@@ -7,15 +7,17 @@ opening the WPF app. CUE4Parse stays read-only: the harness only loads packages 
 ## Build and run
 
 ```powershell
+dotnet build ValorantPorting/ValorantPorting.csproj -c Release
 dotnet build tests/export/GoldExport.csproj -c Release -o ValorantPorting/bin/Release/net10.0-windows
 # SkiaSharp native probing: copy the x64 native DLL beside the harness when it isn't already there
 Copy-Item -Force ValorantPorting/bin/Release/net10.0-windows/runtimes/win-x64/native/libSkiaSharp.dll ValorantPorting/bin/Release/net10.0-windows/libSkiaSharp.dll
 dotnet ValorantPorting/bin/Release/net10.0-windows/GoldExport.dll gold
 dotnet ValorantPorting/bin/Release/net10.0-windows/GoldExport.dll matrix
+dotnet ValorantPorting/bin/Release/net10.0-windows/GoldExport.dll families
 ```
 
 `gold` writes `%TEMP%\opencode\gold-export\gold-gun.json` (Primordium Vandal, Gold v3, level 4) and its Assets.
-`matrix` writes the 3-agent × 3-weapon scene JSONs and Assets to `%TEMP%\opencode\gold-export\matrix`.
+`matrix` writes the agent/gun idle, reload and 78 locomotion scenes to `%TEMP%\opencode\gold-export\matrix`.
 
 `list` and `listall` print package paths from the local install, used to find agent/weapon/chroma assets.
 

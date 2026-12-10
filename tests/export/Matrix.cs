@@ -588,18 +588,17 @@ internal static class MatrixExport
 
             if (tpUpperIdle is not null && tpLowerIdle is not null)
             {
-                // The generic TP_Core_CrouchWalk_UB is an unarmed crouch pose. Use the weapon's own crouch pose
-                // (Crouch_UB for AK, CrouchPose_UB for the other families) as the upper body, and the weapon's own
-                // crouch-walk pair when it exists (HMG), else the generic lower-body walk with that held upper.
+                // The generic TP_Core_CrouchWalk_UB is an unarmed pose. Use the weapon's own crouch hold
+                // (Crouch_UB for AK, CrouchPose_UB for the other families) as the static upper body over the
+                // generic crouch-walk legs. The weapon-specific CrouchWalk_*_UB clips are a different composition
+                // (HMG hands land 1.19 m from the gun target), so they are not used as a full upper here.
                 var crouchUpper = await ExportIdle(provider, $"TP_Core_{weapon}_S0_Crouch_UB")
                                   ?? await ExportIdle(provider, $"TP_Core_{weapon}_S0_CrouchPose_UB");
-                var crouchWalkUpper = await ExportIdle(provider, $"TP_Core_{weapon}_S0_CrouchWalk_E_UB") ?? crouchUpper;
-                var crouchWalkLower = await ExportIdle(provider, $"TP_Core_{weapon}_S0_CrouchWalk_E_LB")
-                                      ?? await ExportIdle(provider, "TP_Core_CrouchWalkE_LB");
-                if (crouchUpper is not null && crouchWalkUpper is not null && crouchWalkLower is not null)
+                var crouchWalkLower = await ExportIdle(provider, "TP_Core_CrouchWalkE_LB");
+                if (crouchUpper is not null && crouchWalkLower is not null)
                 {
                     var steps = new List<object> { AgentStep(false), GunStep("agent:TP") };
-                    steps.Add(AnimationStep(pair.Name + " TP Crouch Walk", crouchWalkLower, "agent:TP", upper: crouchWalkUpper));
+                    steps.Add(AnimationStep(pair.Name + " TP Crouch Walk", crouchWalkLower, "agent:TP", upper: crouchUpper));
                     WriteLoco("crouchwalk_tp", "TP Crouch Walk", steps);
                 }
                 var crouchIdleLower = await ExportIdle(provider, "TP_Core_CrouchIdle_LB");

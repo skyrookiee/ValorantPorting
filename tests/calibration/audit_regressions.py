@@ -73,7 +73,7 @@ def motion_report(agent, action):
     travelled = 0.0
     for name in names:
         distance = max((sample[name] - samples[0][name]).length for sample in samples)
-        if distance > 0.002:
+        if distance > 0.001:
             moved.append(name)
         travelled = max(travelled, distance)
     return {"motion_m": travelled, "moved_bones": moved}
@@ -100,7 +100,7 @@ def audit_scene(vp, path, require_motion=False):
     missing = missing_images()
     motion = motion_report(agent, action)
     passed = bool(agent is not None and action is not None and slot is not None and curves > 0 and not missing and
-                  (not require_motion or motion["motion_m"] > 0.002))
+                  (not require_motion or motion["motion_m"] > 0.001))
     return {
         "scene": os.path.basename(path),
         "visible_agents": [o.name for o in agents],

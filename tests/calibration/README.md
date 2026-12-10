@@ -126,7 +126,7 @@ dotnet run --project tests/export/GoldExport.csproj -c Release -- filtercheck
 Result: 10,727 character animation packages, 10,128 animation assets, all 8,531 sequences visible, **0 missing**.
 Walk 803 / CrouchWalk 92 / CrouchIdle 68 / CrouchIn 37 / Jump 183 / Run 859 visible. The matrix has 78 locomotion
 scenes (FP walk/run/jump/land/crouch-in/crouch-out, TP crouch-walk/crouch-idle/jump/land). The per-agent filter now
-keeps `Characters/_Core/` clips whose names lack `_Core_` (`filtercheck` 10/10). Evidence:
+keeps `Characters/_Core/` clips whose names lack `_Core_` (`filtercheck` 14/14). Evidence:
 `docs/CHARACTER_ANIMATION_COVERAGE.md`.
 
 ### Phase 3 material slots
@@ -157,7 +157,8 @@ It checks the material slots of the imported GN_* meshes, not just the JSON list
 
 Result: 18/18 animated scenes pass action-slot/curve/texture checks; the packed blend reopens with actions, used
 materials and packed images. Melee and buddy prop attachment pass 3/3. Additive check (`additivecheck`) resolves
-`TP_Core_Idle_UB` to `TP_Core_IdlePose_UB`.
+`TP_Core_Idle_UB` to `TP_Core_IdlePose_UB`. Run the locomotion set with
+`--pattern "*_loco_*.json" --motion` (78 scenes; the action must move a body/hand bone).
 
 ## Run
 
