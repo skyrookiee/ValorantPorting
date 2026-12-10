@@ -139,12 +139,18 @@ python tests/calibration/summarize_animations.py
 `FP_Core_<weapon>_S0_IdlePose` and `TP_Core_<weapon>_S0_IdlePose_UB` (+ shared `TP_Core_Idle_LB`), not the AK idle
 for every gun. The generated scenes are 9 agent/gun pairs × TP/FP.
 
-With `audit_scene.py --scene-anim --left-report --right-report`, 16/18 non-melee, non-buddy scenes pass the
-socket + barrel (≥0.98) checks. The Sheriff's authored idle measures 0.966 (1P) / 0.970 (3P); that is an open
+With `audit_scene.py --scene-anim --left-report --right-report`, 16/18 non-melee, non-buddy idle scenes pass the
+socket + barrel (≥0.98) check. The Sheriff's authored idle measures 0.966 (1P) / 0.970 (3P); that is an open
 sidearm acceptance item, not a socket failure. The Ares HMG has a large `Root → R_Weapon_HandTarget` distance
 (≈0.39 m) because its mesh root is behind the grip, while its trigger→finger is 39–52 mm and its left target is
-0.01–0.73 mm; the root metric is not universal. Melee and buddy are separate prop cases. Full animated matrix and
-renders remain Phase 5/6 work.
+0.01–0.73 mm; the root metric is not universal.
+
+The **animated** matrix (real reload tracks, `*_anim_fp.json` / `*_anim_tp.json`) passes **18/18**: one visible
+role, `R_WeaponPoint`, GN/GNTP track where authored, and moving magazine/bolt/charging-handle bones. Operator's
+dragon gun (45 bones, 12 of 32 core clip bones) is allowed as a partial gun rig and moves
+`Magazine_Main`/`Bolt`/`BoltHead`/`Bullet`; the importer does not relax the agent-arm/body guard. Melee and buddy
+remain separate prop cases. Previews and the contact sheet are in
+`C:\Users\WH04M1\AppData\Local\Temp\opencode\preview-set\`.
 
 The remaining gap is **not extraction**: every package is listed/exportable. It is the game's own missing gun
 counterparts for some FP inspect/equip-fast and TP equip/fire actions; the fallback is to leave the gun following

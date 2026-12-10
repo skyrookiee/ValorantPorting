@@ -1582,6 +1582,14 @@ def psaimport(filepath,
         matched = psa_names & (set(skeleton_bones_lowered) - generic)
         too_few_matches = (len(matched) < 0.5 * max(1, len(psa_names)) and
                            len(matched) < 0.4 * max(1, len(set(skeleton_bones_lowered) - generic)))
+        # Skin guns often carry extra rig bones (Dragon Operator: 45 bones, 12 of 32 core clip bones). If the
+        # gun landmarks and enough action bones are present, apply the core gun clip and leave only the extra
+        # skin bones unanimated. Never relax this for agent arms/bodies.
+        gun_landmarks = {"muzzle", "trigger", "left_hand_target"}
+        gun_rig = gun_landmarks.issubset(set(skeleton_bones_lowered))
+        gun_clip = gun_landmarks.issubset(set(psa_bone_names_lowered))
+        partial_gun_ok = gun_rig and gun_clip and len(matched) >= max(10, 0.35 * max(1, len(psa_names)))
+        too_few_matches = too_few_matches and not partial_gun_ok
         if too_few_matches or armature_is_3p != animation_is_3p:
             if too_few_matches:
                 reason = "it is for a different skeleton (e.g. a weapon or ability prop)"

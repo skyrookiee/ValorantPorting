@@ -426,19 +426,24 @@ phases to execute now, one at a time.
 - Agents: Tejo/Cashew, Jett/Wushu, Raze/Clay, KAY/O/Grenadier plus current agents.
 - Weapons: rifle, sidearm, SMG/LMG, sniper, shotgun, melee, abilities, buddies.
 - Both views; one agent per scene; correct role and skin. Render previews.
-- Status: **in progress**. The headless matrix exporter generated 9 agent/gun pairs × TP/FP scenes
-  (`C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\matrix\*_tp.json`, `*_fp.json`). It now exports and uses
-  each family's own idle (`FP_Core_<weapon>_S0_IdlePose`, `TP_Core_<weapon>_S0_IdlePose_UB`) instead of AK's for
-  every gun. 16/18 rifle/SMG/LMG/sniper/shotgun scenes pass socket + authored barrel (≥0.98); the Sheriff's authored
-  idle is 0.966 (1P) / 0.970 (3P), so the sidearm is an open acceptance item (the reference viewer may show the same
-  angle). Melee/buddy are separate prop cases. TP `GNTP` reload is verified on Tejo and Jett; the full animated
-  matrix and renders are still to do.
+- Status: **done for agents/guns; melee/buddy remain separate**. The matrix exporter generates 9 agent/gun pairs ×
+  TP/FP idle and animated reload scenes. It uses each family's own idle (`FP_Core_<weapon>_S0_IdlePose`,
+  `TP_Core_<weapon>_S0_IdlePose_UB`) and real reload tracks. The **animated matrix passes 18/18** (one visible role,
+  `R_WeaponPoint`, correct GN/GNTP track where authored, measured magazine/bolt/handle motion). Operator's dragon
+  skin has 45 bones and only 12 of 32 core clip bones; the importer now allows that partial gun rig when the gun
+  landmarks and enough action bones match, and its reload moves `Magazine_Main`/`Bolt`/`Bullet`.
+- Open acceptance item: the Sheriff's authored idle barrel is 0.966 (1P) / 0.970 (3P), below the generic 0.98
+  threshold. This is the pak/viewer pose, not a socket failure; it remains reported, not hidden.
+- Previews: `C:\Users\WH04M1\AppData\Local\Temp\opencode\preview-set\` (13 labeled images + `contact_sheet.png` +
+  `manifest.json`) covering default Vandal, Gold v3, v1/Level 2, Phantom v3, Spectre v3, Ares L1, Sheriff,
+  Operator, Judge, and TP Tejo/Jett shots/reload.
 
 ### Phase 6 - regression and docs
 
 - Action slots/NLA, full-body/additive/sequence, no missing textures, portable blend.
 - Update this plan, `docs/PAK_ASSET_AUDIT.md`, README and the add-on installer.
-- Status: **blocked by Phase 5**.
+- Status: **next**. The animated matrix is complete; the remaining regression work is the all-action/action-slot
+  pass, texture/portable-blend checks and the final docs/installer refresh.
 
 ### Superseded old phases (invalid)
 

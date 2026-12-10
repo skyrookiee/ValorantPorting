@@ -100,8 +100,10 @@ own idle:
 
 `--scene-anim` measures the animation already in the scene (so per-family idles are used). `--left-report` and
 `--right-report` keep the authored left/root distances as reports, not universal pass/fail (sidearms, HMG roots,
-snipers). 16/18 non-melee, non-buddy scenes pass socket+barrel at 0.98; the Sheriff's authored barrel is 0.966/0.970
-(open sidearm acceptance). Melee/buddy are separate prop cases.
+snipers). 16/18 non-melee, non-buddy idle scenes pass socket+barrel at 0.98; the Sheriff's authored barrel is
+0.966/0.970 (open sidearm acceptance). The **animated** reload matrix (`*_anim_fp.json`, `*_anim_tp.json`) passes
+**18/18** with gun motion, including the partial-rig Operator dragon gun. Melee/buddy are separate prop cases.
+Previews: `%TEMP%\opencode\preview-set\contact_sheet.png`.
 
 ### Phase 3 material slots
 

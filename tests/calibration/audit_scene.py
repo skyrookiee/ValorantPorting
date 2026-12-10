@@ -545,7 +545,8 @@ def main():
     if gun_action:
         gun_frames = list(integer_frames(gun_action))
         moving = {name: local_motion(gun, name, gun_frames)["move_m"]
-                  for name in ("Magazine_Main", "Charging_Handle", "Trigger", "Ejection_Button")
+                  for name in ("Magazine_Main", "Magazine_Extra", "Charging_Handle", "Trigger", "Ejection_Button",
+                               "Bolt", "BoltHead", "Slide", "Pump", "DustCover", "Mag_Rotator", "Bullet")
                   if gun.pose.bones.get(name)}
         gun_motion = moving
         checks.append(("gun animation moves", any(v > 0.01 for v in moving.values())))
