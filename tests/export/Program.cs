@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using CUE4Parse.UE4.Assets.Exports;
 using Newtonsoft.Json;
 using ValorantPorting;
 using ValorantPorting.AppUtils;
@@ -34,11 +35,238 @@ internal static class Program
             return 2;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("search"))
+        {
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "search").Skip(1).ToList();
+            foreach (var file in vm.Provider.Files.Keys
+                         .Where(f => terms.Count == 0 || terms.Any(t => f.Contains(t, StringComparison.OrdinalIgnoreCase)))
+                         .OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                Console.WriteLine("FILE " + file);
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("dumpweapon"))
+        {
+            void Describe(UObject? obj, string indent)
+            {
+                if (obj == null) return;
+                Console.WriteLine(indent + "OBJECT " + obj.Name + " :: " + obj.ExportType);
+                foreach (var property in obj.Properties)
+                {
+                    var value = property.Tag?.GenericValue;
+                    var text = value switch
+                    {
+                        CUE4Parse.UE4.Objects.UObject.FPackageIndex index => index.Name ?? "null",
+                        CUE4Parse.UE4.Objects.UObject.FName name => name.Text,
+                        CUE4Parse.UE4.Objects.UObject.FSoftObjectPath path => path.AssetPathName.Text,
+                        null => "null",
+                        _ => value.ToString() ?? "null"
+                    };
+                    Console.WriteLine(indent + "  PROP " + property.Name.Text + " = " + text);
+                    if (value is CUE4Parse.UE4.Assets.Objects.UScriptMap map)
+                    {
+                        foreach (var (key, mapValue) in map.Properties)
+                        {
+                            var keyText = key.GenericValue switch
+                            {
+                                CUE4Parse.UE4.Objects.UObject.FName name => name.Text,
+                                CUE4Parse.UE4.Assets.Objects.FStructFallback fallback =>
+                                    string.Join(",", fallback.Properties.Select(p => p.Name.Text + "=" + p.Tag?.GenericValue)),
+                                _ => key.GenericValue?.ToString() ?? key.ToString()
+                            };
+                            var valueText = mapValue?.GenericValue switch
+                            {
+                                CUE4Parse.UE4.Objects.UObject.FSoftObjectPath path => path.AssetPathName.Text,
+                                CUE4Parse.UE4.Objects.UObject.FPackageIndex index => index.Name ?? "null",
+                                CUE4Parse.UE4.Assets.Objects.FStructFallback fallback =>
+                                    string.Join(",", fallback.Properties.Select(p => p.Name.Text + "=" + p.Tag?.GenericValue)),
+                                null => "null",
+                                var other => other.ToString() ?? "null"
+                            };
+                            Console.WriteLine(indent + "    MAP " + keyText + " -> " + valueText);
+                        }
+                    }
+                }
+            }
+
+            foreach (var package in new[]
+                     {
+                         "ShooterGame/Content/Equippables/Guns/Rifles/AK/AssaultRifle_AK",
+                         "ShooterGame/Content/Equippables/Guns/Rifles/AK/AKPrimaryAsset",
+                     })
+            {
+                Console.WriteLine("PACKAGE " + package);
+                foreach (var export in vm.Provider.LoadPackageObjects(package))
+                {
+                    Console.WriteLine("  EXPORT " + export.Name + " :: " + export.ExportType);
+                    if (export is CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass generated)
+                        Describe(generated.ClassDefaultObject.Load(), "    ");
+                    else
+                        Describe(export, "    ");
+                }
+            }
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("dumpskel"))
+        {
+            foreach (var package in new[]
+                     {
+                         "ShooterGame/Content/Characters/_Core/3P/Models/Core_Skeleton",
+                         "ShooterGame/Content/Characters/_Core/1P/Models/FP_Core_Skeleton",
+                         "ShooterGame/Content/Characters/Cashew/S0/3P/Models/TP_Cashew_S0_Skelmesh",
+                         "ShooterGame/Content/Characters/Cashew/S0/3P/Models/TP_Cashew_S0_Skelmesh_Skeleton",
+                         "ShooterGame/Content/Characters/Cashew/S0/1P/Models/FP_Cashew_S0_Skelmesh",
+                         "ShooterGame/Content/Characters/Cashew/S0/1P/Models/FP_Cashew_S0_Skelmesh_Skeleton",
+                         "ShooterGame/Content/Equippables/Guns/_Core/Models/GN_Core_Skeleton",
+                         "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/Models/GN_AK_Hellfire_Skelmesh",
+                     })
+            {
+                Console.WriteLine("PACKAGE " + package);
+                var exports = vm.Provider.LoadPackageObjects(package);
+                foreach (var export in exports)
+                {
+                    Console.WriteLine("  EXPORT " + export.Name + " :: " + export.ExportType);
+                    if (export is CUE4Parse.UE4.Assets.Exports.Animation.USkeleton skeleton)
+                    {
+                        var refs = skeleton.ReferenceSkeleton;
+                        for (var i = 0; i < refs.FinalRefBoneInfo.Length; i++)
+                        {
+                            var info = refs.FinalRefBoneInfo[i];
+                            if (!new[] { "Root", "MasterWeapon", "MasterWeaponAim", "WeaponGameOverride", "R_WeaponPoint",
+                                    "L_WeaponPoint", "R_Weapon_HandTarget", "L_Weapon_HandTarget", "R_Hand", "L_Hand",
+                                    "Camera" }.Contains(info.Name.Text)) continue;
+                            var pose = refs.FinalRefBonePose[i];
+                            Console.WriteLine($"    REF {i} {info.Name.Text} parent={info.ParentIndex} " +
+                                              $"t={pose.Translation} r={pose.Rotation} s={pose.Scale3D}");
+                        }
+                        foreach (var socket in skeleton.Sockets.Select(s => s?.Load()).OfType<CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMeshSocket>())
+                            Console.WriteLine($"    SKELSOCKET {socket.SocketName.Text} bone={socket.BoneName.Text} " +
+                                              $"loc={socket.RelativeLocation} rot={socket.RelativeRotation} scale={socket.RelativeScale}");
+                    }
+                    if (export is CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMesh mesh)
+                    {
+                        Console.WriteLine("    SKELETON " + (mesh.Skeleton?.Name ?? "null"));
+                        foreach (var socket in mesh.Sockets.Select(s => s?.Load()).OfType<CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMeshSocket>())
+                            Console.WriteLine($"    MESHSOCKET {socket.SocketName.Text} bone={socket.BoneName.Text} " +
+                                              $"loc={socket.RelativeLocation} rot={socket.RelativeRotation} scale={socket.RelativeScale}");
+                    }
+                }
+            }
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("matrix"))
             return await MatrixExport.Run(vm);
 
         if (Environment.GetCommandLineArgs().Contains("special"))
             return await MatrixExport.RunSpecial(vm);
+
+        if (Environment.GetCommandLineArgs().Contains("listanim"))
+        {
+            var packages = new[]
+            {
+                "ShooterGame/Content/Characters/_Core/1P/Anims/Rifle/FP_Rifle_Idle",
+                "ShooterGame/Content/Characters/_Core/1P/Anims/Rifle/FP_Core_Rifle_Idle_Additive",
+                "ShooterGame/Content/Characters/_Core/1P/Anims/Rifle/FP_Core_Rifle_Idle_Pose",
+                "ShooterGame/Content/Characters/_Core/3P/Anims/Rifle/Core_Rifle_Idle",
+                "ShooterGame/Content/Characters/_Core/3P/Anims/TP_Core_Idle_UB",
+                "ShooterGame/Content/Characters/_Core/3P/Anims/TP_Core_Idle_LB",
+                "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_IdlePose",
+                "ShooterGame/Content/Equippables/Guns/Rifles/Burst/S0/1P/Anims/FP_Core_Burst_S0_IdleAdd",
+                "ShooterGame/Content/Equippables/Guns/Rifles/Carbine/S0/1P/Anims/FP_Core_Carbine_S0_AimOffset",
+                "ShooterGame/Content/Equippables/Guns/Rifles/Carbine/S0/1P/Anims/FP_Core_Carbine_S0_AimOffset2",
+                "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_GunDownPose",
+                "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/TP_Core_AK_S0_IdlePose_UB",
+                "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/TP_Core_AK_UB_AimOffset",
+            };
+            foreach (var package in packages)
+            {
+                Console.WriteLine("ANIMPKG " + package);
+                foreach (var export in vm.Provider.LoadPackageObjects(package))
+                {
+                    Console.WriteLine("  EXPORT " + export.Name + " :: " + export.ExportType);
+                    if (export is CUE4Parse.UE4.Assets.Exports.Animation.UAnimSequence sequence)
+                        Console.WriteLine("    SEQ frames=" + sequence.NumFrames + " len=" + sequence.SequenceLength +
+                                          " additive=" + sequence.AdditiveAnimType + " skeleton=" +
+                                          (sequence.Skeleton?.Load<CUE4Parse.UE4.Assets.Exports.Animation.USkeleton>()?.Name ?? "null"));
+                    if (export is CUE4Parse.UE4.Objects.Engine.Animation.UBlendSpaceBase blendSpace)
+                    {
+                        foreach (var sample in blendSpace.SampleData)
+                        {
+                            var animation = sample.Animation?.Load<UObject>();
+                            Console.WriteLine("    SAMPLE " + sample.SampleValue + " -> " +
+                                              (animation?.Name ?? "null") + " :: " + (animation?.ExportType ?? "null"));
+                        }
+                    }
+                }
+            }
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("exportanim"))
+        {
+            var items = new[]
+            {
+                ("ShooterGame/Content/Characters/_Core/1P/Anims/Rifle/FP_Rifle_Idle", "FP_Rifle_Idle"),
+                ("ShooterGame/Content/Characters/_Core/1P/Anims/Rifle/FP_Core_Rifle_Idle_Additive", "FP_Core_Rifle_Idle_Additive"),
+                ("ShooterGame/Content/Characters/_Core/1P/Anims/Rifle/FP_Core_Rifle_Idle_Pose", "FP_Core_Rifle_Idle_Pose"),
+                ("ShooterGame/Content/Characters/_Core/1P/Anims/Pistol/FP_Pistol_GunDown_Additive", "FP_Pistol_GunDown_Additive"),
+                ("ShooterGame/Content/Characters/_Core/3P/Anims/Rifle/Core_Rifle_Idle", "Core_Rifle_Idle"),
+                ("ShooterGame/Content/Characters/_Core/3P/Anims/Rifle/Rifle_Fire", "Rifle_Fire"),
+                ("ShooterGame/Content/Characters/_Core/3P/Anims/TP_Core_Idle_UB", "TP_Core_Idle_UB"),
+                ("ShooterGame/Content/Characters/_Core/3P/Anims/TP_Core_Idle_LB", "TP_Core_Idle_LB"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_IdlePose", "FP_Core_AK_S0_IdlePose"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/Burst/S0/1P/Anims/FP_Core_Burst_S0_IdleAdd", "FP_Core_Burst_S0_IdleAdd"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/Carbine/S0/1P/Anims/FP_Core_Carbine_S0_AimOffset", "FP_Core_Carbine_S0_AimOffset"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/Carbine/S0/1P/Anims/FP_Core_Carbine_S0_AimOffset2", "FP_Core_Carbine_S0_AimOffset2"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_GunDownPose", "FP_Core_AK_S0_GunDownPose"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/TP_Core_AK_S0_IdlePose_UB", "TP_Core_AK_S0_IdlePose_UB"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/TP_Core_AK_UB_AimOffset", "TP_Core_AK_UB_AimOffset"),
+            };
+            foreach (var (package, name) in items)
+            {
+                var item = new ValorantPorting.Views.Controls.AnimationItem(package, name);
+                var psa = await ValorantPorting.Export.AnimationExport.ExportPsa(item);
+                Console.WriteLine("PSA " + name + " " + (psa ?? "null"));
+            }
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("inspectstyle"))
+        {
+            foreach (var chroma in new[] { "v1", "v2", "v3" })
+            {
+                var package = "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/Chromas/" + chroma +
+                              "/AK_Hellfire_" + chroma + "_PrimaryAsset";
+                var styleClass = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(
+                    package + ".AK_Hellfire_" + chroma + "_PrimaryAsset_C");
+                var cdo = styleClass?.ClassDefaultObject.Load();
+                Console.WriteLine("STYLE " + chroma + " " + (cdo?.Name ?? "null") + " props=" +
+                                  string.Join(",", cdo?.Properties.Select(p => p.Name.Text) ?? Array.Empty<string>()));
+                if (cdo != null)
+                {
+                    foreach (var key in new[] { "EquippableSkinChroma", "MaterialOverrides", "1p MaterialOverrides",
+                                                 "1p Material Overrides", "3p Material Overrides" })
+                    {
+                        var value = cdo.GetOrDefault<UObject>(key);
+                        Console.WriteLine("  " + key + " -> " + (value?.Name ?? "null") + " :: " + (value?.ExportType ?? "null"));
+                    }
+                    if (cdo.GetOrDefault<UObject>("EquippableSkinChroma") is CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass chromaClass)
+                    {
+                        var chromaCdo = chromaClass.ClassDefaultObject.Load();
+                        Console.WriteLine("  CHROMA_PROPS " + string.Join(",", chromaCdo.Properties.Select(p => p.Name.Text)));
+                        foreach (var key in new[] { "MaterialOverrides", "1p MaterialOverrides", "1p Material Overrides",
+                                                     "3p Material Overrides", "1pMagazine MaterialOverrides" })
+                        {
+                            var list = chromaCdo.GetOrDefault<CUE4Parse.UE4.Assets.Exports.Material.UMaterialInstanceConstant[]>(key);
+                            Console.WriteLine("    CHROMA " + key + " count=" + (list?.Length ?? 0));
+                        }
+                    }
+                }
+            }
+            return 0;
+        }
 
         if (Environment.GetCommandLineArgs().Contains("listcore"))
         {

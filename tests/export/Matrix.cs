@@ -18,9 +18,9 @@ internal static class MatrixExport
     private const string Assets = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\Assets";
     private const string OutDir = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\matrix";
 
-    private const string TpPsa = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\tejo-fixture\Assets\ShooterGame\Content\Characters\_Core\3P\Anims\0575_TP_Core_Idle_LB.psa";
-    private const string TpUpperPsa = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\tejo-fixture\Assets\ShooterGame\Content\Characters\_Core\3P\Anims\0575_TP_Core_Idle_UB.psa";
-    private const string FpPsa = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\tejo-fixture\Assets\ShooterGame\Content\Characters\_Core\1P\Anims\Rifle\0363_FP_Core_Rifle_Idle_Pose.psa";
+    private const string TpPsa = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\Assets\ShooterGame\Content\Characters\_Core\3P\Anims\TP_Core_Idle_LB.psa";
+    private const string TpUpperPsa = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\Assets\ShooterGame\Content\Equippables\Guns\Rifles\AK\S0\3P\Anims\TP_Core_AK_S0_IdlePose_UB.psa";
+    private const string FpPsa = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\Assets\ShooterGame\Content\Equippables\Guns\Rifles\AK\S0\1P\Anims\FP_Core_AK_S0_IdlePose.psa";
 
     private record Pair(string Name, string AgentPackage, string AgentClass, string GunPackage, string GunClass,
         string ChromaPackage, string ChromaClass, int Level = 4);
@@ -140,7 +140,7 @@ internal static class MatrixExport
             ["AssetsRoot"] = Assets,
             ["Data"] = new Dictionary<string, object>
             {
-                ["Name"] = "TP_Core_Idle", ["Type"] = "Animation", ["AnimationPath"] = TpPsa,
+                ["Name"] = "TP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = TpPsa,
                 ["UpperAnimationPath"] = TpUpperPsa, ["Repeat"] = 1, ["Mode"] = "Replace",
             },
             ["Settings"] = new Dictionary<string, object> { ["SceneTarget"] = target },
@@ -260,7 +260,7 @@ internal static class MatrixExport
                         ["AssetsRoot"] = Assets,
                         ["Data"] = new Dictionary<string, object>
                         {
-                            ["Name"] = "TP_Core_Idle", ["Type"] = "Animation", ["AnimationPath"] = TpPsa,
+                            ["Name"] = "TP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = TpPsa,
                             ["UpperAnimationPath"] = TpUpperPsa, ["Repeat"] = 1, ["Mode"] = "Replace",
                         },
                         ["Settings"] = new Dictionary<string, object> { ["SceneTarget"] = "agent:TP" },
@@ -273,7 +273,7 @@ internal static class MatrixExport
                         ["AssetsRoot"] = Assets,
                         ["Data"] = new Dictionary<string, object>
                         {
-                            ["Name"] = "FP_Core_Rifle_Idle_Pose", ["Type"] = "Animation", ["AnimationPath"] = FpPsa,
+                            ["Name"] = "FP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = FpPsa,
                             ["Repeat"] = 1, ["Mode"] = "Replace",
                         },
                         ["Settings"] = new Dictionary<string, object> { ["SceneTarget"] = "agent:FP" },
