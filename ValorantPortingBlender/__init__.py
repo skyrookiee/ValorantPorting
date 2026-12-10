@@ -1040,6 +1040,18 @@ def find_selected_armature():
 WEAPON_SOCKET_BONE = "R_WeaponPoint"
 # Unreal's weapon socket axes vs. the gun model's (checked on Vandal/Sheriff/Operator, Jett/Brimstone, 1P and 3P).
 WEAPON_SOCKET_ROTATION = Matrix.Rotation(-math.pi / 2, 4, 'Y') @ Matrix.Rotation(-math.pi / 2, 4, 'X')
+# The 1P viewmodel uses the weapon-master chain, not the hand socket: the game's 1P model data attaches the held
+# weapon to R_WeaponMaster and rotates it 90 degrees (glTF Y). In this Blender rig that is -90 about Y. Keeping the
+# gun on the master is what makes the authored 1P idle/equip/reload hold its framing.
+FIRST_PERSON_WEAPON_BONE = "R_WeaponMaster"
+FIRST_PERSON_WEAPON_ROTATION = Matrix.Rotation(-math.pi / 2, 4, 'Y')
+
+
+def weapon_socket(holder):
+    """(bone, rotation) for a held gun on this agent rig."""
+    if _is_first_person(holder) and holder.pose.bones.get(FIRST_PERSON_WEAPON_BONE):
+        return FIRST_PERSON_WEAPON_BONE, FIRST_PERSON_WEAPON_ROTATION
+    return WEAPON_SOCKET_BONE, WEAPON_SOCKET_ROTATION
 BUDDY_SOCKET_BONE = "Gun_Buddy"
 # agents' sockets abilities name as where they're held (Core skeletons): socket -> (bone, rotation)
 HOLD_SOCKETS = {
@@ -1327,8 +1339,9 @@ def calibrate_first_person_weapon(child, holder, allow_left_ik=True, camera_spac
     attached = [c for c in child.constraints if c.type == 'CHILD_OF' and c.target == holder]
     if not attached:
         return False
-    if attached[0].subtarget != WEAPON_SOCKET_BONE:
-        _reattach_preserving_world(child, holder, WEAPON_SOCKET_BONE)
+    bone, rotation = weapon_socket(holder)
+    if attached[0].subtarget != bone:
+        attach_to_bone(child, holder, bone, rotation, "hand")
         bpy.context.view_layer.update()
     _clear_first_person_right_ik(child, holder)
     _clear_first_person_left_ik(child, holder)
@@ -2588,6 +2601,14 @@ def import_scene(data):
     rigs = {}  # "agent:TP" / "agent:FP" / "agent:CS" / "gun" / "ability" -> armature
     animated = set()  # every armature that received an animation, for the scene timeline
     focus = None  # the agent armature the scene used (selected at the end, like after importing it)
+    # a previous scene may have hidden the other agent models; start from all visible
+    for obj in bpy.data.objects:
+        if obj.type == 'ARMATURE' and obj.name.upper().startswith(("FP_", "TP_", "CS_")):
+            obj.hide_viewport = False
+            obj.hide_render = False
+            for child in obj.children:
+                child.hide_viewport = False
+                child.hide_render = False
     for step in data.get("Steps") or []:
         settings = step.get("Settings") or {}
         role = settings.get("SceneRole")
@@ -2625,6 +2646,17 @@ def import_scene(data):
         elif role == "gun" and new_rigs:
             # the gun's body (its magazine and scope are armatures too, and come first by name for some skins)
             rigs["gun"] = last_import_main if last_import_main in new_rigs else                 next((r for r in new_rigs if r.name.upper().startswith("GN_")), new_rigs[0])
+    # A weapon scene imports the agent's FP, TP and CS models (the app may export "all models"), but a gun is held
+    # by exactly one of them. Show only the model the gun/ability target names; otherwise the preview has two agents.
+    if focus is not None:
+        for obj in bpy.data.objects:
+            if obj.type == 'ARMATURE' and obj.name.upper().startswith(("FP_", "TP_", "CS_")):
+                visible = obj == focus
+                obj.hide_viewport = not visible
+                obj.hide_render = not visible
+                for child in obj.children:
+                    child.hide_viewport = not visible
+                    child.hide_render = not visible
     _fit_scene_timeline(set(rigs.values()) | animated)
     select_only(focus or rigs.get("agent:TP") or next(iter(rigs.values()), None))
     Log.information(f"Imported scene {data.get('Name')} ({len(data.get('Steps') or [])} steps)")
@@ -2831,7 +2863,8 @@ def import_response(response, holder=None, use_selection=True):
             Log.error(f"Could not add the agent's effects: {e} ({traceback.format_exc(limit=-1).strip().splitlines()[-2].strip()})")
     if main is not None and holder is not None:
         if import_type in ("Weapon", "Flex"):  # a flex is held like a gun
-            if attach_to_bone(main, holder, WEAPON_SOCKET_BONE, WEAPON_SOCKET_ROTATION, "hand"):
+            bone, rotation = weapon_socket(holder)
+            if attach_to_bone(main, holder, bone, rotation, "hand"):
                 calibrate_attached_weapon(main, holder)
         elif import_type == "GunBuddy":
             attach_to_bone(main, holder, BUDDY_SOCKET_BONE, Matrix(), "gun")
