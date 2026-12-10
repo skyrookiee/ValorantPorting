@@ -2647,8 +2647,9 @@ def import_scene(data):
         elif role == "gun" and new_rigs:
             # the gun's body (its magazine and scope are armatures too, and come first by name for some skins)
             rigs["gun"] = last_import_main if last_import_main in new_rigs else                 next((r for r in new_rigs if r.name.upper().startswith("GN_")), new_rigs[0])
-    # A weapon scene imports the agent's FP, TP and CS models (the app may export "all models"), but a gun is held
-    # by exactly one of them. Show only the model the gun/ability target names; otherwise the preview has two agents.
+    # FP is the player's 1P viewmodel (arms only); TP is the full-body world model used for bots/enemies. They are
+    # different roles and must never be merged into one visible agent. A weapon scene targets exactly one role
+    # (agent:FP for the player's view, agent:TP for a bot/enemy); show only that model.
     if focus is not None:
         for obj in bpy.data.objects:
             if obj.type == 'ARMATURE' and obj.name.upper().startswith(("FP_", "TP_", "CS_")):

@@ -347,13 +347,15 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private int selectedLevel;
     public Visibility LevelVisibility => LevelOptions.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
 
+    // FP is the player's viewmodel (arms only, no body); TP is the world model used for bots/enemies and the
+    // character-select model is separate. Keep the three roles distinct instead of merging them.
     public List<KeyValuePair<ECharacterModels, string>> ModelOptions { get; } = new()
     {
         new(ECharacterModels.All, "All models"),
-        new(ECharacterModels.ThirdPerson, "3rd person"),
-        new(ECharacterModels.FirstPerson, "1st person (arms)"),
+        new(ECharacterModels.ThirdPerson, "3rd person (bots / enemies)"),
+        new(ECharacterModels.FirstPerson, "1st person (player viewmodel)"),
         new(ECharacterModels.CharacterSelect, "Character select"),
-        new(ECharacterModels.FirstPerson | ECharacterModels.ThirdPerson, "1st + 3rd person")
+        new(ECharacterModels.FirstPerson | ECharacterModels.ThirdPerson, "1st (player) + 3rd (bots)")
     };
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(FirstPersonCameraVisibility))]
     private ECharacterModels selectedModels = ECharacterModels.All;

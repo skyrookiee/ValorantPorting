@@ -11,7 +11,9 @@ Mappings: local UsmapGen mapping for the installed 13.11 executable
 
 > **2026-12-10 correction (read this first).** Everything below the next heading that claims `0.0000 m` holds or
 > camera-space/IK calibration is **superseded and invalid**. It measured the add-on moving the gun to the camera and
-> IK-ing hands onto it, not the pak's authored hold. The real game setup is in the equippable CDO:
+> IK-ing hands onto it, not the pak's authored hold. **FP is the player's first-person viewmodel (arms only); TP is
+> the full-body world model for bots/enemies; CS is the menu model. Keep the roles separate; never merge FP and TP
+> or apply one role's animation to the other.** The real game setup is in the equippable CDO:
 > `CharacterAnims1P` -> `FP_Core_AK_S0_IdlePose` + `FP_Core_Burst_S0_IdleAdd` (additive) + Carbine aim offsets;
 > `CharacterAnimsUpperBody3P` -> `TP_Core_AK_S0_IdlePose_UB` (+ `TP_Core_Idle_UB` additive);
 > `CharacterAnimsLowerBody3P` -> `TP_Core_Idle_LB`; `LeftHandIKEnabled` / `RightHandIKEnabled` are true.

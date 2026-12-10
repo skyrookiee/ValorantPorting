@@ -5,6 +5,9 @@ measured the add-on's own camera-space/IK calibration on clips the game does not
 
 What the pak actually says (confirmed with CUE4Parse and the exported PSAs):
 
+- The agent has three different roles and they stay separate: **FP** is the player's first-person viewmodel
+  (arms only, no body), **TP** is the full-body world model for bots/enemies, **CS** is the character-select/menu
+  model. Never merge FP and TP into one visible agent or retarget one role's animation onto the other.
 - The equippable is `AssaultRifle_AK` (Vandal). Its CDO has `CharacterAnims1P`, `CharacterAnimsUpperBody3P`,
   `CharacterAnimsLowerBody3P` and `LeftHandIKEnabled` / `RightHandIKEnabled`.
 - The game's 1P idle is `FP_Core_AK_S0_IdlePose` (2-frame base) + `FP_Core_Burst_S0_IdleAdd` (additive) + the
