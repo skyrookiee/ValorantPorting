@@ -105,6 +105,30 @@ snipers). 18/18 non-melee, non-buddy idle scenes pass socket+barrel at 0.98; the
 **18/18** with gun motion, including the partial-rig Operator dragon gun. Melee/buddy are separate prop cases.
 Previews: `%TEMP%\opencode\preview-set\contact_sheet.png`.
 
+### Character animation coverage and locomotion
+
+```powershell
+dotnet run --project tests/export/GoldExport.csproj -c Release -- charcount
+dotnet run --project tests/export/GoldExport.csproj -c Release -- charload
+dotnet run --project tests/export/GoldExport.csproj -c Release -- charvisibility
+dotnet run --project tests/export/GoldExport.csproj -c Release -- filtercheck
+
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python "F:\ValorantPorting\tests\calibration\audit_scene.py" -- `
+  --scene "...\matrix\Jett_VandalGold_loco_walk_fp.json" --view fp --scene-anim `
+  --left-report --right-report --barrel-report --out loco-walk.json
+
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python "F:\ValorantPorting\tests\calibration\audit_regressions.py" -- `
+  --folder "...\matrix" --pattern "*_loco_*.json" --motion --out phase6-loco.json
+```
+
+Result: 10,727 character animation packages, 10,128 animation assets, all 8,531 sequences visible, **0 missing**.
+Walk 803 / CrouchWalk 92 / CrouchIdle 68 / CrouchIn 37 / Jump 183 / Run 859 visible. The matrix has 78 locomotion
+scenes (FP walk/run/jump/land/crouch-in/crouch-out, TP crouch-walk/crouch-idle/jump/land). The per-agent filter now
+keeps `Characters/_Core/` clips whose names lack `_Core_` (`filtercheck` 10/10). Evidence:
+`docs/CHARACTER_ANIMATION_COVERAGE.md`.
+
 ### Phase 3 material slots
 
 ```powershell

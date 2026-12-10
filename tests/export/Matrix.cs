@@ -203,16 +203,134 @@ internal static class MatrixExport
         return 0;
     }
 
+    // One representative skin per base weapon family, on one agent, so every Equippables/Guns/<category>/<gun>
+    // folder is exercised (the hand-picked pairs above only cover eight families).
+    public static async Task<int> RunFamilies(CUE4ParseViewModel vm)
+    {
+        Directory.CreateDirectory(OutDir);
+        var provider = vm.Provider;
+        var families = AssetCatalog.WeaponFamilies(vm.AssetDataBuffers);
+
+        var tejo = LoadPrimary(provider, "ShooterGame/Content/Characters/Cashew/Cashew_PrimaryAsset", "Cashew_PrimaryAsset_C");
+        var characterObject = tejo.GetOrDefault<UObject>("Character");
+        var characterAsset = characterObject is UBlueprintGeneratedClass characterClass
+            ? characterClass.ClassDefaultObject.Load() : characterObject;
+        var agentData = await ExportData.Create(characterAsset, EAssetType.Character, tejo,
+            new ExportChoices(null, ECharacterModels.FirstPerson | ECharacterModels.ThirdPerson), tejo);
+        agentData.Name = "Family Matrix Agent";
+
+        var made = 0;
+        var skipped = new List<string>();
+        foreach (var family in families)
+        {
+            var (category, gun) = (family.Category, family.Gun);
+            Console.WriteLine("FAMILY " + family.Key + " skins=" + family.Skins.Count);
+            UObject? gunCdo = null;
+            UObject? chromaClass = null;
+            var skinPath = "";
+            foreach (var candidate in family.Skins.Take(12))
+            {
+                var cls = provider.LoadPackageObject<UBlueprintGeneratedClass>(candidate + "_C");
+                var cdo = cls?.ClassDefaultObject.Load();
+                if (cdo is null) continue;
+                var levels = cdo.GetOrDefault("Levels", Array.Empty<UBlueprintGeneratedClass>());
+                var chromas = cdo.GetOrDefault("Chromas", Array.Empty<UObject>());
+                if (levels.Length == 0) continue;
+                gunCdo = cdo;
+                chromaClass = chromas.FirstOrDefault(c => c?.Name.Contains("Standard", StringComparison.OrdinalIgnoreCase) == true)
+                              ?? chromas.FirstOrDefault();
+                skinPath = candidate;
+                break;
+            }
+            if (gunCdo is null)
+            {
+                Console.WriteLine("FAMILY_SKIP " + category + "/" + gun + " no resolvable skin");
+                skipped.Add(category + "/" + gun);
+                continue;
+            }
+            var gunData = await ExportData.Create(gunCdo, EAssetType.Weapon, chromaClass,
+                new ExportChoices(null, ECharacterModels.All), gunCdo);
+            gunData.Name = gun + " " + category + " Family Gun";
+            var fpIdle = await ExportIdle(provider, $"FP_Core_{gun}_S0_IdlePose");
+            var tpUpperIdle = await ExportIdle(provider, $"TP_Core_{gun}_S0_IdlePose_UB");
+            var tpLowerIdle = await ExportIdle(provider, "TP_Core_Idle_LB") ?? TpPsa;
+            var fpArm = await ExportIdle(provider, $"FP_Core_{gun}_S0_Reload");
+            var gnReload = await ExportIdle(provider, $"GN_Core_{gun}_S0_Reload");
+            var tpUpper = await ExportIdle(provider, $"TP_Core_{gun}_S0_Reload_UB");
+            var tpLower = await ExportIdle(provider, $"TP_Core_{gun}_S0_Reload_LB");
+            var gntpReload = await ExportIdle(provider, $"GNTP_Core_{gun}_S0_Reload");
+            var prefix = "Family_" + category + "_" + gun;
+            Dictionary<string, object> Model(object data, bool reorient, string role, string? target = null) => new()
+            {
+                ["AssetsRoot"] = Assets,
+                ["Data"] = data,
+                ["Settings"] = new BlenderExportSettings { ReorientBones = reorient, SceneRole = role, SceneTarget = target },
+            };
+            foreach (var (suffix, target, fp, idle, upper) in new[]
+                     {
+                         ("fp", "agent:FP", true, fpIdle, (string?) null),
+                         ("tp", "agent:TP", false, tpLowerIdle, tpUpperIdle),
+                     })
+            {
+                if (idle is null || (target == "agent:TP" && upper is null)) { skipped.Add(prefix + "_" + suffix); continue; }
+                var steps = new List<object> { Model(agentData, true, "agent"), Model(gunData, false, "gun", target) };
+                var data = new Dictionary<string, object> { ["Name"] = prefix + " Idle", ["Type"] = "Animation",
+                    ["AnimationPath"] = idle, ["Repeat"] = 1, ["Mode"] = "Replace" };
+                if (upper is not null) data["UpperAnimationPath"] = upper;
+                steps.Add(new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["SceneTarget"] = target, ["Data"] = data });
+                var scene = new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["Data"] = new Dictionary<string, object>
+                    { ["Name"] = prefix + " " + suffix.ToUpperInvariant(), ["Type"] = "Scene", ["Steps"] = steps } };
+                var path = Path.Combine(OutDir, prefix + "_" + suffix + ".json");
+                File.WriteAllText(path, JsonConvert.SerializeObject(scene, Formatting.Indented));
+                Console.WriteLine("WROTE " + path);
+                made++;
+            }
+            if (fpArm is not null && gnReload is not null)
+            {
+                var steps = new List<object> { Model(agentData, true, "agent"), Model(gunData, false, "gun", "agent:FP"),
+                    new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["SceneTarget"] = "agent:FP", ["Data"] =
+                        new Dictionary<string, object> { ["Name"] = prefix + " FP Reload", ["Type"] = "Animation",
+                            ["AnimationPath"] = fpArm, ["GunAnimationPath"] = gnReload, ["Repeat"] = 1, ["Mode"] = "Replace" } } };
+                var scene = new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["Data"] = new Dictionary<string, object>
+                    { ["Name"] = prefix + " FP Reload", ["Type"] = "Scene", ["Steps"] = steps } };
+                var path = Path.Combine(OutDir, prefix + "_anim_fp.json");
+                File.WriteAllText(path, JsonConvert.SerializeObject(scene, Formatting.Indented));
+                Console.WriteLine("WROTE " + path);
+                made++;
+            }
+            if (tpUpper is not null && tpLower is not null)
+            {
+                var animation = new Dictionary<string, object> { ["Name"] = prefix + " TP Reload", ["Type"] = "Animation",
+                    ["AnimationPath"] = tpLower, ["UpperAnimationPath"] = tpUpper, ["Repeat"] = 1, ["Mode"] = "Replace" };
+                if (gntpReload is not null) animation["GunAnimationPath"] = gntpReload;
+                var steps = new List<object> { Model(agentData, true, "agent"), Model(gunData, false, "gun", "agent:TP"),
+                    new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["SceneTarget"] = "agent:TP", ["Data"] = animation } };
+                var scene = new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["Data"] = new Dictionary<string, object>
+                    { ["Name"] = prefix + " TP Reload", ["Type"] = "Scene", ["Steps"] = steps } };
+                var path = Path.Combine(OutDir, prefix + "_anim_tp.json");
+                File.WriteAllText(path, JsonConvert.SerializeObject(scene, Formatting.Indented));
+                Console.WriteLine("WROTE " + path + " gunPair=" + (gntpReload is not null));
+                made++;
+            }
+        }
+        Console.WriteLine("FAMILIES_TOTAL groups=" + families.Count + " scenes=" + made + " skipped=" + string.Join(",", skipped));
+        return 0;
+    }
+
     // Every weapon family has its own 1P idle/pose and 3P upper-body idle; using the AK clips for all of them is
     // what made the old matrix measure a hand that was authored for another gun. Find and export the family's own
     // clips by name, falling back to the shared AK idle only if the package is absent.
-    private static async Task<string?> ExportIdle(CUE4Parse.FileProvider.AbstractFileProvider provider, string name)
+    private static AnimationItem? FindAnimation(CUE4Parse.FileProvider.AbstractFileProvider provider, string name)
     {
         var file = provider.Files.Keys.FirstOrDefault(k =>
             k.EndsWith("/" + name + ".uasset", StringComparison.OrdinalIgnoreCase));
         if (file is null) return null;
-        var package = file[..^".uasset".Length];
-        var item = new AnimationItem(package, name);
+        return new AnimationItem(file[..^".uasset".Length], name);
+    }
+
+    private static async Task<string?> ExportIdle(CUE4Parse.FileProvider.AbstractFileProvider provider, string name)
+    {
+        if (FindAnimation(provider, name) is not { } item) return null;
         return await Task.Run(() => AnimationExport.ExportPsa(item));
     }
 
@@ -220,6 +338,24 @@ internal static class MatrixExport
     {
         Directory.CreateDirectory(OutDir);
         var provider = vm.Provider;
+        // Locomotion clips are shared by every skin of a weapon family: export each once.
+        var locomotion = new Dictionary<string, (string? Path, AnimationExport.AdditiveInfo? Additive)>();
+        async Task<(string? Path, AnimationExport.AdditiveInfo? Additive)> Loco(string weapon, string clip, string? fallback = null)
+        {
+            var key = weapon + "|" + clip;
+            if (locomotion.TryGetValue(key, out var cached)) return cached;
+            var actual = clip;
+            var item = FindAnimation(provider, actual);
+            if (item is null && fallback is not null) { actual = fallback; item = FindAnimation(provider, actual); }
+            if (item is null) { locomotion[key] = (null, null); return (null, null); }
+            var path = await Task.Run(() => AnimationExport.ExportPsa(item));
+            var additive = path is null ? null : await AnimationExport.AdditiveBase(item);
+            var result = (path, additive);
+            locomotion[key] = result;
+            Console.WriteLine("LOCO " + clip + (actual == clip ? "" : " (fallback " + actual + ")") + " -> " + (path ?? "null") +
+                              " additive=" + (additive?.Type ?? "none"));
+            return result;
+        }
         foreach (var pair in Pairs)
         {
             Console.WriteLine("PAIR " + pair.Name);
@@ -375,6 +511,116 @@ internal static class MatrixExport
                 var path = Path.Combine(OutDir, pair.Name + "_anim_tp.json");
                 File.WriteAllText(path, JsonConvert.SerializeObject(scene, Formatting.Indented));
                 Console.WriteLine("WROTE " + path + " gunPair=" + (gntpReload != null));
+            }
+
+            // Locomotion: walking/running/jumping are additive on the 1P idle (the game layers them), crouch in/out
+            // are full clips; the 3P crouch walk/idle/jump are UB+LB pairs. The gun follows R_WeaponPoint.
+            Dictionary<string, object> AgentStep(bool firstPerson) => new()
+            {
+                ["AssetsRoot"] = Assets,
+                ["Data"] = agentData,
+                ["Settings"] = new BlenderExportSettings { ReorientBones = true, FirstPersonCamera = firstPerson, SceneRole = "agent" },
+            };
+            Dictionary<string, object> GunStep(string target) => new()
+            {
+                ["AssetsRoot"] = Assets,
+                ["Data"] = gunData,
+                ["Settings"] = new BlenderExportSettings { ReorientBones = false, SceneRole = "gun", SceneTarget = target },
+            };
+            Dictionary<string, object> AnimationStep(string name, string path, string target, string mode = "Replace",
+                string? upper = null, object? additive = null, string? gun = null)
+            {
+                var data = new Dictionary<string, object>
+                {
+                    ["Name"] = name, ["Type"] = "Animation", ["AnimationPath"] = path, ["Repeat"] = 1, ["Mode"] = mode,
+                };
+                if (upper is not null) data["UpperAnimationPath"] = upper;
+                if (additive is not null) data["Additive"] = additive;
+                if (gun is not null) data["GunAnimationPath"] = gun;
+                return new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["SceneTarget"] = target, ["Data"] = data };
+            }
+            void WriteLoco(string suffix, string display, List<object> steps)
+            {
+                var scene = new Dictionary<string, object>
+                {
+                    ["AssetsRoot"] = Assets,
+                    ["Data"] = new Dictionary<string, object> { ["Name"] = pair.Name + " " + display, ["Type"] = "Scene", ["Steps"] = steps },
+                };
+                var path = Path.Combine(OutDir, pair.Name + "_loco_" + suffix + ".json");
+                File.WriteAllText(path, JsonConvert.SerializeObject(scene, Formatting.Indented));
+                Console.WriteLine("WROTE " + path);
+            }
+            object? AdditiveOf(AnimationExport.AdditiveInfo? info) => info is null ? null : new Dictionary<string, object?>
+            {
+                ["Type"] = info.Type, ["BasePath"] = info.BasePath, ["BaseFraction"] = info.BaseFraction, ["BaseScaled"] = info.BaseScaled,
+            };
+
+            var fpSteps = new Func<List<object>>(() => new List<object> { AgentStep(true), GunStep("agent:FP") });
+            if (fpIdle is not null)
+            {
+                foreach (var (suffix, clip, fallback, display) in new[]
+                         {
+                             ("walk_fp", "WalkAdd", null, "FP Walk"),
+                             ("run_fp", "RunAdd", "FP_Core_Rifle_Run_Additive", "FP Run"),
+                             ("jump_fp", "JumpAdd", "FP_Core_Rifle_Jump", "FP Jump"),
+                             ("jumpland_fp", "JumpLandAdd", "FP_Core_Rifle_JumpLand", "FP Jump Land"),
+                         })
+                {
+                    if (await Loco(weapon, $"FP_Core_{weapon}_S0_{clip}", fallback) is not ({ } clipPath, { } additive)) continue;
+                    var steps = fpSteps();
+                    steps.Add(AnimationStep("FP idle", fpIdle, "agent:FP"));
+                    steps.Add(AnimationStep(pair.Name + " " + display, clipPath, "agent:FP", "Layer", additive: AdditiveOf(additive)));
+                    WriteLoco(suffix, display, steps);
+                }
+                foreach (var (suffix, clip, display) in new[]
+                         {
+                             ("crouchin_fp", "CrouchIn", "FP Crouch In"),
+                             ("crouchout_fp", "CrouchOut", "FP Crouch Out"),
+                         })
+                {
+                    var path = await ExportIdle(provider, $"FP_Core_{weapon}_S0_{clip}");
+                    if (path is null) continue;
+                    var steps = fpSteps();
+                    steps.Add(AnimationStep(pair.Name + " " + display, path, "agent:FP"));
+                    WriteLoco(suffix, display, steps);
+                }
+            }
+
+            if (tpUpperIdle is not null && tpLowerIdle is not null)
+            {
+                // The generic TP_Core_CrouchWalk_UB is an unarmed crouch pose. Use the weapon's own crouch pose
+                // (Crouch_UB for AK, CrouchPose_UB for the other families) as the upper body, and the weapon's own
+                // crouch-walk pair when it exists (HMG), else the generic lower-body walk with that held upper.
+                var crouchUpper = await ExportIdle(provider, $"TP_Core_{weapon}_S0_Crouch_UB")
+                                  ?? await ExportIdle(provider, $"TP_Core_{weapon}_S0_CrouchPose_UB");
+                var crouchWalkUpper = await ExportIdle(provider, $"TP_Core_{weapon}_S0_CrouchWalk_E_UB") ?? crouchUpper;
+                var crouchWalkLower = await ExportIdle(provider, $"TP_Core_{weapon}_S0_CrouchWalk_E_LB")
+                                      ?? await ExportIdle(provider, "TP_Core_CrouchWalkE_LB");
+                if (crouchUpper is not null && crouchWalkUpper is not null && crouchWalkLower is not null)
+                {
+                    var steps = new List<object> { AgentStep(false), GunStep("agent:TP") };
+                    steps.Add(AnimationStep(pair.Name + " TP Crouch Walk", crouchWalkLower, "agent:TP", upper: crouchWalkUpper));
+                    WriteLoco("crouchwalk_tp", "TP Crouch Walk", steps);
+                }
+                var crouchIdleLower = await ExportIdle(provider, "TP_Core_CrouchIdle_LB");
+                if (crouchUpper is not null && crouchIdleLower is not null)
+                {
+                    var steps = new List<object> { AgentStep(false), GunStep("agent:TP") };
+                    steps.Add(AnimationStep(pair.Name + " TP Crouch Idle", crouchIdleLower, "agent:TP", upper: crouchUpper));
+                    WriteLoco("crouchidle_tp", "TP Crouch Idle", steps);
+                }
+                foreach (var (suffix, lowerClip, display) in new[]
+                         {
+                             ("jump_tp", "TP_Core_JumpE_LB", "TP Jump"),
+                             ("jumpland_tp", "TP_Core_JumpLand_LB", "TP Jump Land"),
+                         })
+                {
+                    var lower = await ExportIdle(provider, lowerClip);
+                    if (lower is null) continue;
+                    var steps = new List<object> { AgentStep(false), GunStep("agent:TP") };
+                    steps.Add(AnimationStep(pair.Name + " " + display, lower, "agent:TP", upper: tpUpperIdle));
+                    WriteLoco(suffix, display, steps);
+                }
             }
         }
         return 0;

@@ -36,6 +36,7 @@ def parse_args():
     parser.add_argument("--pattern", default="*_anim_*.json")
     parser.add_argument("--out")
     parser.add_argument("--pack-scene")
+    parser.add_argument("--motion", action="store_true", help="require the action to move body/hand bones")
     return parser.parse_args(argv)
 
 
@@ -56,7 +57,29 @@ def missing_images():
     return sorted(missing)
 
 
-def audit_scene(vp, path):
+def motion_report(agent, action):
+    if agent is None or action is None:
+        return {"motion_m": 0.0, "moved_bones": []}
+    frames = sorted({int(action.frame_range[0]), int((action.frame_range[0] + action.frame_range[1]) / 2),
+                     int(action.frame_range[1])})
+    names = [name for name in ("Head", "Pelvis", "R_Hand", "L_Hand", "R_Foot", "L_Foot")
+             if agent.pose.bones.get(name)]
+    samples = []
+    for frame in frames:
+        bpy.context.scene.frame_set(frame)
+        bpy.context.view_layer.update()
+        samples.append({name: (agent.matrix_world @ agent.pose.bones[name].head).copy() for name in names})
+    moved = []
+    travelled = 0.0
+    for name in names:
+        distance = max((sample[name] - samples[0][name]).length for sample in samples)
+        if distance > 0.002:
+            moved.append(name)
+        travelled = max(travelled, distance)
+    return {"motion_m": travelled, "moved_bones": moved}
+
+
+def audit_scene(vp, path, require_motion=False):
     with open(path, encoding="utf-8") as file:
         scene_data = json.load(file)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -75,7 +98,9 @@ def audit_scene(vp, path):
     gslot = getattr(gdata, "action_slot", None) if gdata is not None else None
     gcurves = len(vp._action_fcurves(gaction)) if gaction is not None else 0
     missing = missing_images()
-    passed = bool(agent is not None and action is not None and slot is not None and curves > 0 and not missing)
+    motion = motion_report(agent, action)
+    passed = bool(agent is not None and action is not None and slot is not None and curves > 0 and not missing and
+                  (not require_motion or motion["motion_m"] > 0.002))
     return {
         "scene": os.path.basename(path),
         "visible_agents": [o.name for o in agents],
@@ -88,6 +113,7 @@ def audit_scene(vp, path):
         "gun_action_slot": gslot.identifier if gslot is not None else None,
         "gun_curves": gcurves,
         "missing_images": missing,
+        **motion,
         "passed": passed,
     }
 
@@ -132,7 +158,7 @@ def main():
     rows = []
     for path in sorted(glob.glob(os.path.join(args.folder, args.pattern))):
         try:
-            row = audit_scene(vp, path)
+            row = audit_scene(vp, path, require_motion=args.motion)
         except Exception as error:
             row = {"scene": os.path.basename(path), "error": str(error), "passed": False}
         rows.append(row)

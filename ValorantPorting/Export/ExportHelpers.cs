@@ -414,8 +414,12 @@ public static class ExportHelpers
         var levels = mainAsset.GetOrDefault("Levels", Array.Empty<UBlueprintGeneratedClass>());
         for (var i = 0; i < levels.Length && (upToLevel is null || i <= upToLevel); i++)
         {
+            // Riot's Levels/Chromas arrays contain null holes on some skins (Carbine Lore, Raygun, SOL, ...).
+            // Treat them as absent levels instead of throwing while the user exports the skin.
             var activeO = levels[i];
-            var cdoLo = activeO.ClassDefaultObject.Load();
+            if (activeO is null) continue;
+            var cdoLo = activeO.ClassDefaultObject?.Load();
+            if (cdoLo is null) continue;
             UBlueprintGeneratedClass localUob;
             if (cdoLo.TryGetValue(out localUob, "SkinAttachment"))
             {

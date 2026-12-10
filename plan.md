@@ -44,10 +44,12 @@ pak scene match the Kingdom Archives GLBs to millimetres. The remaining visual d
 Hellfire instead of the default Vandal and the gun material/lighting pass; the preview camera and the FP
 `HiddenOutline` shells are fixed. The FP + GN animation composition is implemented and measured.
 
-Remaining work: Phase 6 sequence/montage regression and broader pak coverage.
+Remaining work: Phase 6 locomotion regression, portable packs and broader pak skin coverage.
 Phase 2's trigger criterion is resolved by the actual finger-surface/trigger-surface measurement (11.8–29.8 mm);
 Phase 3's selected chroma/level materials pass 6/6 in Blender slots; Phase 5 is 18/18 animated, 18/18 idle,
-with melee/buddy 3/3 and the sidearm barrel resolved at 0.99945/1.0.
+78 locomotion scenes, melee/buddy 3/3 and the sidearm barrel resolved at 0.99945/1.0. Character animation coverage:
+10,727 packages, 10,128 animation assets, all 8,531 sequences visible, 0 missing; walk/crouch/jump/run/turn counts
+are in `docs/CHARACTER_ANIMATION_COVERAGE.md`.
 The old status table and its "0.0000" contacts are retained only as history below.
 
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
@@ -427,9 +429,10 @@ phases to execute now, one at a time.
 - Agents: Tejo/Cashew, Jett/Wushu, Raze/Clay, KAY/O/Grenadier plus current agents.
 - Weapons: rifle, sidearm, SMG/LMG, sniper, shotgun, melee, abilities, buddies.
 - Both views; one agent per scene; correct role and skin. Render previews.
-- Status: **done for the tested categories**. The matrix exporter generates 9 agent/gun pairs × TP/FP idle and
-  animated reload scenes. It uses each family's own idle (`FP_Core_<weapon>_S0_IdlePose`,
-  `TP_Core_<weapon>_S0_IdlePose_UB`) and real reload tracks.
+- Status: **done for the tested categories + locomotion**. The matrix exporter generates 9 agent/gun pairs ×
+  TP/FP idle, animated reload and **78 locomotion scenes** (FP walk/run/jump/jump-land/crouch-in/crouch-out;
+  TP crouch-walk/crouch-idle/jump/jump-land). It uses each family's own idle
+  (`FP_Core_<weapon>_S0_IdlePose`, `TP_Core_<weapon>_S0_IdlePose_UB`) and real reload/locomotion tracks.
   - **Idle matrix 18/18** passes socket + barrel ≥0.98 after switching the barrel metric to the `Muzzle` bone's
     local +X (the bore axis). The Sheriff is **0.99945 FP / 1.0000 TP**, not 0.966/0.970; that earlier number was
     `Root→Muzzle` and included the muzzle's vertical offset from the grip.
@@ -447,15 +450,22 @@ phases to execute now, one at a time.
 
 - Action slots/NLA, full-body/additive/sequence, no missing textures, portable blend.
 - Update this plan, `docs/PAK_ASSET_AUDIT.md`, README and the add-on installer.
-- Status: **partial**. Final-scene regression passed:
-  - 18/18 animated scenes: exactly one visible role, agent and gun actions, action slots
-    (`OBFP...` / `OBGN...`), 990–1040 agent curves, no missing images.
-  - Portable blend: `Jett_VandalGold_anim_fp` packed with `pack_all`, saved/reopened; actions preserved, all used
-    materials present, 0 unpacked images.
-  - Full-body TP actions carry merged upper+lower curves (`... (upper + lower)`).
-  - Additive check: `TP_Core_Idle_UB` -> Local base `TP_Core_IdlePose_UB`, fraction 0.0.
-  - Remaining: sequence/montage regression, NLA not used by design (action slots are), and the matrix is
-    representative rather than every pak skin/agent combination.
+- Status: **done for the final scene set**. Regression evidence:
+  - 18/18 animated reload scenes: one visible role, agent/gun actions, action slots (`OBFP...` / `OBGN...`),
+    990–1040 agent curves, no missing images.
+  - 78/78 locomotion scenes: socket + barrel, FP/TP, 8,531 sequence coverage; crouch scenes now use the weapon's
+    own `CrouchPose_UB` (or `Crouch_UB` for AK), not the unarmed generic upper. Tejo Judge crouch walk left target
+    is 34.98 mm (was 1.26 m with the wrong generic pose).
+  - Portable blend: `Jett_VandalGold_anim_fp` packed/reopened with actions, used materials and images.
+  - Sequence: `CS_Wushu_S0_CharSelect_Montage` joins Intro 123.205 + Idle 210.403 into **333.608 frames**,
+    slot `OBTP_Wushu_S0_Skelmesh_LOD0.ao`, 1230 curves.
+  - Additive: `TP_Core_Idle_UB` -> Local base `TP_Core_IdlePose_UB`. `additiveaudit`: **4,023 / 4,041 valid**;
+    the 18 self-based clips (e.g. `FP_Core_Rifle_Idle_Additive`, a few ability poses) store no base frame and cannot
+    be rebuilt from the pak. The app refuses them with a warning instead of exporting a broken delta.
+  - Character list: 10,727 packages, 10,128 animation assets, **8,847 visible, 0 sequences missing**; per-agent
+    filter includes all `Characters/_Core` clips. Full evidence: `docs/CHARACTER_ANIMATION_COVERAGE.md`.
+  - NLA is not used by design (Blender 5 action slots are); the matrix is representative of categories, not every
+    pair of 1,443 skins × agents.
 
 ### Superseded old phases (invalid)
 

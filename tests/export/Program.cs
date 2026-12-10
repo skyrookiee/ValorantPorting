@@ -262,6 +262,9 @@ internal static class Program
         if (Environment.GetCommandLineArgs().Contains("matrix"))
             return await MatrixExport.Run(vm);
 
+        if (Environment.GetCommandLineArgs().Contains("families"))
+            return await MatrixExport.RunFamilies(vm);
+
         if (Environment.GetCommandLineArgs().Contains("special"))
             return await MatrixExport.RunSpecial(vm);
 
@@ -326,6 +329,377 @@ internal static class Program
                     Console.WriteLine("SEQUENCE_ERROR " + name + " " + ex.Message);
                 }
             }
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("filtercheck"))
+        {
+            static AnimationItem Item(string package, string name) => new("ShooterGame/Content/" + package, name);
+            var cases = new (string Key, AnimationItem Item, bool Expected, string Label)[]
+            {
+                ("agent|Characters/Clay/|Raze|FP", Item("Characters/_Core/1P/Anims/Rifle/FP_Rifle_Idle", "FP_Rifle_Idle"), true, "shared FP core clip without _Core_ in its name"),
+                ("agent|Characters/Clay/|Raze|FP", Item("Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_WalkAdd", "FP_Core_AK_S0_WalkAdd"), true, "weapon shared FP walk"),
+                ("agent|Characters/Clay/|Raze|FP", Item("Characters/Clay/S0/Ability_4/1P/Anims/FP_Clay_S0_4_Walk", "FP_Clay_S0_4_Walk"), true, "agent's own walk"),
+                ("agent|Characters/Clay/|Raze|FP", Item("Characters/Wushu/S0/1P/Anims/FP_Wushu_S0_4_Walk", "FP_Wushu_S0_4_Walk"), false, "another agent's FP walk"),
+                ("agent|Characters/Clay/|Raze|TP", Item("Characters/_Core/3P/Anims/TP_Core_CrouchWalkE_LB", "TP_Core_CrouchWalkE_LB"), true, "shared TP crouch walk"),
+                ("agent|Characters/Clay/|Raze|TP", Item("Characters/_Core/3P/Anims/Rifle/Core_Rifle_Idle", "Core_Rifle_Idle"), true, "older core 3P idle without TP_ prefix"),
+                ("agent|Characters/Clay/|Raze|TP", Item("Characters/_Core/3P/Anims/Rifle/Rifle_Fire", "Rifle_Fire"), true, "older core 3P fire without TP_ prefix"),
+                ("agent|Characters/Clay/|Raze|TP", Item("Characters/Wushu/S0/3P/Anims/TP_Wushu_S0_4_Walk_LB", "TP_Wushu_S0_4_Walk_LB"), false, "another agent's TP walk"),
+                ("agent|Characters/Clay/|Raze|CS", Item("Characters/Clay/S0/CharSelect/Anims/CS_Clay_S0_CharSelect_Idle", "CS_Clay_S0_CharSelect_Idle"), true, "own character-select idle"),
+                ("agent|Characters/Clay/|Raze|CS", Item("Characters/Wushu/S0/CharSelect/Anims/CS_Wushu_S0_Idle_Loop", "CS_Wushu_S0_Idle_Loop"), false, "another agent's character-select idle"),
+            };
+            var failed = 0;
+            foreach (var c in cases)
+            {
+                var filter = ValorantPorting.Views.Controls.AnimationFilterOption.Parse(c.Key);
+                if (filter is null) { Console.WriteLine("FILTER_FAIL parse " + c.Key); failed++; continue; }
+                var actual = ValorantPorting.ViewModels.MainViewModel.AnimationMatchesFilter(c.Item, filter.Value);
+                var ok = actual == c.Expected;
+                if (!ok) failed++;
+                Console.WriteLine("FILTER " + (ok ? "PASS" : "FAIL") + " " + c.Label + " expected=" + c.Expected + " actual=" + actual + " key=" + c.Key);
+            }
+            Console.WriteLine("FILTER_TOTAL cases=" + cases.Length + " failed=" + failed);
+            return failed == 0 ? 0 : 1;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("charvisibility"))
+        {
+            var listPath = Path.Combine(outDir, "char-anim-files.txt");
+            var typePath = Path.Combine(outDir, "char-anims.tsv");
+            if (!File.Exists(listPath) || !File.Exists(typePath)) { Console.WriteLine("CHARVIS missing inputs"); return 2; }
+            var files = File.ReadAllLines(listPath);
+            var types = File.ReadAllLines(typePath);
+            if (files.Length != types.Length) { Console.WriteLine("CHARVIS line mismatch " + files.Length + " vs " + types.Length); return 2; }
+
+            var registry = vm.AssetDataBuffers.Where(a => a is not null).ToList();
+            var items = ValorantPorting.Export.AnimationCatalog.WithFullBodyPairs(
+                ValorantPorting.Export.AnimationCatalog.Build(vm.Provider, registry));
+            var classified = ValorantPorting.Export.AnimationMontages.Classify(vm.Provider, items);
+            var byPath = items.GroupBy(i => i.ObjectPath, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            var visible = items.Where(i => !classified.Hidden.Contains(i)).Select(i => i.ObjectPath)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var missingSequences = new List<string>();
+            var hiddenMontages = 0;
+            var visibleSequences = 0;
+            var nonAnimations = 0;
+            var counts = new Dictionary<string, (int Visible, int Hidden, int NonAnimation)>();
+            for (var i = 0; i < files.Length; i++)
+            {
+                var package = files[i][..^".uasset".Length];
+                var name = package[(package.LastIndexOf('/') + 1)..];
+                var objectPath = package + "." + name;
+                var type = types[i].Split('|')[1];
+                var category = name.Contains("CrouchWalk", StringComparison.OrdinalIgnoreCase) ? "CrouchWalk" :
+                    name.Contains("CrouchIdle", StringComparison.OrdinalIgnoreCase) ? "CrouchIdle" :
+                    name.Contains("CrouchIn", StringComparison.OrdinalIgnoreCase) ? "CrouchIn" :
+                    name.Contains("CrouchOut", StringComparison.OrdinalIgnoreCase) ? "CrouchOut" :
+                    name.Contains("JumpLand", StringComparison.OrdinalIgnoreCase) ? "JumpLand" :
+                    name.Contains("Jump", StringComparison.OrdinalIgnoreCase) ? "Jump" :
+                    name.Contains("Walk", StringComparison.OrdinalIgnoreCase) ? "Walk" :
+                    name.Contains("Run", StringComparison.OrdinalIgnoreCase) ? "Run" :
+                    name.Contains("Turn", StringComparison.OrdinalIgnoreCase) ? "Turn" :
+                    name.Contains("Idle", StringComparison.OrdinalIgnoreCase) ? "Idle" : "Other";
+                var bucket = counts.GetValueOrDefault(category);
+                if (type == "AnimSequence")
+                {
+                    if (visible.Contains(objectPath)) { visibleSequences++; bucket.Visible++; }
+                    else { missingSequences.Add(objectPath); bucket.Hidden++; }
+                }
+                else if (type == "AnimMontage")
+                {
+                    if (visible.Contains(objectPath)) { visibleSequences++; bucket.Visible++; }
+                    else { hiddenMontages++; bucket.Hidden++; }
+                }
+                else
+                {
+                    nonAnimations++; bucket.NonAnimation++;
+                }
+                counts[category] = bucket;
+            }
+            foreach (var (category, c) in counts.OrderByDescending(c => c.Value.Visible + c.Value.Hidden + c.Value.NonAnimation))
+                Console.WriteLine("CHARVIS_CATEGORY " + category + " visible=" + c.Visible + " hidden=" + c.Hidden + " nonAnimation=" + c.NonAnimation);
+            Console.WriteLine("CHARVIS_TOTAL files=" + files.Length + " visibleSequences=" + visibleSequences +
+                              " hiddenMontages=" + hiddenMontages + " nonAnimations=" + nonAnimations +
+                              " missingSequences=" + missingSequences.Count);
+            foreach (var missing in missingSequences.Take(20)) Console.WriteLine("CHARVIS_MISSING " + missing);
+            return missingSequences.Count == 0 ? 0 : 1;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("additiveaudit"))
+        {
+            var listPath = Path.Combine(outDir, "char-anim-files.txt");
+            if (!File.Exists(listPath)) { Console.WriteLine("ADDITIVEAUDIT missing " + listPath); return 2; }
+            int total = 0, additive = 0, valid = 0, invalid = 0, empty = 0;
+            var bad = new List<string>();
+            foreach (var file in File.ReadAllLines(listPath))
+            {
+                total++;
+                var package = file[..^".uasset".Length];
+                try
+                {
+                    if (!vm.Provider.TryLoadPackageObject(package, out UObject asset)) continue;
+                    if (asset is not CUE4Parse.UE4.Assets.Exports.Animation.UAnimSequence sequence) continue;
+                    if (sequence.NumFrames <= 0) { empty++; continue; }
+                    if (sequence.AdditiveAnimType == CUE4Parse.UE4.Assets.Exports.Animation.EAdditiveAnimationType.AAT_None) continue;
+                    additive++;
+                    if (sequence.IsValidAdditive()) valid++;
+                    else { invalid++; bad.Add(package); }
+                }
+                catch (Exception ex) { invalid++; bad.Add(package + "|" + ex.Message); }
+            }
+            Console.WriteLine("ADDITIVEAUDIT total_files=" + total + " additive=" + additive + " valid=" + valid +
+                              " invalid=" + invalid + " empty_frames=" + empty);
+            foreach (var row in bad.Take(30)) Console.WriteLine("ADDITIVEAUDIT_BAD " + row);
+            File.WriteAllLines(Path.Combine(outDir, "additive-invalid.txt"), bad);
+            return invalid == 0 && empty == 0 ? 0 : 1;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("charload"))
+        {
+            var listPath = Path.Combine(outDir, "char-anim-files.txt");
+            if (!File.Exists(listPath)) { Console.WriteLine("CHARLOAD missing " + listPath); return 2; }
+            var files = File.ReadAllLines(listPath);
+            var rows = new List<string>();
+            var counts = new Dictionary<string, int>();
+            var additive = 0;
+            var failed = 0;
+            var index = 0;
+            foreach (var file in files)
+            {
+                index++;
+                var package = file[..^".uasset".Length];
+                var name = package[(package.LastIndexOf('/') + 1)..];
+                try
+                {
+                    if (!vm.Provider.TryLoadPackageObject(package, out UObject asset)) { failed++; rows.Add(name + "|MISSING"); continue; }
+                    var type = asset.ExportType;
+                    counts[type] = counts.GetValueOrDefault(type) + 1;
+                    var extra = "";
+                    if (asset is CUE4Parse.UE4.Assets.Exports.Animation.UAnimSequence sequence)
+                    {
+                        extra = "|frames=" + sequence.NumFrames + "|additive=" + sequence.AdditiveAnimType +
+                                "|ref=" + sequence.RefPoseType;
+                        if (sequence.AdditiveAnimType != CUE4Parse.UE4.Assets.Exports.Animation.EAdditiveAnimationType.AAT_None) additive++;
+                    }
+                    else if (asset is CUE4Parse.UE4.Assets.Exports.Animation.UAnimMontage montage)
+                    {
+                        extra = "|segments=" + montage.SlotAnimTracks.Sum(t => t.AnimTrack?.AnimSegments?.Length ?? 0);
+                    }
+                    rows.Add(name + "|" + type + extra);
+                }
+                catch (Exception ex)
+                {
+                    failed++; rows.Add(name + "|ERROR|" + ex.Message);
+                }
+                if (index % 500 == 0) Console.WriteLine("CHARLOAD_PROGRESS " + index + "/" + files.Length);
+            }
+            File.WriteAllLines(Path.Combine(outDir, "char-anims.tsv"), rows);
+            Console.WriteLine("CHARLOAD_TOTAL " + files.Length + " failed=" + failed + " additive=" + additive);
+            foreach (var (type, count) in counts.OrderByDescending(c => c.Value))
+                Console.WriteLine("CHARLOAD_TYPE " + type + " " + count);
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("skinprobe"))
+        {
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "skinprobe").Skip(1).ToList();
+            foreach (var skinPath in ValorantPorting.Export.AssetCatalog.WeaponSkins(vm.AssetDataBuffers)
+                         .Where(p => terms.Count == 0 || terms.Any(t => p.Contains(t, StringComparison.OrdinalIgnoreCase))))
+            {
+                try
+                {
+                    var cls = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(skinPath + "_C");
+                    var cdo = cls?.ClassDefaultObject.Load();
+                    if (cdo == null) { Console.WriteLine("SKINPROBE_FAIL load " + skinPath); continue; }
+                    var chromas = cdo.GetOrDefault("Chromas", Array.Empty<UObject>());
+                    var chroma = chromas.FirstOrDefault(c => c is CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass &&
+                                                            c.Name.Contains("Standard", StringComparison.OrdinalIgnoreCase))
+                                 ?? chromas.FirstOrDefault(c => c is CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass);
+                    var exportData = await ValorantPorting.Export.ExportData.Create(cdo, EAssetType.Weapon, chroma,
+                        new ExportChoices(null, ECharacterModels.All), cdo);
+                    var parts = exportData.Parts;
+                    var meshes = parts.Count(p => !string.IsNullOrEmpty(p.MeshPath));
+                    var materials = parts.Sum(p => p.Materials.Count(m => !string.IsNullOrEmpty(m.MaterialPath)));
+                    var passed = parts.Count > 0 && meshes == parts.Count && materials > 0;
+                    Console.WriteLine("SKINPROBE " + (passed ? "PASS" : "FAIL") + " " + (cdo.Name ?? skinPath) +
+                                      " parts=" + parts.Count + " meshes=" + meshes + " materials=" + materials +
+                                      " chroma=" + (chroma?.Name ?? "null"));
+                    if (!passed)
+                        foreach (var part in parts)
+                            Console.WriteLine("  PART " + part.MeshName + " path=" + (part.MeshPath ?? "null") +
+                                              " materials=" + part.Materials.Count);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("SKINPROBE_FAIL export " + skinPath + " " + ex.Message);
+                }
+            }
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("skindebug"))
+        {
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "skindebug").Skip(1).ToList();
+            foreach (var skinPath in ValorantPorting.Export.AssetCatalog.WeaponSkins(vm.AssetDataBuffers)
+                         .Where(p => terms.Count == 0 || terms.Any(t => p.Contains(t, StringComparison.OrdinalIgnoreCase))))
+            {
+                Console.WriteLine("SKINDEBUG " + skinPath);
+                var cls = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(skinPath + "_C");
+                var cdo = cls?.ClassDefaultObject.Load();
+                if (cdo == null) { Console.WriteLine("  CDO null"); continue; }
+                var levels = cdo.GetOrDefault("Levels", Array.Empty<UObject>());
+                var chromas = cdo.GetOrDefault("Chromas", Array.Empty<UObject>());
+                Console.WriteLine("  LEVELS " + levels.Length);
+                foreach (var level in levels)
+                {
+                    Console.WriteLine("    " + (level?.Name ?? "null") + " :: " + (level?.ExportType ?? "null"));
+                    if (level is CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass levelClass)
+                    {
+                        try { Console.WriteLine("      CDO " + (levelClass.ClassDefaultObject.Load()?.Name ?? "null")); }
+                        catch (Exception ex) { Console.WriteLine("      CDO_ERROR " + ex.Message); }
+                    }
+                }
+                Console.WriteLine("  CHROMAS " + chromas.Length);
+                foreach (var chroma in chromas)
+                {
+                    Console.WriteLine("    " + (chroma?.Name ?? "null") + " :: " + (chroma?.ExportType ?? "null"));
+                    if (chroma is CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass chromaClass)
+                    {
+                        try { Console.WriteLine("      CDO " + (chromaClass.ClassDefaultObject.Load()?.Name ?? "null")); }
+                        catch (Exception ex) { Console.WriteLine("      CDO_ERROR " + ex.Message); }
+                    }
+                }
+            }
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("skinrefs"))
+        {
+            var skins = ValorantPorting.Export.AssetCatalog.WeaponSkins(vm.AssetDataBuffers);
+            Console.WriteLine("SKINREFS_SKINS " + skins.Count);
+            int skinsOk = 0, skinFail = 0, levelsOk = 0, levelFail = 0, levelNull = 0,
+                chromasOk = 0, chromaFail = 0, chromaNull = 0;
+            var failures = new List<string>();
+            var index = 0;
+            foreach (var skinPath in skins)
+            {
+                index++;
+                try
+                {
+                    var cls = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(skinPath + "_C");
+                    var cdo = cls?.ClassDefaultObject.Load();
+                    if (cdo == null) { skinFail++; failures.Add(skinPath + "|skin|load"); continue; }
+                    var levels = cdo.GetOrDefault("Levels", Array.Empty<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>());
+                    var chromas = cdo.GetOrDefault("Chromas", Array.Empty<UObject>());
+                    if (levels.Length == 0) { skinFail++; failures.Add(skinPath + "|skin|no-levels"); }
+                    else skinsOk++;
+                    foreach (var level in levels)
+                    {
+                        if (level is null) { levelNull++; continue; }
+                        try
+                        {
+                            var levelCdo = level.ClassDefaultObject?.Load();
+                            if (levelCdo == null) { levelFail++; failures.Add(skinPath + "|level|load"); }
+                            else levelsOk++;
+                        }
+                        catch (Exception ex) { levelFail++; failures.Add(skinPath + "|level|" + ex.Message); }
+                    }
+                    foreach (var chroma in chromas)
+                    {
+                        if (chroma is null) { chromaNull++; continue; }
+                        try
+                        {
+                            if (chroma is not CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass chromaClass)
+                            { chromaFail++; failures.Add(skinPath + "|chroma|not-class"); continue; }
+                            var chromaCdo = chromaClass.ClassDefaultObject?.Load();
+                            if (chromaCdo == null) { chromaFail++; failures.Add(skinPath + "|chroma|load"); }
+                            else chromasOk++;
+                        }
+                        catch (Exception ex) { chromaFail++; failures.Add(skinPath + "|chroma|" + ex.Message); }
+                    }
+                }
+                catch (Exception ex) { skinFail++; failures.Add(skinPath + "|skin|" + ex.Message); }
+                if (index % 500 == 0) Console.WriteLine("SKINREFS_PROGRESS " + index + "/" + skins.Count);
+            }
+            Console.WriteLine("SKINREFS_TOTAL skins_ok=" + skinsOk + " skin_fail=" + skinFail + " levels_ok=" + levelsOk +
+                              " level_fail=" + levelFail + " level_null=" + levelNull + " chromas_ok=" + chromasOk +
+                              " chroma_fail=" + chromaFail + " chroma_null=" + chromaNull);
+            foreach (var failure in failures.Take(30)) Console.WriteLine("SKINREFS_FAIL " + failure);
+            Directory.CreateDirectory(outDir);
+            File.WriteAllLines(Path.Combine(outDir, "skinrefs-failures.txt"), failures);
+            return skinFail + levelFail + chromaFail == 0 ? 0 : 1;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("charcount"))
+        {
+            var charAnimFiles = vm.Provider.Files.Keys
+                .Where(p => p.Contains("/Characters/", StringComparison.OrdinalIgnoreCase) &&
+                            p.Contains("/Anims/", StringComparison.OrdinalIgnoreCase) &&
+                            p.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToList();
+            Directory.CreateDirectory(outDir);
+            File.WriteAllLines(Path.Combine(outDir, "char-anim-files.txt"), charAnimFiles);
+            Console.WriteLine("CHAR_ANIM_FILES " + charAnimFiles.Count);
+            foreach (var pattern in new[] { "Walk", "CrouchWalk", "CrouchIdle", "CrouchIn", "CrouchOut", "Jump", "JumpLand",
+                                            "Run", "Turn", "Fall", "Slide", "Death", "Spawn", "Idle" })
+                Console.WriteLine("CHAR_ANIM_CATEGORY " + pattern + " " +
+                                  charAnimFiles.Count(p => p.Contains(pattern, StringComparison.OrdinalIgnoreCase)));
+            var roots = charAnimFiles.GroupBy(p => p.Split('/')[3]).OrderByDescending(g => g.Count())
+                .Select(g => g.Key + "=" + g.Count());
+            Console.WriteLine("CHAR_ANIM_AGENTS " + string.Join(" ", roots));
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("census"))
+        {
+            var types = new Dictionary<string, List<string>>();
+            foreach (var buffer in vm.AssetDataBuffers)
+            {
+                if (buffer?.TagsAndValues == null) continue;
+                foreach (var tag in buffer.TagsAndValues)
+                {
+                    if (tag.Key.PlainText != "PrimaryAssetType") continue;
+                    if (!types.TryGetValue(tag.Value, out var list)) types[tag.Value] = list = new List<string>();
+                    var assetPath = buffer.ObjectPath;
+                    if (!list.Contains(assetPath)) list.Add(assetPath);
+                }
+            }
+            foreach (var (type, paths) in types.OrderByDescending(t => t.Value.Count))
+                Console.WriteLine("CENSUS " + type + " " + paths.Count);
+            var wanted = new[] { "CharacterDataAsset", "EquippableSkinDataAsset", "EquippableCharmDataAsset" };
+            var dump = types.Where(t => wanted.Contains(t.Key)).ToDictionary(t => t.Key, t => t.Value);
+            Directory.CreateDirectory(outDir);
+            File.WriteAllText(Path.Combine(outDir, "census.json"), JsonConvert.SerializeObject(dump, Formatting.Indented));
+            Console.WriteLine("CENSUS_WROTE " + Path.Combine(outDir, "census.json"));
+
+            var skinPaths = types.GetValueOrDefault("EquippableSkinDataAsset") ?? new List<string>();
+            var stats = new List<string>();
+            var familyCounts = new Dictionary<string, int>();
+            foreach (var skinPath in skinPaths)
+            {
+                try
+                {
+                    var cls = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(skinPath.EndsWith("_C") ? skinPath : skinPath + "_C");
+                    var cdo = cls?.ClassDefaultObject.Load();
+                    if (cdo == null) continue;
+                    var levels = cdo.GetOrDefault("Levels", Array.Empty<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>());
+                    var chromas = cdo.GetOrDefault("Chromas", Array.Empty<UObject>());
+                    var weapon = cdo.GetOrDefault<UObject>("Weapon");
+                    var family = weapon?.Name ?? "unknown";
+                    familyCounts[family] = familyCounts.GetValueOrDefault(family) + 1;
+                    stats.Add(skinPath + "|" + family + "|" + levels.Length + "|" + chromas.Length);
+                }
+                catch (Exception ex)
+                {
+                    stats.Add(skinPath + "|ERROR|0|0|" + ex.Message);
+                }
+            }
+            File.WriteAllLines(Path.Combine(outDir, "skins.tsv"), stats);
+            Console.WriteLine("SKINS_LOADED " + stats.Count);
+            foreach (var (family, count) in familyCounts.OrderByDescending(f => f.Value))
+                Console.WriteLine("SKIN_FAMILY " + family + " " + count);
             return 0;
         }
 

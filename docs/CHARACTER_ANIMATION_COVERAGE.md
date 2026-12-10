@@ -1,0 +1,92 @@
+# Character animation coverage (VALORANT 13.11)
+
+The Animations tab is built from the union of the asset registry and a pak file scan, then montage
+classification hides only non-animations (blend spaces, pose assets, montage wrappers). This audit checks
+every animation package under `ShooterGame/Content/Characters/`.
+
+## Commands
+
+```powershell
+dotnet run --project tests/export/GoldExport.csproj -c Release -- charcount
+dotnet run --project tests/export/GoldExport.csproj -c Release -- charload
+dotnet run --project tests/export/GoldExport.csproj -c Release -- charvisibility
+dotnet run --project tests/export/GoldExport.csproj -c Release -- filtercheck
+dotnet run --project tests/export/GoldExport.csproj -c Release -- skinrefs
+```
+
+`charcount` writes `%TEMP%\opencode\gold-export\char-anim-files.txt`; `charload` loads every package and writes
+`char-anims.tsv`; `charvisibility` calls the app's own `AnimationCatalog.Build` and verifies each sequence survives
+the montage/non-animation filter; `filtercheck` verifies the per-agent filter includes shared `_Core_` clips and
+excludes other agents; `skinrefs` loads every registered weapon skin, level and chroma through
+`AssetCatalog.WeaponSkins` and reports any pak reference that does not resolve.
+
+## Result (2026-12-11)
+
+- **10,727** character animation packages under `Characters/**/Anims/`.
+- **10,128** actual animation assets: **8,531 `AnimSequence` + 1,597 `AnimMontage`**; all load.
+- 571 blend spaces, 23 pose assets, 2 static meshes and 3 anim-notify objects are not animations.
+- **8,847** animation assets remain visible after classification: **all 8,531 sequences + 316 montages**.
+  **0 sequences missing**. 1,281 montage wrappers are hidden because they replay a visible clip/full-body pair.
+- Additive audit: **4,023 / 4,041** character additive sequences are rebuildable. 18 store no base frame
+  (`ABPT_LocalAnimFrame`, e.g. `FP_Core_Rifle_Idle_Additive`); the pak cannot reconstruct them, so the app reports
+  and refuses those 18 rather than exporting a broken delta. The other 4,023 export with their stored base.
+- The 599 non-animation objects are hidden by design (they cannot be exported as PSAs).
+
+Locomotion categories (visible assets):
+
+| Category | Visible | Hidden montages | Non-animation |
+|---|---:|---:|---:|
+| Idle | 1,126 | 18 | 15 |
+| Walk | 803 | 0 | 0 |
+| Run | 859 | 1 | 4 |
+| CrouchWalk | 92 | 0 | 8 |
+| CrouchIdle | 68 | 0 | 1 |
+| CrouchIn | 37 | 0 | 0 |
+| CrouchOut | 4 | 0 | 0 |
+| Jump | 183 | 2 | 2 |
+| JumpLand | 104 | 0 | 0 |
+| Turn | 446 | 4 | 119 |
+| Other (abilities, weapons, death, etc.) | 5,125 | 1,256 | 450 |
+
+## All registered weapon skins/levels/chromas
+
+`skinrefs` walks `AssetCatalog.WeaponSkins` (1,443 unique `EquippableSkinDataAsset` paths; the registry lists each
+once plain and once `_C`) and loads every `Levels` and `Chromas` entry:
+
+```text
+SKINREFS_SKINS 1443
+SKINREFS_TOTAL skins_ok=1443 skin_fail=0 levels_ok=2746 level_fail=0 level_null=8
+                chromas_ok=2997 chroma_fail=0 chroma_null=3
+```
+
+The 8 null levels and 3 null chromas are holes Riot ships in those arrays (Carbine Lore, PumpShotgun AirSquad, SOL,
+Haunted, ...). `ExportHelpers.GetHighestLevel` now skips null/load-failed entries instead of throwing. The four
+affected skins export cleanly (`skinprobe`):
+
+```text
+SKINPROBE PASS Carbine_Lore      parts=4 meshes=4 materials=4
+SKINPROBE PASS PumpShotgun_AirSquad parts=1 meshes=1 materials=4
+SKINPROBE PASS BoltSniper_SOL    parts=3 meshes=3 materials=5
+SKINPROBE PASS Melee_Haunted     parts=1 meshes=1 materials=2
+```
+
+## Per-agent filter fix
+
+`MainViewModel.AnimationMatchesFilter` previously required `_Core_` in the **name** to share core clips with an
+agent. That dropped older core clips such as `FP_Rifle_Idle`, `FP_Pistol_GunDown_Additive` and
+`FP_Grenade_Idle_Additive` (they live in `Characters/_Core/` but are not named `_Core_`). The filter now includes
+everything under `Characters/_Core/` for the matching view, while still excluding other agents' folders and
+weapon clips that do not contain `_Core_`. `filtercheck` passes 10/10 (shared FP/TP core clips included, other
+agents excluded, CS isolation kept).
+
+## Locomotion scenes and previews
+
+The matrix now exports 78 locomotion scenes across the 9 agent/gun pairs (walk/run/jump/jump-land/crouch-in/
+crouch-out FP; crouch-walk/crouch-idle/jump/jump-land TP). 3P crouch uses the weapon-holding
+`TP_Core_<weapon>_S0_CrouchPose_UB` (or `Crouch_UB` for AK) over the crouch lower-body clip, and the weapon's own
+`CrouchWalk_E_UB/LB` pair when authored (HMG); the generic `TP_Core_CrouchWalkE_UB` is an unarmed pose and is not
+used. Families without a per-gun FP locomotion clip fall back to `FP_Core_Rifle_Run_Additive` /
+`FP_Core_Rifle_Jump` / `FP_Core_Rifle_JumpLand`. Tejo Judge crouch walk left target is **34.98 mm** (the stale
+generic-upper scene measured 1.26 m and was rejected by the strict audit).
+
+Scene folder: `%TEMP%\opencode\gold-export\matrix\*_loco_*.json`.

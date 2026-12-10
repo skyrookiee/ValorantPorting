@@ -41,6 +41,23 @@ assets after loading).
 The non-Core FP/TP names include agent-specific folders: Paprika, Iris, Pine, Breach, Deadeye, Smonk, AggroBot,
 Mage, Terra, Clay, Wushu, Cashew, Hunter, Cable, Nox, Sprinter, ... They are included by the same fallback.
 
+### Every character animation is listed
+
+A package-level audit (`tests/export` mode `charcount` / `charload` / `charvisibility`) checks every animation under
+`ShooterGame/Content/Characters/**/Anims/` against the same list-building and classification code:
+
+- **10,727** packages; **10,128** actual animation assets (**8,531 sequences**, **1,597 montages**), all load.
+- **8,847** stay visible after classification: **all 8,531 sequences + 316 montages**; **0 sequences missing**.
+- 571 blend spaces, 23 pose assets, 2 static meshes and 3 anim-notify objects are correctly hidden as
+  non-exportable.
+- Locomotion is present: **Walk 803**, **CrouchWalk 92**, **CrouchIdle 68**, **CrouchIn 37**, **CrouchOut 4**,
+  **Jump 183**, **JumpLand 104**, **Run 859**, **Turn 446** visible assets (plus 1,126 idle clips).
+
+The per-agent filter now includes every `Characters/_Core/` clip, not only names containing `_Core_`
+(`filtercheck` 8/8). This restores older shared clips such as `FP_Rifle_Idle`,
+`FP_Pistol_GunDown_Additive` and `FP_Grenade_Idle_Additive` when an agent is selected. Full evidence:
+`docs/CHARACTER_ANIMATION_COVERAGE.md`.
+
 ## Pairing rules
 
 `AnimationPairs` in `ValorantPorting/Export/AnimationPairs.cs`:

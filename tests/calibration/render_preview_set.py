@@ -43,6 +43,10 @@ CASES = [
     ("jett_vandal_gold_v3_tp_idle", r"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\matrix\Jett_VandalGold_tp.json", "tp", None, 0),
     ("tejo_default_vandal_tp_reload", r"F:\tests\Tejo_Default_Vandal\phase4-scene-tp.json", "tp", None, 35),
     ("tejo_ares_alien_l1_tp", r"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\matrix\Tejo_AresAlienL1_tp.json", "tp", None, 0),
+    ("jett_vandal_gold_fp_walk", r"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\matrix\Jett_VandalGold_loco_walk_fp.json", "fp", None, 14),
+    ("jett_vandal_gold_fp_crouch_in", r"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\matrix\Jett_VandalGold_loco_crouchin_fp.json", "fp", None, 14),
+    ("jett_vandal_gold_tp_crouch_walk", r"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\matrix\Jett_VandalGold_loco_crouchwalk_tp.json", "tp", None, 15),
+    ("tejo_judge_tp_jump", r"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\matrix\Tejo_JudgeCyberknight_loco_jump_tp.json", "tp", None, 15),
 ]
 
 
@@ -147,9 +151,16 @@ def main():
         bpy.ops.render.render(write_still=True)
         print("PREVIEW_RENDERED", path)
         manifest.append({"label": label, "scene": scene_path, "view": view, "frame": frame, "path": path})
-    with open(os.path.join(args.out, "manifest.json"), "w", encoding="utf-8") as file:
+    manifest_path = os.path.join(args.out, "manifest.json")
+    if only and os.path.exists(manifest_path):
+        with open(manifest_path, encoding="utf-8") as file:
+            merged = {row["label"]: row for row in json.load(file)}
+        for row in manifest:
+            merged[row["label"]] = row
+        manifest = [merged[label] for label in merged]
+    with open(manifest_path, "w", encoding="utf-8") as file:
         json.dump(manifest, file, indent=2)
-    print("PREVIEW_MANIFEST", os.path.join(args.out, "manifest.json"))
+    print("PREVIEW_MANIFEST", manifest_path)
 
 
 if __name__ == "__main__":

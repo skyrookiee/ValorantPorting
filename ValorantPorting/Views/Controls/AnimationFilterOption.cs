@@ -48,7 +48,9 @@ public partial class AnimationFilterOption : ObservableObject
             {
                 "FP" => (parts[1], ["FP_"], true),
                 "CS" => (parts[1], ["CS_"], false),
-                _ => (parts[1], ["TP_"], true)
+                // Core_/Rifle_ are the older shared 3P body clips (Core_Rifle_Idle, Rifle_Fire); they live in
+                // Characters/_Core and are part of every agent's 3P set, but were never prefixed TP_.
+                _ => (parts[1], ["TP_", "Core_", "Rifle_"], true)
             };
         }
 

@@ -874,19 +874,23 @@ public partial class MainViewModel : ObservableObject
         RefreshAnimationFilter();
     }
 
-    public bool MatchesAnimationContext(AnimationItem item)
+    public bool MatchesAnimationContext(AnimationItem item) =>
+        activeAnimationFilter is not { } filter || AnimationMatchesFilter(item, filter);
+
+    // Shared agent animations (e.g. TP_Core_AK_* in weapon folders) apply to every agent, and everything in
+    // Characters/_Core belongs to every agent (including older clips whose names do not contain "_Core_", such as
+    // FP_Rifle_Idle). Other agents' own animations stay out of the filter.
+    public static bool AnimationMatchesFilter(AnimationItem item, (string Folder, string[] Prefixes, bool SharedAgentAnimations) filter)
     {
-        if (activeAnimationFilter is not { } filter) return true;
         if (!filter.Prefixes.Any(p => item.Name.StartsWith(p, StringComparison.OrdinalIgnoreCase))) return false;
 
         var folder = item.Folder + "/";
         if (folder.StartsWith(filter.Folder, StringComparison.OrdinalIgnoreCase)) return true;
 
-        // Shared agent animations (e.g. TP_Core_AK_* in weapon folders), but not other agents' own animations.
         return filter.SharedAgentAnimations &&
-               item.Name.Contains("_Core_", StringComparison.OrdinalIgnoreCase) &&
-               (!folder.StartsWith("Characters/", StringComparison.OrdinalIgnoreCase) ||
-                folder.StartsWith("Characters/_", StringComparison.OrdinalIgnoreCase));
+               (folder.StartsWith("Characters/_", StringComparison.OrdinalIgnoreCase) ||
+                (!folder.StartsWith("Characters/", StringComparison.OrdinalIgnoreCase) &&
+                 item.Name.Contains("_Core_", StringComparison.OrdinalIgnoreCase)));
     }
 
     // Lists the maps (names from valorant-api.com) that exist in the local game files.
@@ -1032,10 +1036,7 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    // Lists every animation sequence in the game from the asset registry (once).
-    public static readonly Regex FinisherAnimation = new(@"/Equippables/Finishers/(.*/)?(?:(?:TP|FP|CS)_[^/]*|[^/]*_Anim(?:_+v\d+)?)\.uasset$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
+    // Lists every animation sequence in the game from the asset registry and the pak file scan (once).
     public void LoadAnimations()
     {
         if (animationsLoaded || AppVM.CUE4ParseVM is null) return;
@@ -1056,35 +1057,11 @@ public partial class MainViewModel : ObservableObject
             AppLog.Warning($"Ability keys for animation names unavailable ({ex.Message}).");
         }
 
-        var registry = AppVM.CUE4ParseVM.AssetDataBuffers.Where(a => a is not null).ToList();
-        var items = registry
-            .Where(a => a.AssetClass.Text == "AnimSequence")
-            .Select(a => new AnimationItem(a.PackageName.Text, a.AssetName.Text))
-            .ToList();
-
         // The registry may contain none or only some animations (Valorant 13.11 reports zero AnimSequence entries).
-        // Always add the file-list scan as well: every package inside a folder whose path mentions "anim", and
-        // finishers' animations kept elsewhere (the Comicbook / Commando / MagePunk victims beside their effects,
-        // Edge's chromas). The union is deduped below, and whatever isn't an animation after all is hidden once the
-        // list is sorted. This is what makes "every agent and gun animation" discoverable instead of registry-dependent.
-        items.AddRange(AppVM.CUE4ParseVM.Provider.Files.Keys
-            .Where(p => p.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) &&
-                        (p.Contains("/anim", StringComparison.OrdinalIgnoreCase) || FinisherAnimation.IsMatch(p)))
-            .Select(p =>
-            {
-                var package = p[..^".uasset".Length];
-                var name = package[(package.LastIndexOf('/') + 1)..];
-                return new AnimationItem(package, name);
-            }));
-
-        items = items
-            .GroupBy(a => a.ObjectPath).Select(g => g.First())
-            .OrderBy(a => a.Title, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        items.AddRange(AnimationMontages.FullBodyPairs(items));
-        items = items
+        // AnimationCatalog always unions in the pak file scan (every package under a path mentioning "anim", plus
+        // finishers elsewhere); whatever isn't an animation after all is hidden once the list is classified.
+        var registry = AppVM.CUE4ParseVM.AssetDataBuffers.Where(a => a is not null).ToList();
+        var items = AnimationCatalog.WithFullBodyPairs(AnimationCatalog.Build(AppVM.CUE4ParseVM.Provider, registry))
             .OrderBy(a => a.Title, StringComparer.OrdinalIgnoreCase)
             .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
