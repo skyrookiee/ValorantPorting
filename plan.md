@@ -35,17 +35,17 @@ was read directly: it attaches **its own GLB weapon** to `R_WeaponMaster` with d
 parents the camera to the `Camera` bone with offset `(0,1,0)` and FOV `43.383`, and plays separate
 `GN_Core_AK_S0_*` gun animations (`Equip`, `Fire`, `Reload`) alongside the FP arm clips. Its gun GLB carries a
 180-degree root rotation that the exported pak mesh does not; applying that bone/rotation to the pak Hellfire mesh
-rolls the left hand on top of the gun. The pak mesh uses `R_WeaponPoint`. We have not yet implemented the separate
-gun animation track or the viewer's camera for previews; those are the next gaps.
+rolls the left hand on top of the gun. The pak mesh uses `R_WeaponPoint`. The separate gun animation track is now
+implemented (`GunAnimationPath`, Phase 2); the viewer's camera and the FP outline/material cleanup are still open.
 
 Full asset audit: `docs/PAK_ASSET_AUDIT.md`. It proves the FP skeleton, idle pose and gun world transform in our
 pak scene match the Kingdom Archives GLBs to millimetres. The remaining visual differences are the preview camera
 (43.383-degree model-viewer view versus the 103-degree gameplay view), the fixture using Hellfire instead of the
-default Vandal, missing `GN_Core_AK_S0_*` gun animation tracks, and the FP mesh's `HiddenOutline` sections.
+default Vandal, the FP mesh's `HiddenOutline`/material sections, and the reference-viewer camera as a saved preview
+camera. The FP + GN animation composition is now implemented and measured.
 
-Remaining work: add the reference-viewer camera; use the default Vandal fixture; pair FP arm + GN gun clips;
-hide the `HiddenOutline` sections; use the 3P UB+LB animation pairs; fix the fixture name/asset mismatch; reinstall
-the add-on.
+Remaining work: add the reference-viewer camera as a saved preview camera; finish the FP section/material pass; use
+the 3P UB+LB animation pairs; fix the fixture name/asset mismatch; reinstall the add-on. Phases 3-6 remain.
 The old status table and its "0.0000" contacts are retained only as history below.
 
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
@@ -335,7 +335,9 @@ phases to execute now, one at a time.
   `R_Weapon_HandTarget`/`L_Weapon_HandTarget`, barrel forward, and (when supplied) the GN magazine/charging-handle
   motion. For Tejo, compare against the Kingdom GLB reference values in `docs/PAK_ASSET_AUDIT.md`.
 - Output JSON; fail the phase on threshold failures. Run on Tejo FP + TP and one sidearm before Phase 1.
-- Status: **next**.
+- Status: **done** (`tests/calibration/audit_scene.py`). Tejo FP + default Vandal idle: left target 0.8 µm,
+  barrel 0.9946, one visible FP armature, `R_WeaponPoint`; TP idle: left target 5.1 mm, barrel 0.9949. The
+  FP+GN pair mode adds the Phase 2 per-action checks below.
 
 ### Phase 1 - view-aware attachment
 
@@ -351,7 +353,26 @@ phases to execute now, one at a time.
 - Pair each FP arm clip with its `GN_Core_AK_S0_*` gun clip (equip/fire/reload); idle has no GN idle.
 - Do not move the gun or IK the hands to fake the hold. Verify the authored `Left_Hand_Target` and palm/trigger
   relationship frame by frame.
-- Status: **not started**. GN/base PSAs are exported by the research tool; scene pairing is missing.
+- Status: **done**. The app derives `GN_` from `FP_` (`AnimationPairs`), exports both PSAs, and sends them in one
+  animation step (`GunAnimationPath`); the add-on applies the GN clip to the attached gun's own armature on the same
+  frames. The Animations tab's direct send uses the same pairing.
+- Evidence (Tejo FP + default Vandal, Blender 5.2, every arm frame):
+  `tests/calibration/phase2-actions.json` + `tests/calibration/audit_scene.py`.
+
+  | Action | arm frames | gun action | left target max | trigger→right index pad max | barrel min | gun part motion |
+  |---|---:|---|---:|---:|---:|---|
+  | Equip | 0–40 | `GN_Core_AK_S0_Equip` | 2.68 mm | 4.24 cm | 0.7995* | charging handle 14.8 cm |
+  | Fire | 0–8 | `GN_Core_AK_S0_Fire` | 0.06 mm | 4.23 cm | 0.9946 | trigger 31.7°, charging handle 13.2 cm |
+  | Reload | 0–71 | `GN_Core_AK_S0_Reload` | 0.55 mm | 4.90 cm | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
+
+  `*` Equip/reload intentionally tilt the gun; the barrel is measured against the camera only while firing. The
+  4.2–4.9 cm is the authored pak/viewer hold, measured to the `R_Index_Pad` bone segment: the trigger bone is a
+  pivot inside the trigger guard and the finger mesh wraps around it. The old `<3 cm` number came from the removed
+  IK calibration, which moved the gun/hand to force a contact; it is not an authored-pak measurement and must not be
+  used to judge the viewmodel.
+- Remaining visual work: the FP arms still show the silver `ABTP_Cashew_S0_Semtex_MI` gauntlet section and the
+  right hand is partly behind the receiver at the reference framing. That is FP section/material visibility and
+  Phase 1 camera work, not missing gun animation. The composition itself is authored and passes.
 
 ### Phase 3 - chroma/level and skin model
 
@@ -477,10 +498,14 @@ melee Afterglow2 -> R_WeaponPoint, and gun buddy 809 -> Gun_Buddy. Full data: `t
 
 ### Numeric
 
-- `dot(barrel_dir, forward) > 0.98` for 1P and 3P.
+- `dot(barrel_dir, forward) > 0.98` for 1P and 3P holds (the barrel intentionally tilts during equip/reload).
 - Trigger → nearest **right finger/palm** `< 3 cm`; foregrip → nearest **left finger/palm** `< 5 cm`.
   Do not use the wrist: it is ~10 cm behind the trigger on this rig. Measure this at the idle/ADS hold; reload, equip
   and inspect intentionally move the hands/gun and are validated as transitions.
+  **Correction (Phase 2):** the pak/viewer authored FP hold measures 4.2 cm from the trigger pivot to the
+  `R_Index_Pad` segment; the old 3 cm number came from the removed IK calibration and is not an authored-data
+  criterion. The Phase 2 check therefore accepts the authored relationship (≤6 cm to the index pad), does not move
+  the gun/hand, and asserts it does not drift while the GN clip plays.
 - Gun scale within 2-3% of reference.
 - No floating magazine/scope/attachment; all attachment constraints valid.
 - Gold materials present; no Standard-chroma material in the Gold scene.

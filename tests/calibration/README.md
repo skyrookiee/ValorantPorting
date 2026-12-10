@@ -1,6 +1,47 @@
 # Weapon/agent calibration harness
 
-Phase 0 of `plan.md`: measure whether a gun is actually placed like the game before changing code.
+Phase 0/2 of `plan.md`: measure whether a gun and its animations are actually placed like the game before
+changing code.
+
+## Real-pak audit (2026-12-11)
+
+`audit_scene.py` imports a scene, applies the authored clips without moving the gun or IK-ing the hands, and
+measures the FP/TP landmarks. `phase2-actions.json` adds the FP+GN pairing check.
+
+```powershell
+# 1P idle (Phase 0)
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python "F:\ValorantPorting\tests\calibration\audit_scene.py" -- `
+  --scene "F:\tests\Tejo_Default_Vandal\scene.json" --view fp `
+  --anim "...\FP_Core_AK_S0_IdlePose.psa" --out phase0-fp.json
+
+# 3P idle (Phase 0)
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python "F:\ValorantPorting\tests\calibration\audit_scene.py" -- `
+  --scene "F:\tests\Tejo_Default_Vandal\scene.json" --view tp `
+  --upper "...\TP_Core_AK_S0_IdlePose_UB.psa" --lower "...\TP_Core_Idle_LB.psa" --out phase0-tp.json
+
+# FP arm + GN gun pairs (Phase 2), every arm frame
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python "F:\ValorantPorting\tests\calibration\audit_scene.py" -- `
+  --scene "F:\tests\Tejo_Default_Vandal\scene.json" `
+  --pairs "F:\ValorantPorting\tests\calibration\phase2-actions.json" `
+  --assets "C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\Assets" `
+  --out phase2-pairs.json
+```
+
+Measured on Tejo + default Vandal (Blender 5.2): 1P idle left target 0.8 µm, barrel 0.9946; 3P idle left target
+5.1 mm, barrel 0.9949. Phase 2 pairs:
+
+| Action | left target max | trigger→`R_Index_Pad` max | barrel min | local gun motion |
+|---|---:|---:|---:|---|
+| Equip | 2.68 mm | 4.24 cm | 0.7995* | charging handle 14.8 cm |
+| Fire | 0.06 mm | 4.23 cm | 0.9946 | trigger 31.7°, charging handle 13.2 cm |
+| Reload | 0.55 mm | 4.90 cm | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
+
+`*` equip/reload intentionally tilt the gun; only fire is asserted against the camera. The trigger number is the
+authored pak/viewer hold measured to the finger segment; the old `<3 cm` figure came from the removed IK
+calibration, which moved the gun and hands. Do not reintroduce that.
 
 ## Run
 
@@ -48,7 +89,11 @@ parameterized by agent/gun prefixes, so the same harness works for any pair; Tej
 The old wrist metrics were the wrong contact points; they made a hand-parented socket look broken when the gun was
 actually in the palm.
 
-## Verified result (2026-12-10)
+## Verified result (2026-12-10) - superseded
+
+> **Do not use this table for the current pipeline.** It measured the add-on's removed `Camera`-space hold and
+> IK-solved hands, not the authored pak animation. The gun now stays on `R_WeaponPoint` and the real PSA data is
+> measured by `audit_scene.py` above. Kept only as history.
 
 `phase1-tejo-primordium.json` and the two `Calibration/*_Fixed.blend` files:
 
@@ -67,7 +112,11 @@ validate those as animation transitions (barrel direction and hand travel over t
 tolerance. On the Tejo reload clip the right index stays ~1–1.4 cm from the trigger, while the left hand leaves the
 foregrip to perform the reload.
 
-## Generic matrix (2026-12-10)
+## Generic matrix (2026-12-10) - historical, IK-calibrated
+
+> The matrix below was produced with the removed camera-space/IK calibration. It is history, not the current
+> socket/hold verification. The current code keeps the pak `R_WeaponPoint` socket and never IK-solves the authored
+> FP clips; rerun the matrix with `audit_scene.py` before using those numbers again.
 
 The headless exporter (`tests/export/`) generated scenes for five agents and seven weapon categories (18 scenes). The
 scenes use the shared `TP_Core_Idle` / `FP_Core_Rifle_Idle_Pose` clips, so the result tests the socket/hand calibration

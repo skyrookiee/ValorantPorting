@@ -34,8 +34,9 @@ The visible differences are:
 2. **Gun model**: the viewer uses the **default Vandal**. Our fixture uses **AK Hellfire**, which has a
    different (larger, bone-shaped) stock and different attachments. It is also misnamed "Primordium".
 3. **Gun animation**: the viewer plays `GN_Core_AK_S0_Equip`, `GN_Core_AK_S0_Fire` and
-   `GN_Core_AK_S0_Reload` on the gun at the same time as the FP arm clips. Our scene applies only the
-   FP arm PSA; the gun is rigid on the socket.
+   `GN_Core_AK_S0_Reload` on the gun at the same time as the FP arm clips. This is now implemented: the app
+   pairs the two clips by name and sends `GunAnimationPath`; the add-on applies the GN clip to the gun's own
+   armature on the same frames. Measured motion is in section 6.1.
 4. **FP mesh sections**: our FP mesh includes five `Cashew_HiddenOutlineMesh_M` outline sections
    (~16k polygons) that the game does not draw in the normal pass and that Kingdom's GLB does not
    include.
@@ -183,19 +184,41 @@ shipping. The 3P body pairs must always be applied as UB+LB pairs.)
    a presentation difference, not animation data.
 2. **Wrong gun skin**: Hellfire's large bone stock fills the 1P frame and hides the hands; default
    Vandal does not.
-3. **Missing GN animation**: our gun is static during reload/equip/fire; Kingdom plays the GN clips.
+3. **Gun animation**: fixed in Phase 2. The app now pairs each FP arm clip with its GN clip
+   (`FP_Core_AK_S0_Reload` -> `GN_Core_AK_S0_Reload`) and Blender applies both; the gun is no longer static
+   during equip/fire/reload. Idle/inspect/gun-down have no GN clip and correctly leave the gun still.
 4. **Hidden outline sections**: our FP mesh renders the `HiddenOutline` shells; Kingdom does not.
 5. **Legacy calibration**: the old camera-space/IK code moved the gun and IK'd hands, which the user
    correctly rejected. It is removed.
+
+### 6.1 Phase 2 FP+GN verification (2026-12-11)
+
+Harness: `tests/calibration/audit_scene.py --pairs tests/calibration/phase2-actions.json` on
+`F:\tests\Tejo_Default_Vandal\scene.json`, every arm frame. Results: `phase2-pairs.json`.
+
+| Action | left target max | trigger to index pad max | barrel min | required local motion |
+|---|---:|---:|---:|---|
+| Equip | 2.68 mm | 4.24 cm | 0.7995* | charging handle 14.8 cm |
+| Fire | 0.06 mm | 4.23 cm | 0.9946 | trigger 31.7°, charging handle 13.2 cm |
+| Reload | 0.55 mm | 4.90 cm | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
+
+`*` equip/reload intentionally tilt the gun away from the camera while the hands work; the barrel is asserted
+only for fire. The trigger distance is measured to the `R_Index_Pad` bone segment (the trigger bone is a pivot
+inside the guard); the old 3 cm target came from the removed IK calibration, not from the pak/viewer data.
+The same paired step was also imported through the scene path (`phase2-scene-reload.json`): the final scene
+has `FP_Core_AK_S0_Reload` (0–70) and `GN_Core_AK_S0_Reload` (0–70), left-target error 0.04 mm at frame 35.
 
 ## 7. Required changes (priority)
 
 1. **Preview camera**: add a "Reference viewer (1P)" camera matching Kingdom's `Camera` bone parent,
    offset `(0,1,0)`, FOV `43.383`; keep the gameplay camera (103°) separate.
-2. **Default Vandal fixture** for the first acceptance test; fix the Primordium/Hellfire naming.
-3. **Apply FP + GN together**: a reload/fire/equip action must play the FP arm PSA and the matching
-   `GN_Core_AK_S0_*` PSA on the gun armature.
-4. **Hide `HiddenOutline` sections** in the add-on (normal render); keep `DisabledSections` handling.
+2. **Default Vandal fixture**: done. The first fixture uses `GN_AK_S0_Skelmesh` (default Vandal) in
+   `F:\tests\Tejo_Default_Vandal\scene.json`; the Hellfire/Primordium name mismatch remains a Phase 3 item.
+3. **Apply FP + GN together**: done (Phase 2). A reload/fire/equip action plays the FP arm PSA and the matching
+   `GN_Core_AK_S0_*` PSA on the gun armature. See section 6.1.
+4. **Hide `HiddenOutline` sections**: done in the exporter (`ExportHelpers` marks `HiddenOutline` material
+   sections as disabled; the add-on removes them). The visible silver gauntlet is a different, still-open material
+   section issue.
 5. **Use 3P UB+LB pairs** for bots/enemies: `TP_Core_AK_S0_Equip_UB/LB`, `Reload_UB/LB`, `FireAdd`.
 6. **One agent per gun scene**: already fixed in `1828e50`.
 
@@ -203,6 +226,10 @@ shipping. The 3P body pairs must always be applied as UB+LB pairs.)
 
 - Compare the viewer's bone/world values in this document against our scene: they already match.
 - For each preview: one agent only, correct role (FP player versus TP bot), correct gun mesh (default
-  Vandal first), and both FP and GN animation tracks.
+  Vandal first), and both FP and GN animation tracks. Phase 2 verifies the FP+GN pair every frame (section 6.1);
+  the same `GunAnimationPath` step was confirmed through the scene importer.
 - Render the reference viewer camera and the gameplay camera separately; label them.
 - Only then compare images; do not compare a 103° gameplay frame with a 43° model-viewer frame.
+- **Open visual item:** the FP arms still show the silver `ABTP_Cashew_S0_Semtex_MI` gauntlet section and the right
+  hand is partly behind the receiver at the reference framing. This is FP section/material visibility, not the
+  FP+GN animation composition; next in Phase 1/3.

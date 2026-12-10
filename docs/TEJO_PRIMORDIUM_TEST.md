@@ -26,8 +26,35 @@ Mappings: local UsmapGen mapping for the installed 13.11 executable
 > models, so a gun preview shows **one agent**, not two. The fixture's assets are actually **AK Hellfire**, not
 > Primordium; that name/asset mismatch is still open. See `docs/PAK_ASSET_AUDIT.md` for the full side-by-side
 > GLB-versus-pak audit: our FP bone/idle/gun world transforms match the Kingdom GLBs to millimetres; the visible
-> differences are the preview camera, the gun skin, the missing `GN_Core_AK_S0_*` gun animations and the
-> `HiddenOutline` FP sections.
+> differences are the preview camera, the gun skin, the FP `HiddenOutline`/material sections and the reference
+> camera as a saved preview. The FP + GN animation composition is implemented and measured in the Phase 2 section
+> below; the earlier statement that it was missing is historical.
+
+## Phase 2 - FP arm + GN gun composition (2026-12-11)
+
+The app now derives the gun's own clip from the arm clip by name (`FP_Core_AK_S0_Reload` ->
+`GN_Core_AK_S0_Reload`), exports both PSAs, and sends them in one animation step (`GunAnimationPath`). The add-on
+applies the GN clip to the attached gun's armature on the same frames; the gun stays on `R_WeaponPoint`, with no
+camera-space move and no hand IK. The Animations tab's direct send uses the same pairing.
+
+Verified through `tests/calibration/audit_scene.py --pairs tests/calibration/phase2-actions.json` on the default
+Vandal scene, every arm frame (`F:\tests\Tejo_Default_Vandal\previews\phase2-pairs.json`):
+
+| Action | arm frames | gun action | left target max | trigger→`R_Index_Pad` max | barrel min | gun part motion |
+|---|---:|---|---:|---:|---:|---|
+| Equip | 0–40 | `GN_Core_AK_S0_Equip` | 2.68 mm | 4.24 cm | 0.7995* | charging handle 14.8 cm |
+| Fire | 0–8 | `GN_Core_AK_S0_Fire` | 0.06 mm | 4.23 cm | 0.9946 | trigger 31.7°, charging handle 13.2 cm |
+| Reload | 0–71 | `GN_Core_AK_S0_Reload` | 0.55 mm | 4.90 cm | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
+
+`*` Equip/reload intentionally tilt the gun away from the camera; only fire asserts the barrel direction. The
+trigger distance is the authored pak/viewer hold measured to the finger segment; the old 3 cm number came from the
+removed IK calibration and is not an authored-data criterion. The scene-path check
+(`phase2-scene-reload.json`) also passes: both actions are 0–70 and the left-target error is 0.04 mm at frame 35.
+
+The FP previews at equip/fire/reload are in `F:\tests\Tejo_Default_Vandal\previews\*.png`. The remaining visual
+differences are not animation composition: the FP arms still show the silver `ABTP_Cashew_S0_Semtex_MI` gauntlet
+section instead of the reference's dark/gold glove, and the right hand is partly behind the receiver at this framing.
+Those are Phase 1/3 material/section work.
 
 ## First-person gameplay reference (2026-12-10)
 

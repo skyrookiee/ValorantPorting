@@ -1,4 +1,4 @@
-"""Parameterized pak-scene audit (Phase 0).
+r"""Parameterized pak-scene audit (Phase 0).
 
 Imports an app scene, applies the authored clips, and measures the gun against the agent's own
 weapon/hand-target bones. It never moves the gun or IK-solves the hands, so it audits the pak data
@@ -10,6 +10,10 @@ Usage (Blender 5.2, headless):
       --anim <FP arm .psa> [--gun-anim <GN gun .psa>] [--out result.json]
 
   --view tp --upper <TP UB .psa> --lower <TP LB .psa> [--gun-anim ...]
+
+  Phase 2 pairs: apply each FP arm clip with its GN gun clip exactly as the app sends them
+  (--pairs tests/calibration/phase2-actions.json, --assets <root of the .psa files>). The clip paths
+  in the JSON are resolved against --assets (or the scene's AssetsRoot).
 
 Exit code 0 = pass; 1 = acceptance failure; 2 = setup/import failure.
 """
@@ -39,13 +43,198 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
     parser.add_argument("--scene", required=True)
-    parser.add_argument("--view", choices=("fp", "tp"), required=True)
+    parser.add_argument("--view", choices=("fp", "tp"), default="fp")
     parser.add_argument("--anim")
     parser.add_argument("--upper")
     parser.add_argument("--lower")
     parser.add_argument("--gun-anim")
+    parser.add_argument("--pairs")
+    parser.add_argument("--assets")
     parser.add_argument("--out")
     return parser.parse_args(argv)
+
+
+def clip_path(path, assets):
+    if not path or not assets or os.path.isabs(path):
+        return path
+    return os.path.join(assets, path.replace("/", os.sep))
+
+
+def nearest_right_finger(agent, point):
+    """Distance to the nearest right finger/palm bone segment. The trigger is a pivot inside the trigger guard,
+    so its distance to a bone head is not the contact distance; measure the segment the finger runs along."""
+    best = (float("inf"), None)
+    for bone in agent.pose.bones:
+        name = bone.name
+        if not name.startswith("R_") or not any(
+                part in name for part in ("Index", "Middle", "Ring", "Pinky", "Thumb", "Hand", "Palm", "Callus")):
+            continue
+        head = agent.matrix_world @ bone.head
+        tail = agent.matrix_world @ bone.tail
+        segment = tail - head
+        length_squared = segment.length_squared
+        t = max(0.0, min(1.0, (point - head).dot(segment) / length_squared)) if length_squared > 1e-12 else 0.0
+        distance = (head + segment * t - point).length
+        if distance < best[0]:
+            best = (distance, name)
+    return best
+
+
+def local_motion(gun, bone, frames):
+    """How far a gun bone's own animation moves it, independent of the whole gun's root/hand motion."""
+    positions, rotations = [], []
+    for frame in frames:
+        bpy.context.scene.frame_set(frame)
+        bpy.context.view_layer.update()
+        basis = gun.pose.bones[bone].matrix_basis
+        positions.append(basis.to_translation())
+        rotations.append(basis.to_quaternion())
+    move = max((a - b).length for a in positions for b in positions) if positions else 0.0
+    turn = max(a.rotation_difference(b).angle for a in rotations for b in rotations) if rotations else 0.0
+    return {"move_m": move, "rotate_deg": math.degrees(turn)}
+
+
+def integer_frames(action):
+    start, end = action.frame_range
+    return range(int(math.floor(start)), int(math.ceil(end)) + 1)
+
+
+def audit_pairs(args, vp, scene_data):
+    """Apply each FP arm clip and its matching GN gun clip through the app's own message path, then sample every
+    frame: the authored hand targets, the barrel while firing, and the gun parts' own local motion."""
+    with open(args.pairs, encoding="utf-8") as file:
+        manifest = json.load(file)
+    assets = args.assets or scene_data.get("AssetsRoot")
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    vp.import_response(scene_data)
+    scene = bpy.context.scene
+    agent = next((o for o in bpy.data.objects if o.type == "ARMATURE" and o.name.startswith("FP_")), None)
+    if agent is None:
+        print("AUDIT_FAIL no FP agent armature")
+        return 2
+    visible = [o.name for o in bpy.data.objects
+               if o.type == "ARMATURE" and o.name.upper().startswith(("FP_", "TP_", "CS_")) and not o.hide_render]
+    if visible != [agent.name]:
+        print("AUDIT_FAIL visible agents", visible, "expected only", agent.name)
+        return 1
+    gun = next((o for o in bpy.data.objects
+                if o.type == "ARMATURE" and o.name.startswith("GN_")
+                and o.pose.bones.get("Muzzle") and o.pose.bones.get("Left_Hand_Target")), None)
+    if gun is None:
+        print("AUDIT_FAIL no main gun armature")
+        return 2
+    constraints = [c for c in gun.constraints if c.type == 'CHILD_OF' and c.target == agent]
+    socket = constraints[0].subtarget if constraints else None
+    if socket != "R_WeaponPoint":
+        print("AUDIT_FAIL gun socket", socket, "expected R_WeaponPoint")
+        return 1
+
+    results, passed = [], True
+    for spec in manifest.get("actions") or []:
+        name = spec["name"]
+        arm_path = clip_path(spec["fp"], assets)
+        gun_path = clip_path(spec["gun"], assets)
+        if not (arm_path and gun_path and os.path.exists(arm_path) and os.path.exists(gun_path)):
+            print("AUDIT_FAIL missing clip for", name, arm_path, gun_path)
+            return 2
+        ok = vp.import_animation({
+            "Name": name, "Type": "Animation", "AnimationPath": arm_path, "GunAnimationPath": gun_path,
+            "Repeat": 1, "Mode": "Replace"}, armature=agent, update_timeline=False)
+        arm_action = agent.animation_data.action if agent.animation_data else None
+        gun_action = gun.animation_data.action if gun.animation_data else None
+        expected_gun_action = os.path.splitext(os.path.basename(gun_path))[0]
+        action_ok = bool(ok and arm_action and gun_action and gun_action.name.split(".")[0] == expected_gun_action)
+        if not action_ok:
+            print("AUDIT_FAIL", name, "did not apply both clips (arm", bool(arm_action), "gun",
+                  gun_action.name if gun_action else None, "expected", expected_gun_action, ")")
+            return 2
+
+        # composition: the authored left hand target and the right palm/trigger, every frame of the arm clip
+        max_left, max_trigger, left_bone, trigger_bone = 0.0, 0.0, None, None
+        min_barrel, max_root, first_barrel, last_barrel = 1.0, 0.0, None, None
+        frames = list(integer_frames(arm_action))
+        for frame in frames:
+            scene.frame_set(frame)
+            bpy.context.view_layer.update()
+            root = head(gun, "Root")
+            muzzle = head(gun, "Muzzle")
+            trigger = head(gun, "Trigger")
+            left = head(gun, "Left_Hand_Target")
+            l_target = head(agent, "L_Weapon_HandTarget")
+            r_target = head(agent, "R_Weapon_HandTarget")
+            if any(v is None for v in (root, muzzle, trigger, left, l_target, r_target)):
+                print("AUDIT_FAIL missing landmark on", name, "frame", frame)
+                return 2
+            camera = agent.pose.bones.get("Camera")
+            forward = (agent.matrix_world.to_quaternion() @ (camera.matrix.to_quaternion() @ Vector((0, 1, 0)))).normalized() \
+                if camera else Vector((1, 0, 0))
+            barrel_dot = (muzzle - root).normalized().dot(forward)
+            if first_barrel is None:
+                first_barrel = barrel_dot
+            last_barrel = barrel_dot
+            min_barrel = min(min_barrel, barrel_dot)
+            max_root = max(max_root, (root - r_target).length)
+            left_distance = (left - l_target).length
+            if left_distance > max_left:
+                max_left = left_distance
+            trigger_distance, trigger_name = nearest_right_finger(agent, trigger)
+            if trigger_distance > max_trigger:
+                max_trigger, trigger_bone = trigger_distance, trigger_name
+
+        # local motion: the magazine/charging handle/trigger channels themselves, not the whole gun's root motion
+        gun_frames = list(integer_frames(gun_action))
+        required = spec.get("expect") or {}
+        motion = {bone: local_motion(gun, bone, gun_frames) for bone in required if gun.pose.bones.get(bone)}
+        checks = [
+            (f"{name} left hand target", max_left <= float(spec.get("max_left_target_m", 0.005))),
+            (f"{name} right trigger finger", max_trigger <= float(spec.get("max_trigger_finger_m", 0.08))),
+            (f"{name} gun on socket", max_root <= float(spec.get("max_root_right_target_m", 0.12))),
+        ]
+        if spec.get("min_barrel_dot") is not None:
+            checks.append((f"{name} barrel", min_barrel >= float(spec["min_barrel_dot"])))
+        for bone, rule in required.items():
+            if bone not in motion:
+                checks.append((f"{name} {bone} present", False))
+                continue
+            if "move_m" in rule:
+                checks.append((f"{name} {bone} moves", motion[bone]["move_m"] >= float(rule["move_m"])))
+            if "rotate_deg" in rule:
+                checks.append((f"{name} {bone} rotates", motion[bone]["rotate_deg"] >= float(rule["rotate_deg"])))
+        passed = passed and all(ok for _, ok in checks)
+        results.append({
+            "action": name,
+            "arm_frames": [frames[0], frames[-1]] if frames else None,
+            "gun_frames": [int(gun_action.frame_range[0]), int(gun_action.frame_range[1])],
+            "gun_action": gun_action.name,
+            "max_left_target_m": max_left,
+            "max_trigger_finger_m": max_trigger,
+            "trigger_bone": trigger_bone,
+            "min_barrel_dot": min_barrel,
+            "first_barrel_dot": first_barrel,
+            "last_barrel_dot": last_barrel,
+            "max_root_right_target_m": max_root,
+            "motion": motion,
+            "checks": [{"name": n, "passed": c} for n, c in checks],
+        })
+
+    result = {
+        "scene": os.path.basename(args.scene),
+        "view": "fp",
+        "agent": agent.name,
+        "gun": gun.name,
+        "socket": socket,
+        "visible_agents": visible,
+        "pairs": args.pairs,
+        "actions": results,
+        "passed": passed,
+    }
+    print("AUDIT_RESULT", json.dumps(result, indent=2, default=str))
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as file:
+            json.dump(result, file, indent=2, default=str)
+    print("AUDIT", "PASS" if passed else "FAIL")
+    return 0 if passed else 1
 
 
 def head(obj, name):
@@ -73,6 +262,8 @@ def main():
     vp = load_repo_addon()
     with open(args.scene, encoding="utf-8") as file:
         scene_data = json.load(file)
+    if args.pairs:
+        return audit_pairs(args, vp, scene_data)
     steps = scene_data.get("Data", {}).get("Steps") or []
 
     # The harness chooses the role: a gun/ability targets agent:FP for the player viewmodel or
