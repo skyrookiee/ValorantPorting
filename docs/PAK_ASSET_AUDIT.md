@@ -123,7 +123,7 @@ The `FP_Core_AK_Hellfire_*_Lv3` montages have the same frame counts as the base 
 skin's VFX/events. Use the base `FP_Core_AK_S0_*` clips for a clean pose and the Hellfire montage only
 when the skin VFX is wanted.
 
-### 4.2 Gun (1P) - currently missing from our scene
+### 4.2 Gun (1P)
 
 `GN_Core_AK_S0_Equip` (100 f), `GN_Core_AK_S0_Fire` (20 f), `GN_Core_AK_S0_Reload` (177 f), all on
 `GN_Core_Skeleton` (34 bones). Moving bones include:
@@ -135,7 +135,8 @@ when the skin VFX is wanted.
 - `Trigger` (fire)
 - `Ejection_Button` (reload)
 
-This is why the Kingdom viewer's reload looks alive and ours does not.
+This is why the Kingdom viewer's reload looks alive. The app now plays these GN clips on the gun's armature
+alongside the FP arms (Phase 2), so our reload/equip/fire have the same part motion.
 
 ### 4.3 Bots/enemies (TP) - use these
 

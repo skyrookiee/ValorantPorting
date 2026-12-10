@@ -326,7 +326,7 @@ Aim for a 10–15 scene matrix, not 745 × 745 combinations.
 The old phase list below is superseded: it was built on the invalid camera-space/IK calibration. These are the
 phases to execute now, one at a time.
 
-### Phase 0 - parameterized audit/calibration harness (next)
+### Phase 0 - parameterized audit/calibration harness
 
 - Input: scene + role (`fp`/`tp`) + FP arm PSA or TP UB/LB PSAs + optional GN gun PSA.
 - Apply the authored clips; never move the gun or IK the hands for the measurement.
