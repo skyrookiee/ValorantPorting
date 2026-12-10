@@ -67,7 +67,7 @@ public static class GameSounds
         {
             var timer = Stopwatch.StartNew();
             var starting = wwise is null;
-            wwise ??= new WwiseProvider((AbstractVfsFileProvider)provider, "", loadBanksOnDemand: true);
+            wwise ??= new WwiseProvider((AbstractVfsFileProvider)provider, "");
             if (starting) AppLog.Information($"Sound system ready in {timer.ElapsedMilliseconds} ms.");
             IdleTimer.Change(IdleRelease, System.Threading.Timeout.InfiniteTimeSpan);
 

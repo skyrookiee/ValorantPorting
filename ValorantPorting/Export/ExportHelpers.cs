@@ -45,10 +45,9 @@ public static class ExportHelpers
     // the file name the Blender add-on looks for.
     private static void ExportMeshLod0(ExporterBase exporter, UObject obj)
     {
-        var results = new ExportSession { MaxDegreeOfParallelism = 1 }
-            .Add(exporter)
-            .RunAsync(App.AssetsFolder.FullName, ExportOptions)
-            .GetAwaiter().GetResult();
+        var session = new ExportSession { MaxDegreeOfParallelism = 1 };
+        session.Add(exporter);
+        var results = session.RunAsync(App.AssetsFolder.FullName, ExportOptions).GetAwaiter().GetResult();
 
         foreach (var result in results)
         {
@@ -895,9 +894,9 @@ public static class ExportHelpers
                         if (File.Exists(path)) return;
                         Directory.CreateDirectory(path.Replace('\\', '/').SubstringBeforeLast('/'));
 
-                        var decoded = texture.Decode(ETexturePlatform.DesktopMobile);
+                        var decoded = TextureDecoder.Decode(texture, ExportOptions, default);
                         if (decoded is null) return;
-                        var data = decoded.Encode(ETextureFormat.Png, false, out _);
+                        var data = TextureEncoder.Encode(decoded, ExportOptions, out _, default);
                         File.WriteAllBytes(path, data);
                         break;
                     }

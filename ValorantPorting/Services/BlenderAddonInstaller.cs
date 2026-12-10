@@ -10,12 +10,11 @@ using ValorantPorting.AppUtils;
 
 namespace ValorantPorting.Services;
 
-// Files built into the app: CUE4Parse-Natives.dll and the Blender add-on (zipped from ValorantPortingBlender at build
-// time). The app puts them where they're needed, so updating the app updates everything:
-// - the DLL next to the app (replaced when it differs),
-// - the add-on in every Blender 5+ that has a Valorant Porting add-on installed, when that one is older
-//   (%APPDATA%\Blender Foundation\Blender\<version>\scripts\addons\ValorantPortingBlender; the old one goes to the
-//   Recycle Bin). Blender loads add-ons when it starts, so it has to be restarted afterwards.
+// Files built into the app: the Blender add-on (zipped from ValorantPortingBlender at build time). The app puts it in
+// every Blender 5+ that has a Valorant Porting add-on installed, when that one is older
+// (%APPDATA%\Blender Foundation\Blender\<version>\scripts\addons\ValorantPortingBlender; the old one goes to the
+// Recycle Bin). Blender loads add-ons when it starts, so it has to be restarted afterwards.
+// CUE4Parse-Natives.dll (animation decompression) ships inside the CUE4Parse NuGet package, so there's nothing to unpack.
 public static class BlenderAddonInstaller
 {
     private const string AddonFolderName = "ValorantPortingBlender";
@@ -33,24 +32,6 @@ public static class BlenderAddonInstaller
         using var memory = new MemoryStream();
         stream.CopyTo(memory);
         return memory.ToArray();
-    }
-
-    // ---- CUE4Parse-Natives.dll
-
-    // Puts the built-in DLL next to the app if it's missing or different (a newer app brings a newer one).
-    public static void EnsureNatives()
-    {
-        try
-        {
-            if (Resource("CUE4Parse-Natives.dll") is not { } bytes) return; // a dev build without it
-            var target = Path.Combine(AppFolder, "CUE4Parse-Natives.dll");
-            if (File.Exists(target) && SHA256.HashData(File.ReadAllBytes(target)).SequenceEqual(SHA256.HashData(bytes))) return;
-            File.WriteAllBytes(target, bytes);
-        }
-        catch (Exception ex)
-        {
-            AppLog.Warning($"Could not unpack CUE4Parse-Natives.dll next to the app ({ex.Message}); some animations may not export.");
-        }
     }
 
     // ---- UsmapGen (local mappings from the game executable)

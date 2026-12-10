@@ -8,6 +8,7 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.Input;
 using CUE4Parse.UE4.Assets.Exports.SkeletalMesh;
 using CUE4Parse.UE4.Assets.Exports.Texture;
+using CUE4Parse_Conversion.Options;
 using CUE4Parse_Conversion.Textures;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Export;
@@ -55,7 +56,7 @@ public partial class MainViewModel
             try
             {
                 if (AppVM.CUE4ParseVM.Provider.TryLoadPackageObject(item.IconPath!, out UTexture2D texture) &&
-                    texture.Decode()?.ToSkBitmap() is { } bitmap)
+                    texture.Decode(new ExportOptions(), default)?.ToSkBitmap() is { } bitmap)
                     using (bitmap) item.Icon = bitmap.ToBitmapSource();
             }
             catch (Exception)

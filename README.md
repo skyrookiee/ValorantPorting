@@ -66,8 +66,8 @@ This is a community-updated fork of [Ka1serM/ValorantPorting](https://github.com
 
 ### ValorantPorting (the app)
 1. Download `ValorantPorting.exe` from the latest [release](../../releases) and put it in its own folder, somewhere
-   programs can write to (not Program Files). Everything else it needs is built in. (The release also lists
-   `CUE4Parse-Natives.dll`: that's only for older versions' updaters, you don't need it.)
+   programs can write to (not Program Files). Everything else it needs is built in, including CUE4Parse and its
+   native animation decompression.
 2. Run `ValorantPorting.exe` and point it to your Valorant folder
    (usually `C:\Riot Games\VALORANT\live\ShooterGame\Content\Paks`). Close Valorant while you use the app.
 
@@ -111,13 +111,9 @@ Build the app (needs the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/downlo
 ```
 dotnet publish ValorantPorting -c Release --no-self-contained -r win-x64 -f net10.0-windows -o "./Release" -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false
 ```
-Build `CUE4Parse-Natives.dll` (animation decompression; needs CMake and Visual Studio Build Tools with C++), then copy
-it next to `ValorantPorting.exe`:
-```
-cmake -S CUE4Parse/CUE4Parse-Natives -B natives-build -A x64
-cmake --build natives-build --config Release
-```
-The Blender add-on is the `ValorantPortingBlender` folder; zip the folder itself to install it.
+CUE4Parse and its native animation decompression come from the official NuGet packages (`CUE4Parse` and
+`CUE4Parse-Conversion`), so no CMake build or separate DLL is needed. The Blender add-on is the
+`ValorantPortingBlender` folder; zip the folder itself to install it.
 
 The GitHub Actions workflow ("ValorantPorting Builder", run manually) builds all of this and creates a release. Add a
 `## <version>` section to [CHANGELOG.md](CHANGELOG.md) first: it becomes the release text, which the app shows as

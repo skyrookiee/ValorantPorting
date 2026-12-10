@@ -45,9 +45,7 @@ public static class MapExport
 
         var session = new ExportSession(SelectSubLevels)
         {
-            MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount / 2),
-            // textures exported since the last game update are reused (decoding them is most of the export time)
-            ReuseTexturesWrittenAfter = LastGameUpdate()
+            MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount / 2)
         };
         session.Add(world);
 

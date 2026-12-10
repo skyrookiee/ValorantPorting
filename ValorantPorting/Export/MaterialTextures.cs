@@ -50,10 +50,11 @@ public static class MaterialTextures
 
         try
         {
-            var decoded = texture.Decode(ETexturePlatform.DesktopMobile);
+            var options = new ExportOptions(texturePlatform: ETexturePlatform.DesktopMobile, textureFormat: ETextureFormat.Png);
+            var decoded = TextureDecoder.Decode(texture, options, default);
             if (decoded is null) return null;
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file, decoded.Encode(ETextureFormat.Png, false, out _));
+            File.WriteAllBytes(file, TextureEncoder.Encode(decoded, options, out _, default));
             return relative;
         }
         catch (Exception)

@@ -385,8 +385,13 @@ public static class AgentGlow
             try
             {
                 if (AppVM.CUE4ParseVM.Provider.TryLoadPackageObject(animationPath, out UAnimationAsset animation) &&
-                    Task.Run(() => new ExportSession { MaxDegreeOfParallelism = 1 }.Add(new AnimationExporter(animation))
-                        .RunAsync(App.AssetsFolder.FullName, new ExportOptions(meshFormat: EMeshFormat.ActorX, exportMaterials: false)))
+                    Task.Run(() =>
+                    {
+                        var session = new ExportSession { MaxDegreeOfParallelism = 1 };
+                        session.Add(new AnimationExporter(animation));
+                        return session.RunAsync(App.AssetsFolder.FullName,
+                            new ExportOptions(meshFormat: EMeshFormat.ActorX, exportMaterials: false)).GetAwaiter().GetResult();
+                    })
                         .GetAwaiter().GetResult()
                         .SelectMany(r => r.DiskFilePaths ?? []).FirstOrDefault(p => p.EndsWith(".psa", StringComparison.OrdinalIgnoreCase)) is { } psa)
                     values[key] = psa;

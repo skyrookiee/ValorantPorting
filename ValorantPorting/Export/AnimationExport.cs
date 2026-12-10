@@ -80,9 +80,9 @@ public static class AnimationExport
 
     private static async Task<string?> WritePsa(UAnimationAsset animation, string name)
     {
-        var results = await new ExportSession { MaxDegreeOfParallelism = 1 }
-            .Add(new AnimationExporter(animation))
-            .RunAsync(App.AssetsFolder.FullName, Options);
+        var session = new ExportSession { MaxDegreeOfParallelism = 1 };
+        session.Add(new AnimationExporter(animation));
+        var results = await session.RunAsync(App.AssetsFolder.FullName, Options);
 
         foreach (var result in results)
         {
@@ -90,7 +90,7 @@ public static class AnimationExport
             {
                 var error = result.Error?.ToString() ?? "unknown error";
                 if (error.Contains("CUE4Parse-Natives", StringComparison.OrdinalIgnoreCase) || result.Error is DllNotFoundException)
-                    AppLog.Error($"{name} uses ACL compression, which needs CUE4Parse-Natives.dll (not included yet).");
+                    AppLog.Error($"{name} uses ACL compression, but CUE4Parse-Natives.dll is missing from this build (the CUE4Parse NuGet package ships it).");
                 else
                     AppLog.Error($"Animation export failed for {name}: {result.Error?.Message}");
                 continue;

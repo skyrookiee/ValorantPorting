@@ -29,17 +29,6 @@ jobs:
       - name: .NET Restore
         run: dotnet restore ValorantPorting
 
-      - name: CUE4Parse-Natives (animation decompression; built into the app)
-        run: |
-          cmake -S CUE4Parse/CUE4Parse-Natives -B natives-build -A x64
-          cmake --build natives-build --config Release
-          New-Item -ItemType Directory -Force ./ValorantPorting/Natives | Out-Null
-          # built into the app (it unpacks it next to itself) ...
-          Copy-Item natives-build/Release/CUE4Parse-Natives.dll ./ValorantPorting/Natives/
-          # ... and still uploaded for the updaters of 1.8 - 1.10.0, which only accept a release that has it
-          New-Item -ItemType Directory -Force ./ValorantPorting/bin/Publish | Out-Null
-          Copy-Item natives-build/Release/CUE4Parse-Natives.dll ./ValorantPorting/bin/Publish/
-
       - name: vgmstream (game sounds to .wav; built into the app)
         run: |
           # a fixed release, checked against its known SHA-256 so a changed download can't slip into the app
@@ -83,7 +72,6 @@ jobs:
           target_commitish: ${{ github.sha }}
           files: |
             ./ValorantPorting/bin/Publish/ValorantPorting.exe
-            ./ValorantPorting/bin/Publish/CUE4Parse-Natives.dll
             ValorantPortingBlender.zip
             ./ValorantPortingBlender/valorant_psk_psa_b5.py
             THIRD_PARTY_LICENSES.md

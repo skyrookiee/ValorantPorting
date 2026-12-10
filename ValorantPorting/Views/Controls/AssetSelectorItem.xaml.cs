@@ -3,6 +3,7 @@ using System.Windows;
 using ValorantPorting.AppUtils;
 using System.Text.RegularExpressions;
 using System.Windows.Media.Imaging;
+using CUE4Parse_Conversion.Options;
 using CUE4Parse_Conversion.Textures;
 using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Texture;
@@ -36,7 +37,7 @@ public partial class AssetSelectorItem : IExportableAsset, ILibraryItem
         IsRandom = isRandomSelector;
         IsFavorite = UserLibrary.IsFavorite(LibraryId);
 
-        using var iconBitmap = previewTexture.Decode()?.ToSkBitmap();
+        using var iconBitmap = previewTexture.Decode(new ExportOptions(), default)?.ToSkBitmap();
         if (iconBitmap is null) return;
 
         FullSource = CreateThumbnail(iconBitmap);

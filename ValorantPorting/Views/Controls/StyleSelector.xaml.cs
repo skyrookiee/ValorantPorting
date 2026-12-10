@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Windows.Controls;
+using CUE4Parse_Conversion.Options;
 using CUE4Parse_Conversion.Textures;
 using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Texture;
@@ -21,7 +22,7 @@ public partial class StyleSelector
             var uiData = options[i];
             uiData.TryGetValue(out FText channel, "DisplayName");
             if (!uiData.TryGetValue(out UTexture2D previewTexture, "Swatch")) return;
-            var previewBitmap = previewTexture.Decode()?.ToSkBitmap();
+            var previewBitmap = previewTexture.Decode(new ExportOptions(), default)?.ToSkBitmap();
             if (previewBitmap is null) continue;
 
             var fullBitmap = new SKBitmap(previewBitmap.Width, previewBitmap.Height, previewBitmap.ColorType,
