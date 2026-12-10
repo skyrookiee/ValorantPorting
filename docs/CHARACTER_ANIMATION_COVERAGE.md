@@ -68,6 +68,8 @@ SKINPROBE PASS Carbine_Lore      parts=4 meshes=4 materials=4
 SKINPROBE PASS PumpShotgun_AirSquad parts=1 meshes=1 materials=4
 SKINPROBE PASS BoltSniper_SOL    parts=3 meshes=3 materials=5
 SKINPROBE PASS Melee_Haunted     parts=1 meshes=1 materials=2
+SKINPROBE PASS AssaultRifle_AK_Standard parts=3 meshes=3 materials=4  (default Vandal)
+SKINPROBE PASS BasePistol_Standard     parts=2 meshes=2 materials=3  (default Ghost)
 ```
 
 ## Per-agent filter fix

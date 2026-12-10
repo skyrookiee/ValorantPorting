@@ -252,7 +252,9 @@ internal static class MatrixExport
                 new ExportChoices(null, ECharacterModels.All), gunCdo);
             gunData.Name = gun + " " + category + " Family Gun";
             var fpIdle = await ExportIdle(provider, $"FP_Core_{gun}_S0_IdlePose");
-            var tpUpperIdle = await ExportIdle(provider, $"TP_Core_{gun}_S0_IdlePose_UB");
+            // Compact ships no 3P idle pose; the pistol families share the BasePistol idle pose.
+            var tpUpperIdle = await ExportIdle(provider, $"TP_Core_{gun}_S0_IdlePose_UB")
+                              ?? (category == "Sidearms" ? await ExportIdle(provider, "TP_Core_BasePistol_S0_IdlePose_UB") : null);
             var tpLowerIdle = await ExportIdle(provider, "TP_Core_Idle_LB") ?? TpPsa;
             var fpArm = await ExportIdle(provider, $"FP_Core_{gun}_S0_Reload");
             var gnReload = await ExportIdle(provider, $"GN_Core_{gun}_S0_Reload");
