@@ -36,16 +36,16 @@ parents the camera to the `Camera` bone with offset `(0,1,0)` and FOV `43.383`, 
 `GN_Core_AK_S0_*` gun animations (`Equip`, `Fire`, `Reload`) alongside the FP arm clips. Its gun GLB carries a
 180-degree root rotation that the exported pak mesh does not; applying that bone/rotation to the pak Hellfire mesh
 rolls the left hand on top of the gun. The pak mesh uses `R_WeaponPoint`. The separate gun animation track is now
-implemented (`GunAnimationPath`, Phase 2); the viewer's camera and the FP outline/material cleanup are still open.
+implemented (`GunAnimationPath`, Phase 2); the separate reference-viewer camera and the FP outline cleanup are now
+implemented in Phase 1.
 
 Full asset audit: `docs/PAK_ASSET_AUDIT.md`. It proves the FP skeleton, idle pose and gun world transform in our
-pak scene match the Kingdom Archives GLBs to millimetres. The remaining visual differences are the preview camera
-(43.383-degree model-viewer view versus the 103-degree gameplay view), the fixture using Hellfire instead of the
-default Vandal, the FP mesh's `HiddenOutline`/material sections, and the reference-viewer camera as a saved preview
-camera. The FP + GN animation composition is now implemented and measured.
+pak scene match the Kingdom Archives GLBs to millimetres. The remaining visual differences are the fixture using
+Hellfire instead of the default Vandal and the gun material/lighting pass; the preview camera and the FP
+`HiddenOutline` shells are fixed. The FP + GN animation composition is implemented and measured.
 
-Remaining work: add the reference-viewer camera as a saved preview camera; finish the FP section/material pass; use
-the 3P UB+LB animation pairs; fix the fixture name/asset mismatch; reinstall the add-on. Phases 3-6 remain.
+Remaining work: Phase 2's trigger-threshold acceptance decision; use the 3P UB+LB animation pairs; fix the fixture
+name/asset mismatch; reinstall the add-on. Phases 3-6 remain.
 The old status table and its "0.0000" contacts are retained only as history below.
 
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
@@ -345,17 +345,30 @@ phases to execute now, one at a time.
 - Pak gun socket: `R_WeaponPointSocket` (`R_WeaponPoint` + 90/-90). No camera-space gun move, no barrel spin.
 - Add a separate **reference-viewer camera** (FOV 43.383, camera parented to the `Camera` bone) and keep the
   gameplay camera (103°) distinct.
-- Status: **partially implemented**. `e51dec4`, `1828e50`: bad camera-space/IK calibration removed, socket
-  validated; reference-viewer camera still missing.
+- Status: **done**. The add-on now creates two cameras on the `Camera` bone:
+  - `1st person camera`: gameplay, 103° horizontal;
+  - `Reference viewer (1P)`: Kingdom Archives model-viewer, 43.383° vertical (70.53° horizontal at 16:9).
+  Both follow the bone and are re-created instead of duplicated on a re-sent scene. The add-on also removes the
+  `HiddenOutline` stencil shells even from older scenes that name no disabled section; the first fixture's FP mesh
+  drops 15,980 shell faces (37,284 -> 21,304), so the real black glove/dark sleeve is visible instead of the silver
+  shell. Verified by `tests/calibration/audit_scene.py` (camera FOV/parent + 0 HiddenOutline faces) and
+  `tests/calibration/render_reference_viewer.py` (side-by-side preview).
+- Remaining visual difference: the gun's tone is lighter than the Kingdom screenshot under the test studio lighting,
+  and the gun skin/material pass is Phase 3. The FP glove/sleeve and lower-right composition now match the viewer.
 
 ### Phase 2 - FP + GN composition and hand alignment
 
 - Pair each FP arm clip with its `GN_Core_AK_S0_*` gun clip (equip/fire/reload); idle has no GN idle.
 - Do not move the gun or IK the hands to fake the hold. Verify the authored `Left_Hand_Target` and palm/trigger
   relationship frame by frame.
-- Status: **done**. The app derives `GN_` from `FP_` (`AnimationPairs`), exports both PSAs, and sends them in one
-  animation step (`GunAnimationPath`); the add-on applies the GN clip to the attached gun's own armature on the same
-  frames. The Animations tab's direct send uses the same pairing.
+- Status: **implemented; acceptance pending user decision on the trigger threshold**. The app derives `GN_` from
+  `FP_` (`AnimationPairs`), exports both PSAs, and sends them in one animation step (`GunAnimationPath`); the add-on
+  applies the GN clip to the attached gun's own armature on the same frames. The Animations tab's direct send uses
+  the same pairing.
+- **Open decision:** the old acceptance was trigger → finger `< 3 cm`. The authored pak/viewer FP hold measures
+  **4.2–4.9 cm** to the `R_Index_Pad` segment; the 3 cm number came from the removed IK calibration. The current
+  implementation does not move the gun/hand, so it cannot honestly claim `<3 cm` without a decision: accept the
+  authored value, or require a different runtime-IK path. Do not mark Phase 2 accepted until the user chooses.
 - Evidence (Tejo FP + default Vandal, Blender 5.2, every arm frame):
   `tests/calibration/phase2-actions.json` + `tests/calibration/audit_scene.py`.
 
@@ -370,9 +383,9 @@ phases to execute now, one at a time.
   pivot inside the trigger guard and the finger mesh wraps around it. The old `<3 cm` number came from the removed
   IK calibration, which moved the gun/hand to force a contact; it is not an authored-pak measurement and must not be
   used to judge the viewmodel.
-- Remaining visual work: the FP arms still show the silver `ABTP_Cashew_S0_Semtex_MI` gauntlet section and the
-  right hand is partly behind the receiver at the reference framing. That is FP section/material visibility and
-  Phase 1 camera work, not missing gun animation. The composition itself is authored and passes.
+- The silver “gauntlet” in the earlier previews was the `HiddenOutline` stencil shell, not a missing material. Phase 1
+  removes it (15,980 faces), and the authored black glove/dark sleeve is now visible. The gun's lighter tone under the
+  test studio and the gun skin/material pass are Phase 3 items; the FP+GN composition itself is authored.
 
 ### Phase 3 - chroma/level and skin model
 

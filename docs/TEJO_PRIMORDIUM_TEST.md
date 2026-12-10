@@ -25,10 +25,28 @@ Mappings: local UsmapGen mapping for the installed 13.11 executable
 > 7.0 cm, left 3.3 cm; 3P barrel dot 0.995, right 9.2 cm, left 14.0 cm. A scene also hides the unused FP/TP/CS
 > models, so a gun preview shows **one agent**, not two. The fixture's assets are actually **AK Hellfire**, not
 > Primordium; that name/asset mismatch is still open. See `docs/PAK_ASSET_AUDIT.md` for the full side-by-side
-> GLB-versus-pak audit: our FP bone/idle/gun world transforms match the Kingdom GLBs to millimetres; the visible
-> differences are the preview camera, the gun skin, the FP `HiddenOutline`/material sections and the reference
-> camera as a saved preview. The FP + GN animation composition is implemented and measured in the Phase 2 section
+> GLB-versus-pak audit: our FP bone/idle/gun world transforms match the Kingdom GLBs to millimetres. Phase 1 fixed
+> the preview camera and the FP `HiddenOutline` shells; the remaining visible difference is the gun
+> skin/material/lighting pass. The FP + GN animation composition is implemented and measured in the Phase 2 section
 > below; the earlier statement that it was missing is historical.
+
+## Phase 1 - reference-viewer camera and FP sections (2026-12-11)
+
+The add-on now adds two cameras on the FP arms' `Camera` bone, both following it:
+
+| Camera | FOV | Use |
+|---|---:|---|
+| `1st person camera` | 103° horizontal | gameplay view |
+| `Reference viewer (1P)` | 43.383° vertical (70.53° horizontal at 16:9) | like-for-like Kingdom Archives comparison |
+
+The earlier FP preview's silver “gauntlet” was the five `Cashew_HiddenOutlineMesh_M` stencil shells, not the arm
+material. The exporter marks them (`DisabledSections` 5–9), and the add-on now also removes any section whose
+material name contains `HiddenOutline` after the materials are assigned, so old scenes with an empty list are fixed.
+The FP mesh drops from 37,284 to 21,304 faces; the real black glove/dark sleeve and skin wrist are visible.
+
+Verified by `tests/calibration/audit_scene.py` (`cameras` block, `hidden_outline_faces: 0`) and the
+`Reference_viewer_1P.png` / `1st_person_camera.png` pair from `render_reference_viewer.py`. The side-by-side
+comparison is `F:\tests\Tejo_Default_Vandal\previews\phase1_comparison.png`.
 
 ## Phase 2 - FP arm + GN gun composition (2026-12-11)
 
@@ -51,10 +69,9 @@ trigger distance is the authored pak/viewer hold measured to the finger segment;
 removed IK calibration and is not an authored-data criterion. The scene-path check
 (`phase2-scene-reload.json`) also passes: both actions are 0–70 and the left-target error is 0.04 mm at frame 35.
 
-The FP previews at equip/fire/reload are in `F:\tests\Tejo_Default_Vandal\previews\*.png`. The remaining visual
-differences are not animation composition: the FP arms still show the silver `ABTP_Cashew_S0_Semtex_MI` gauntlet
-section instead of the reference's dark/gold glove, and the right hand is partly behind the receiver at this framing.
-Those are Phase 1/3 material/section work.
+The FP previews at equip/fire/reload are in `F:\tests\Tejo_Default_Vandal\previews\*.png`. The FP glove/sleeve now
+matches the reference (the silver shell was the HiddenOutline section, fixed in Phase 1); the gun's lighter tone
+under the test studio is a Phase 3 material/lighting item, not animation composition.
 
 ## First-person gameplay reference (2026-12-10)
 

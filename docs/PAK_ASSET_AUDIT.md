@@ -28,18 +28,18 @@ transform to **millimetres**. The data was not the problem.
 
 The visible differences are:
 
-1. **Camera**: the viewer is a model-viewer view, not the gameplay eye view. It parents the camera to
-   the `Camera` bone with offset `(0,1,0)`, FOV `43.383`, and looks at a fixed target. Our gameplay
-   camera uses FOV 103 at the eye. Comparing those two images is not a like-for-like test.
+1. **Camera**: fixed in Phase 1. The add-on now creates the gameplay camera (103° horizontal) and the Kingdom
+   model-viewer camera (`Reference viewer (1P)`, 43.383° vertical, parented to `Camera`) separately. Compare with
+   the reference viewer camera, not the gameplay one.
 2. **Gun model**: the viewer uses the **default Vandal**. Our fixture uses **AK Hellfire**, which has a
    different (larger, bone-shaped) stock and different attachments. It is also misnamed "Primordium".
 3. **Gun animation**: the viewer plays `GN_Core_AK_S0_Equip`, `GN_Core_AK_S0_Fire` and
    `GN_Core_AK_S0_Reload` on the gun at the same time as the FP arm clips. This is now implemented: the app
    pairs the two clips by name and sends `GunAnimationPath`; the add-on applies the GN clip to the gun's own
    armature on the same frames. Measured motion is in section 6.1.
-4. **FP mesh sections**: our FP mesh includes five `Cashew_HiddenOutlineMesh_M` outline sections
-   (~16k polygons) that the game does not draw in the normal pass and that Kingdom's GLB does not
-   include.
+4. **FP mesh sections**: fixed in Phase 1. The five `Cashew_HiddenOutlineMesh_M` stencil shells (15,980 faces)
+   are removed on import, including from older scenes whose `DisabledSections` list is empty; the real black
+   glove/dark sleeve is visible.
 5. **Duplicate agent models**: the old scenes imported FP + TP + CS together. Fixed in `1828e50`:
    a gun scene shows only the role it targets.
 
@@ -180,15 +180,15 @@ shipping. The 3P body pairs must always be applied as UB+LB pairs.)
 
 ## 6. Why the previews looked wrong
 
-1. **Camera mismatch**: our 1P preview used the gameplay eye camera (103° FOV); Kingdom uses a
-   model-viewer camera (43.383°, offset `(0,1,0)`), so the gun/arms occupy a different frame. This is
-   a presentation difference, not animation data.
+1. **Camera mismatch**: fixed in Phase 1. The gameplay camera is 103°; the `Reference viewer (1P)` camera is
+   43.383° vertical on the same `Camera` bone, so the reference images can be compared like-for-like.
 2. **Wrong gun skin**: Hellfire's large bone stock fills the 1P frame and hides the hands; default
    Vandal does not.
 3. **Gun animation**: fixed in Phase 2. The app now pairs each FP arm clip with its GN clip
    (`FP_Core_AK_S0_Reload` -> `GN_Core_AK_S0_Reload`) and Blender applies both; the gun is no longer static
    during equip/fire/reload. Idle/inspect/gun-down have no GN clip and correctly leave the gun still.
-4. **Hidden outline sections**: our FP mesh renders the `HiddenOutline` shells; Kingdom does not.
+4. **Hidden outline sections**: fixed in Phase 1. The add-on removes `HiddenOutline` shells even when the scene's
+   `DisabledSections` is empty (the first fixture's FP mesh goes from 37,284 to 21,304 faces).
 5. **Legacy calibration**: the old camera-space/IK code moved the gun and IK'd hands, which the user
    correctly rejected. It is removed.
 
@@ -211,15 +211,15 @@ has `FP_Core_AK_S0_Reload` (0–70) and `GN_Core_AK_S0_Reload` (0–70), left-ta
 
 ## 7. Required changes (priority)
 
-1. **Preview camera**: add a "Reference viewer (1P)" camera matching Kingdom's `Camera` bone parent,
-   offset `(0,1,0)`, FOV `43.383`; keep the gameplay camera (103°) separate.
+1. **Preview camera**: done (Phase 1). The add-on adds both `1st person camera` (103° horizontal) and
+   `Reference viewer (1P)` (43.383° vertical) on the `Camera` bone; a re-sent scene re-creates rather than
+   duplicates them.
 2. **Default Vandal fixture**: done. The first fixture uses `GN_AK_S0_Skelmesh` (default Vandal) in
    `F:\tests\Tejo_Default_Vandal\scene.json`; the Hellfire/Primordium name mismatch remains a Phase 3 item.
 3. **Apply FP + GN together**: done (Phase 2). A reload/fire/equip action plays the FP arm PSA and the matching
    `GN_Core_AK_S0_*` PSA on the gun armature. See section 6.1.
-4. **Hide `HiddenOutline` sections**: done in the exporter (`ExportHelpers` marks `HiddenOutline` material
-   sections as disabled; the add-on removes them). The visible silver gauntlet is a different, still-open material
-   section issue.
+4. **Hide `HiddenOutline` sections**: done (Phase 1). The exporter marks them and the add-on also removes them
+   by material name, so old scenes without `DisabledSections` are fixed too.
 5. **Use 3P UB+LB pairs** for bots/enemies: `TP_Core_AK_S0_Equip_UB/LB`, `Reload_UB/LB`, `FireAdd`.
 6. **One agent per gun scene**: already fixed in `1828e50`.
 
@@ -231,6 +231,6 @@ has `FP_Core_AK_S0_Reload` (0–70) and `GN_Core_AK_S0_Reload` (0–70), left-ta
   the same `GunAnimationPath` step was confirmed through the scene importer.
 - Render the reference viewer camera and the gameplay camera separately; label them.
 - Only then compare images; do not compare a 103° gameplay frame with a 43° model-viewer frame.
-- **Open visual item:** the FP arms still show the silver `ABTP_Cashew_S0_Semtex_MI` gauntlet section and the right
-  hand is partly behind the receiver at the reference framing. This is FP section/material visibility, not the
-  FP+GN animation composition; next in Phase 1/3.
+- **Phase 1 visual result:** the HiddenOutline shells are gone; the black glove, dark sleeve and lower-right gun
+  composition now match the Kingdom viewer. The remaining visible difference in the test studio is the gun's
+  lighter tone; that is the Phase 3 gun material/skin/lighting pass, not the FP section visibility.
