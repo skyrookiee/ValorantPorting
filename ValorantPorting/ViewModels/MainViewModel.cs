@@ -170,8 +170,14 @@ public partial class MainViewModel : ObservableObject
             if (lowerPath is null || upperPath is null) return;
 
             var sounds = await SoundsFor(upper, lower);
+            // UB/LB body clips have a separate 3P gun clip (GNTP) when the game has one; no clip means the gun
+            // simply follows the authored hands, never a moved 1P-style gun.
+            string? gunPath = null;
+            if (AppSettings.Current.AnimationMode == "Replace" &&
+                AnimationPairs.GunClipFor(upper, Animations) is { } gunClip)
+                gunPath = await Task.Run(() => AnimationExport.ExportPsa(gunClip));
             BlenderService.SendAnimation(name, lowerPath, upperPath, RepeatCount, lower.IsLoop, upper.IsLoop, sounds: sounds,
-                mode: AppSettings.Current.AnimationMode, preset: preset);
+                mode: AppSettings.Current.AnimationMode, preset: preset, gunAnimationPath: gunPath);
             UserLibrary.AddRecent(upper.LibraryId);
             UserLibrary.AddRecent(lower.LibraryId);
             AppLog.Information($"Sent {name} (upper + lower body) to BLENDER in {Math.Round(timer.Elapsed.TotalSeconds, 3)}s.");
@@ -1056,23 +1062,20 @@ public partial class MainViewModel : ObservableObject
             .Select(a => new AnimationItem(a.PackageName.Text, a.AssetName.Text))
             .ToList();
 
-        if (items.Count == 0)
-        {
-            // Valorant's shipped asset registry leaves animations out, so fall back to the file list:
-            // every package inside a folder whose path mentions "anim", and finishers' animations kept elsewhere (the
-            // Comicbook / Commando / MagePunk victims beside their effects, Edge's chromas). Whatever
-            // isn't an animation after all (a material named "_anim") is hidden once the list is sorted.
-            items = AppVM.CUE4ParseVM.Provider.Files.Keys
-                .Where(p => p.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) &&
-                            (p.Contains("/anim", StringComparison.OrdinalIgnoreCase) || FinisherAnimation.IsMatch(p)))
-                .Select(p =>
-                {
-                    var package = p[..^".uasset".Length];
-                    var name = package[(package.LastIndexOf('/') + 1)..];
-                    return new AnimationItem(package, name);
-                })
-                .ToList();
-        }
+        // The registry may contain none or only some animations (Valorant 13.11 reports zero AnimSequence entries).
+        // Always add the file-list scan as well: every package inside a folder whose path mentions "anim", and
+        // finishers' animations kept elsewhere (the Comicbook / Commando / MagePunk victims beside their effects,
+        // Edge's chromas). The union is deduped below, and whatever isn't an animation after all is hidden once the
+        // list is sorted. This is what makes "every agent and gun animation" discoverable instead of registry-dependent.
+        items.AddRange(AppVM.CUE4ParseVM.Provider.Files.Keys
+            .Where(p => p.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) &&
+                        (p.Contains("/anim", StringComparison.OrdinalIgnoreCase) || FinisherAnimation.IsMatch(p)))
+            .Select(p =>
+            {
+                var package = p[..^".uasset".Length];
+                var name = package[(package.LastIndexOf('/') + 1)..];
+                return new AnimationItem(package, name);
+            }));
 
         items = items
             .GroupBy(a => a.ObjectPath).Select(g => g.First())

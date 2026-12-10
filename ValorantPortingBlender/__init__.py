@@ -1606,11 +1606,12 @@ def _attached_main_gun(armature):
 
 
 def apply_paired_gun_animation(data, armature, update_timeline=True):
-    """A 1st person arm clip is authored together with a GN clip on the gun's own skeleton (reload's magazine,
-    equip/fire's charging handle and trigger). Apply the GN clip to the gun on the same timeline as the arms;
-    the gun stays on the agent's R_WeaponPoint socket, so its root motion follows the authored hand."""
+    """An arm/body clip is authored together with a GN/GNTP clip on the gun's own skeleton (reload's magazine,
+    equip/fire's charging handle and trigger). Apply it to the attached gun on the same timeline: FP arms use GN,
+    TP body UB/LB use GNTP. The gun stays on the agent's R_WeaponPoint socket, so its root motion follows the
+    authored hand; no camera-space move or hand IK is involved."""
     path = data.get("GunAnimationPath")
-    if not path or armature is None or not _is_first_person(armature):
+    if not path or armature is None:
         return False
     gun = _attached_main_gun(armature)
     if gun is None:

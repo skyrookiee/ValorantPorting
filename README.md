@@ -11,12 +11,14 @@ This is a community-updated fork of [Ka1serM/ValorantPorting](https://github.com
   [uedb.dev](https://uedb.dev) is only a fallback; the AES key is built in (optionally override it with
   `Mappings/aes.key`). This keeps working after game patches without waiting for a mapping site.
 - **Blender 5 support**: new PSK/PSA importer for Blender 5.x (the old add-ons broke in Blender 4.1+).
-- **Animations tab**: every animation in the game, with readable names (agent, gun, skin, ability). Select an armature
+- **Animations tab**: every animation in the game, with readable names (agent, gun, skin, ability). The list is built
+  from the pak file scan as well as the asset registry, so a partial registry cannot hide clips. Select an armature
   in Blender and double-click an animation to apply it. The list follows your Blender selection (3rd person,
   1st person, character select or gun). Agents keep their own face and body proportions.
 - **Guns in hand**: select an agent in Blender, then send a gun - it snaps into the right hand and follows the
   animations (reloads included). Select a gun, then send a buddy - it hangs on the gun's buddy point.
-  Guns have their own animations too (reload, equip, inspect), in sync with the agent's.
+  Guns have their own animations too (reload, equip, inspect), in sync with the agent's: FP arms pair with GN,
+  and TP body UB/LB pairs with GNTP for bots/enemies. Where Riot has no gun clip, the gun follows the hands.
 - **Scenes**: "Add to scene" an agent, a gun skin and animations (one for the agent, one for the gun), then
   "Send scene to Blender": the agent comes in with the gun in their hand and both animated, in one go (3rd or 1st person).
 - **Animation presets**: save the scene bar as a preset (Presets tab) and send it again in one click.

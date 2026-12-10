@@ -540,6 +540,20 @@ public partial class MainViewModel
         PresetModel = PresetModelOf(asset)
     };
 
+    // The gun clip that plays with an arm/body clip: FP arms -> GN, TP UB/LB -> GNTP. Null when the game has no
+    // counterpart (AK 3P equip/fire, idle/inspect, ability clips): the gun then follows the hands.
+    private async Task<string?> PairedGunPath(AnimationItem arm, string? target)
+    {
+        if (SceneGun is null || target is not ("agent:FP" or "agent:TP")) return null;
+        if (AnimationPairs.GunClipFor(arm, Animations) is not { } pair) return null;
+        var path = await Task.Run(() => AnimationExport.ExportPsa(pair));
+        if (path is null)
+            AppLog.Warning($"{arm.Name}: the matching gun animation {pair.Name} couldn't be exported; the gun stays still.");
+        else
+            AppLog.Information($"{arm.Name}: gun animation {pair.Name} paired.");
+        return path;
+    }
+
     // exports the animation's .psa files and builds its Blender message, like applying it on its own. step: a preset
     // saved from Blender, played again as it was (on top of / after the previous animation, its blend and cut frame)
     private async Task<object?> AnimationMessage(SceneAnimation animation, string? target, SavedScenes.Step? step = null)
@@ -553,8 +567,10 @@ public partial class MainViewModel
             var lowerPath = await Task.Run(() => AnimationExport.ExportPsa(lower!));
             var upperPath = await Task.Run(() => AnimationExport.ExportPsa(upper));
             if (lowerPath is null || upperPath is null) return null;
+            var upperGunPath = await PairedGunPath(animation.Item ?? upper, target);
             return BlenderService.AnimationMessage(animation.Name, lowerPath, upperPath, animation.Repeat, lower!.IsLoop, upper.IsLoop, sceneTarget: target,
-                sounds: await AppVM.MainVM.SoundsFor(upper, lower), mode: mode, preset: preset, chainBlend: blend, chainCutFrame: cut);
+                sounds: await AppVM.MainVM.SoundsFor(upper, lower), mode: mode, preset: preset, chainBlend: blend, chainCutFrame: cut,
+                gunAnimationPath: upperGunPath);
         }
 
         var item = animation.Item!;
@@ -565,18 +581,7 @@ public partial class MainViewModel
             paths.Add(path);
         }
 
-        // a 1st person arm clip is authored together with a GN clip on the gun's own skeleton. Send both in the same
-        // step so Blender applies them over the same frames; idle/inspect have no GN clip and leave the gun still.
-        string? gunPath = null;
-        var gunPair = target == "agent:FP" && SceneGun != null && item.Kind == EAnimationKind.Single
-            ? AnimationPairs.GunClipFor(item, Animations) : null;
-        if (gunPair is not null)
-            gunPath = await Task.Run(() => AnimationExport.ExportPsa(gunPair));
-        if (gunPair is not null && gunPath is null)
-            AppLog.Warning($"{animation.Name}: the matching gun animation {gunPair.Name} couldn't be exported; the gun stays still.");
-        else if (gunPair is null && target == "agent:FP" && SceneGun != null && item.Kind == EAnimationKind.Single &&
-                 AnimationPairs.GunClipName(item.Name) is { } expected)
-            AppLog.Information($"{animation.Name}: no gun animation ({expected}) in the game files; the gun follows the arms.");
+        var gunPath = item.Kind == EAnimationKind.Single ? await PairedGunPath(item, target) : null;
 
         var additive = mode == "Layer" && paths.Count == 1 ? await AnimationExport.AdditiveBase(item) : null;
         return BlenderService.AnimationMessage(item.Name, paths[0], repeat: animation.Repeat, lowerLoops: item.IsLoop,
