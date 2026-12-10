@@ -1,6 +1,7 @@
 # ValorantPorting preview set (2026-12-11)
 
-`contact_sheet.png` is the labeled overview of the current preview set. The full-resolution PNGs and
+`contact_sheet.png` is the labeled overview of the current preview set; `agent_matrix_contact_sheet.png` is the
+120-image all-agent matrix (FP/TP idle + reload for every registered agent). The full-resolution PNGs and
 `manifest.json` are in `F:\tests\ValorantPorting_Previews_20261211\`.
 
 The set covers 17 rendered cases:
