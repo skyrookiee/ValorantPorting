@@ -438,6 +438,9 @@ def rebuild_material(material, info, assets_root):
         return None  # nothing to build a color from: keep the USD material
 
     blend = _is_blend(info, master)
+    # Opaque Valorant materials are backface-culled; without this the 1P camera sits inside the jacket/body mesh
+    # and renders its inner faces, hiding the arms and gun. Blend/additive layers stay two-sided.
+    material.use_backface_culling = not blend
     nodes = material.node_tree.nodes
     links = material.node_tree.links
     nodes.clear()
