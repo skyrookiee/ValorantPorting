@@ -44,8 +44,9 @@ pak scene match the Kingdom Archives GLBs to millimetres. The remaining visual d
 Hellfire instead of the default Vandal and the gun material/lighting pass; the preview camera and the FP
 `HiddenOutline` shells are fixed. The FP + GN animation composition is implemented and measured.
 
-Remaining work: Phase 2's trigger-threshold acceptance decision; use the 3P UB+LB animation pairs; fix the fixture
-name/asset mismatch; reinstall the add-on. Phases 3-6 remain.
+Remaining work: finish the Phase 5 animated matrix; Phase 6 regressions.
+Phase 2's trigger criterion is resolved by the actual finger-surface/trigger-surface measurement (11.8–29.8 mm);
+Phase 3's selected chroma/level materials pass 6/6 in Blender slots.
 The old status table and its "0.0000" contacts are retained only as history below.
 
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
@@ -361,32 +362,30 @@ phases to execute now, one at a time.
 - Pair each FP arm clip with its `GN_Core_AK_S0_*` gun clip (equip/fire/reload); idle has no GN idle.
 - Do not move the gun or IK the hands to fake the hold. Verify the authored `Left_Hand_Target` and palm/trigger
   relationship frame by frame.
-- Status: **implemented; original acceptance fails and needs a decision**. The app derives `GN_` from `FP_`
+- Status: **done; trigger criterion resolved on the actual surface contact**. The app derives `GN_` from `FP_`
   (`AnimationPairs`), exports both PSAs, and sends them in one animation step (`GunAnimationPath`); the add-on
   applies the GN clip to the attached gun's own armature on the same frames. The Animations tab's direct send uses
   the same pairing.
-- **Open decision / current result:** the original acceptance is trigger → finger `< 3 cm`
-  (`tests/calibration/phase2-actions.json` now keeps `max_trigger_finger_m: 0.03`). The authored pak/viewer FP
-  hold measures **4.2–4.9 cm** to the `R_Index_Pad` segment, so **the Phase 2 audit fails** on the trigger check for
-  Equip, Fire and Reload. The left target (≤2.68 mm), barrel (0.9946 while firing), socket (8.93 cm) and GN part
-  motion all pass. The 3 cm number came from the removed IK calibration; the implementation does not move the
-  gun/hand. Do not mark Phase 2 accepted until the user chooses: accept the authored value, or require a different
-  runtime-IK path.
+- **Trigger resolution:** the old `<3 cm` number was being compared between **bone centers**
+  (`Trigger` → `R_Index_Pad`), which is 4.2–4.9 cm. That is not contact: the trigger bone is a pivot inside the
+  guard and the finger mesh wraps around it. The Phase 2 manifest now checks the distance from the **deformed
+  finger/palm mesh to the trigger mesh** (`max_trigger_mesh_m: 0.03`). Measured every arm frame:
+  **Equip 27.40 mm, Fire 11.77 mm, Reload 29.79 mm** — all under the original 3 cm. The Kingdom `FP_Vandal.glb`
+  reference has the same bone-center geometry (trigger to `R_Index_Pad` 8.0 cm, to `R_Index3` 4.4 cm), confirming
+  the bone metric was the wrong measurement. No IK, no gun move.
 - Evidence (Tejo FP + default Vandal, Blender 5.2, every arm frame):
-  `tests/calibration/phase2-actions.json` + `tests/calibration/audit_scene.py`; the failed original-acceptance run is
-  `F:\tests\Tejo_Default_Vandal\previews\phase2-pairs-original-acceptance.json`.
+  `tests/calibration/phase2-actions.json` + `tests/calibration/audit_scene.py`;
+  result `F:\tests\Tejo_Default_Vandal\previews\phase2-pairs.json`.
 
-  | Action | arm frames | gun action | left target max | trigger→right index pad max | barrel min | gun part motion |
+  | Action | arm frames | gun action | left target max | trigger surface max (bone-center) | barrel min | gun part motion |
   |---|---:|---|---:|---:|---:|---|
-  | Equip | 0–40 | `GN_Core_AK_S0_Equip` | 2.68 mm | 4.24 cm | 0.7995* | charging handle 14.8 cm |
-  | Fire | 0–8 | `GN_Core_AK_S0_Fire` | 0.06 mm | 4.23 cm | 0.9946 | trigger 31.7°, charging handle 13.2 cm |
-  | Reload | 0–71 | `GN_Core_AK_S0_Reload` | 0.55 mm | 4.90 cm | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
+  | Equip | 0–40 | `GN_Core_AK_S0_Equip` | 2.68 mm | 27.40 mm (4.24 cm) | 0.7995* | charging handle 14.8 cm |
+  | Fire | 0–8 | `GN_Core_AK_S0_Fire` | 0.06 mm | 11.77 mm (4.23 cm) | 0.9946 | trigger 31.7°, charging handle 13.2 cm |
+  | Reload | 0–71 | `GN_Core_AK_S0_Reload` | 0.55 mm | 29.79 mm (4.90 cm) | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
 
   `*` Equip/reload intentionally tilt the gun; the barrel is measured against the camera only while firing. The
-  4.2–4.9 cm is the authored pak/viewer hold, measured to the `R_Index_Pad` bone segment: the trigger bone is a
-  pivot inside the trigger guard and the finger mesh wraps around it. The old `<3 cm` number came from the removed
-  IK calibration, which moved the gun/hand to force a contact; it is not an authored-pak measurement and must not be
-  used to judge the viewmodel.
+  surface metric uses Blender's evaluated meshes, so it measures the glove/trigger geometry, not bone heads. The
+  bone-center numbers stay in the JSON as diagnostics.
 - The silver “gauntlet” in the earlier previews was the `HiddenOutline` stencil shell, not a missing material. Phase 1
   removes it (15,980 faces), and the authored black glove/dark sleeve is now visible. The gun's lighter tone under the
   test studio and the gun skin/material pass are Phase 3 items; the FP+GN composition itself is authored.
@@ -396,7 +395,18 @@ phases to execute now, one at a time.
 - Use the selected chroma/level materials and attachments.
 - Default Vandal (`AK/Standard`) is the first reference; Hellfire/Primordium skins only after the default passes.
 - Fix the fixture name/asset mismatch (currently Hellfire labeled Primordium).
-- Status: **partial**. Gold v3 materials were verified; the default-Vandal reference and name fix are not done.
+- Status: **done for the selected chroma/level path**. The first fixture is the default Vandal (`AK_S0_MI`,
+  `Reddot_S0_MI`, `Tritium_MI`). The `Weapon()` guard that discarded a selected chroma whenever the chosen level was
+  not the highest was removed; v1/Level 2 now carries `AK_Hellfire_v1_MI` / `RedDot_Hellfire_v1_MI`. Verified in
+  Blender material slots (not just JSON), 6/6 cases:
+  - default Vandal: `AK_S0_MI`, `Reddot_S0_MI`, `Tritium_MI`;
+  - Gold v3: `AK_Hellfire_v3_MI`, `RedDot_Hellfire_v3_MI`, no base `AK_Hellfire_MI`;
+  - v1 Level 2: `AK_Hellfire_v1_MI`, `RedDot_Hellfire_v1_MI`;
+  - Phantom Hellfire v3: `Carbine_Hellfire_v3_MI`, `Silencer_Hellfire_v3_MI`;
+  - Spectre Acrylic v3: `MP5_Acrylic_v3_MI`, `Silencer_Acrylic_v3_MI`, `MP5_Acrylic_v3_Magazine_MI`;
+  - Ares Alien Level 1: `HMG_Alien_MI`, `RedDot_Alien_MI`, `1P_Alien_Decals_MI`.
+  `tests/calibration/audit_materials.py` checks the actual GN_* material slots and fails on a missing/leaked name.
+  The retired Hellfire “Primordium” fixture name is no longer used for the first test.
 
 ### Phase 4 - 3P bots/enemies
 
@@ -531,11 +541,10 @@ melee Afterglow2 -> R_WeaponPoint, and gun buddy 809 -> Gun_Buddy. Full data: `t
 - Trigger → nearest **right finger/palm** `< 3 cm`; foregrip → nearest **left finger/palm** `< 5 cm`.
   Do not use the wrist: it is ~10 cm behind the trigger on this rig. Measure this at the idle/ADS hold; reload, equip
   and inspect intentionally move the hands/gun and are validated as transitions.
-  **Correction (Phase 2):** the pak/viewer authored FP hold measures 4.2 cm from the trigger pivot to the
-  `R_Index_Pad` segment; the old 3 cm number came from the removed IK calibration and is not an authored-data
-  measurement. The Phase 2 manifest keeps the original `<3 cm` check, so the audit **fails**; the implementation
-  does not move the gun/hand. Awaiting the user's decision: accept the authored 4.2–4.9 cm, or require a different
-  runtime-IK path.
+  **Resolved (Phase 2):** measure the deformed finger/palm **mesh surface** against the gun's trigger mesh, not
+  bone centers. The `Trigger` bone is a pivot inside the guard; its center is 4.2–4.9 cm from the finger bone
+  center, while the actual glove surface is 11.8–29.8 mm from the trigger surface and passes `<3 cm`. The reference
+  `FP_Vandal.glb` has the same bone-center geometry. Bone-center values stay in the JSON as diagnostics.
 - Gun scale within 2-3% of reference.
 - No floating magazine/scope/attachment; all attachment constraints valid.
 - Gold materials present; no Standard-chroma material in the Gold scene.

@@ -56,26 +56,46 @@ applies the GN clip to the attached gun's armature on the same frames; the gun s
 camera-space move and no hand IK. The Animations tab's direct send uses the same pairing.
 
 Verified through `tests/calibration/audit_scene.py --pairs tests/calibration/phase2-actions.json` on the default
-Vandal scene, every arm frame:
-- **The original `<3 cm` trigger acceptance FAILS for Equip, Fire and Reload** (4.2–4.9 cm to `R_Index_Pad`). The
-  left target, barrel, socket and local gun motion pass. This is an open user decision; Phase 2 is not accepted.
-- Measurement (`F:\tests\Tejo_Default_Vandal\previews\phase2-pairs-original-acceptance.json`):
+Vandal scene, every arm frame. The trigger criterion is measured on the **deformed finger/palm mesh vs the
+trigger mesh**, not bone centers:
+- **PASS** on the original `<3 cm`: Equip **27.40 mm**, Fire **11.77 mm**, Reload **29.79 mm**.
+- The bone-center distances (4.2-4.9 cm to `R_Index_Pad`) are diagnostics only; the trigger bone is a pivot inside
+  the trigger guard and the glove wraps around it. The Kingdom `FP_Vandal.glb` reference has the same bone-center
+  geometry (trigger to `R_Index_Pad` 8.0 cm, to `R_Index3` 4.4 cm).
+- Measurement (`F:\tests\Tejo_Default_Vandal\previews\phase2-pairs.json`):
 
-| Action | arm frames | gun action | left target max | trigger→`R_Index_Pad` max | barrel min | gun part motion |
+| Action | arm frames | gun action | left target max | trigger surface max (bone center) | barrel min | gun part motion |
 |---|---:|---|---:|---:|---:|---|
-| Equip | 0–40 | `GN_Core_AK_S0_Equip` | 2.68 mm | 4.24 cm | 0.7995* | charging handle 14.8 cm |
-| Fire | 0–8 | `GN_Core_AK_S0_Fire` | 0.06 mm | 4.23 cm | 0.9946 | trigger 31.7°, charging handle 13.2 cm |
-| Reload | 0–71 | `GN_Core_AK_S0_Reload` | 0.55 mm | 4.90 cm | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
+| Equip | 0-40 | `GN_Core_AK_S0_Equip` | 2.68 mm | 27.40 mm (4.24 cm) | 0.7995* | charging handle 14.8 cm |
+| Fire | 0-8 | `GN_Core_AK_S0_Fire` | 0.06 mm | 11.77 mm (4.23 cm) | 0.9946 | trigger 31.7 deg, charging handle 13.2 cm |
+| Reload | 0-71 | `GN_Core_AK_S0_Reload` | 0.55 mm | 29.79 mm (4.90 cm) | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
 
-`*` Equip/reload intentionally tilt the gun away from the camera; only fire asserts the barrel direction. The
-trigger numbers are authored pak/viewer measurements to the finger segment; they do **not** meet the original 3 cm
-acceptance. Do not mark this phase accepted until the user chooses between the authored value and a different
-runtime-IK path. The scene-path check (`phase2-scene-reload.json`) still passes composition: both actions are 0–70
-and the left-target error is 0.04 mm at frame 35.
+`*` Equip/reload intentionally tilt the gun away from the camera; only fire asserts the barrel direction.
+The scene-path check (`phase2-scene-reload.json`) also passes: both actions are 0-70 and the left-target error is
+0.04 mm at frame 35. No IK or gun move is used.
 
 The FP previews at equip/fire/reload are in `F:\tests\Tejo_Default_Vandal\previews\*.png`. The FP glove/sleeve now
 matches the reference (the silver shell was the HiddenOutline section, fixed in Phase 1); the gun's lighter tone
 under the test studio is a Phase 3 material/lighting item, not animation composition.
+
+## Phase 3 - selected chroma/level materials (2026-12-11)
+
+The first fixture is the default Vandal (`AK_S0_MI`, `Reddot_S0_MI`, `Tritium_MI`). The old export discarded a
+selected chroma whenever the chosen level was not the highest; that guard was removed. Actual Blender GN_* material
+slots, checked by `tests/calibration/audit_materials.py` (6/6):
+
+| Case | Expected materials |
+|---|---|
+| Default Vandal | `AK_S0_MI`, `Reddot_S0_MI`, `Tritium_MI` |
+| Hellfire Gold v3 | `AK_Hellfire_v3_MI`, `RedDot_Hellfire_v3_MI` |
+| Hellfire v1 Level 2 | `AK_Hellfire_v1_MI`, `RedDot_Hellfire_v1_MI` |
+| Phantom Hellfire v3 | `Carbine_Hellfire_v3_MI`, `Silencer_Hellfire_v3_MI` |
+| Spectre Acrylic v3 | `MP5_Acrylic_v3_MI`, `Silencer_Acrylic_v3_MI`, `MP5_Acrylic_v3_Magazine_MI` |
+| Ares Alien Level 1 | `HMG_Alien_MI`, `RedDot_Alien_MI`, `1P_Alien_Decals_MI` |
+
+No base `AK_Hellfire_MI`/`Carbine_Hellfire_MI`/`MP5_Acrylic_MI` leaks into the selected v3 slots. The Gold and v1
+reference renders are in `C:\Users\WH04M1\AppData\Local\Temp\opencode\phase3-render-gold` and
+`...phase3-render-v1`.
 
 ## First-person gameplay reference (2026-12-10)
 

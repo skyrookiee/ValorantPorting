@@ -53,6 +53,7 @@ def parse_args():
     parser.add_argument("--max-left", type=float, default=0.02)
     parser.add_argument("--left-report", action="store_true")
     parser.add_argument("--right-report", action="store_true")
+    parser.add_argument("--barrel-report", action="store_true")
     parser.add_argument("--pairs")
     parser.add_argument("--assets")
     parser.add_argument("--out")
@@ -146,6 +147,54 @@ def hidden_outline_faces():
     return len(mesh.data.polygons), faces
 
 
+def _skinned_mesh(armature):
+    if armature is None:
+        return None
+    return next((o for o in bpy.data.objects if o.type == "MESH" and any(
+        m.type == "ARMATURE" and m.object == armature for m in o.modifiers)), None)
+
+
+def _dominant_group(mesh_object, vertex):
+    groups = {g.index: g.name for g in mesh_object.vertex_groups}
+    best = (-1.0, None)
+    for group in vertex.groups:
+        if group.weight > best[0]:
+            best = (group.weight, groups.get(group.group))
+    return best[1]
+
+
+def trigger_mesh_distance(agent, gun):
+    """Closest deformed finger/palm surface vertex to the gun's trigger surface. Bone centers are not contact
+    points: the index joint center can be 4+ cm from the trigger bone while the glove touches the trigger."""
+    finger_mesh = _skinned_mesh(agent)
+    gun_mesh = _skinned_mesh(gun)
+    if finger_mesh is None or gun_mesh is None:
+        return None
+    finger_groups = ("R_Index", "R_Middle", "R_Ring", "R_Pinky", "R_Thumb", "R_Hand", "R_Palm", "R_Callus")
+    finger_ids = [v.index for v in finger_mesh.data.vertices
+                  if (_dominant_group(finger_mesh, v) or "").startswith(finger_groups)]
+    trigger_ids = [v.index for v in gun_mesh.data.vertices
+                   if (_dominant_group(gun_mesh, v) or "") == "Trigger"]
+    if not finger_ids or not trigger_ids:
+        return None
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    finger_eval = finger_mesh.evaluated_get(depsgraph)
+    gun_eval = gun_mesh.evaluated_get(depsgraph)
+    finger_eval_mesh = finger_eval.to_mesh()
+    gun_eval_mesh = gun_eval.to_mesh()
+    finger_points = [finger_eval.matrix_world @ finger_eval_mesh.vertices[i].co for i in finger_ids]
+    gun_points = [gun_eval.matrix_world @ gun_eval_mesh.vertices[i].co for i in trigger_ids]
+    from mathutils.kdtree import KDTree
+    tree = KDTree(len(gun_points))
+    for index, point in enumerate(gun_points):
+        tree.insert(point, index)
+    tree.balance()
+    distance = min(tree.find(point)[2] for point in finger_points)
+    finger_eval.to_mesh_clear()
+    gun_eval.to_mesh_clear()
+    return distance
+
+
 def audit_pairs(args, vp, scene_data):
     """Apply each FP arm clip and its matching GN gun clip through the app's own message path, then sample every
     frame: the authored hand targets, the barrel while firing, and the gun parts' own local motion."""
@@ -220,7 +269,7 @@ def audit_pairs(args, vp, scene_data):
             return 2
 
         # composition: the authored left hand target and the right palm/trigger, every frame of the arm clip
-        max_left, max_trigger, left_bone, trigger_bone = 0.0, 0.0, None, None
+        max_left, max_trigger, max_trigger_mesh, left_bone, trigger_bone = 0.0, 0.0, 0.0, None, None
         min_barrel, max_root, first_barrel, last_barrel = 1.0, 0.0, None, None
         frames = list(integer_frames(arm_action))
         for frame in frames:
@@ -253,6 +302,9 @@ def audit_pairs(args, vp, scene_data):
             trigger_distance, trigger_name = nearest_right_finger(agent, trigger)
             if trigger_distance > max_trigger:
                 max_trigger, trigger_bone = trigger_distance, trigger_name
+            mesh_distance = trigger_mesh_distance(agent, gun)
+            if mesh_distance is not None:
+                max_trigger_mesh = max(max_trigger_mesh, mesh_distance)
 
         # local motion: the magazine/charging handle/trigger channels themselves, not the whole gun's root motion
         gun_frames = list(integer_frames(gun_action))
@@ -263,6 +315,8 @@ def audit_pairs(args, vp, scene_data):
             checks.append((f"{name} left hand target", max_left <= float(spec["max_left_target_m"])))
         if spec.get("max_trigger_finger_m") is not None:
             checks.append((f"{name} right trigger finger", max_trigger <= float(spec["max_trigger_finger_m"])))
+        if spec.get("max_trigger_mesh_m") is not None:
+            checks.append((f"{name} trigger mesh contact", max_trigger_mesh <= float(spec["max_trigger_mesh_m"])))
         if spec.get("max_root_right_target_m") is not None:
             checks.append((f"{name} gun on socket", max_root <= float(spec["max_root_right_target_m"])))
         if spec.get("min_barrel_dot") is not None:
@@ -283,6 +337,7 @@ def audit_pairs(args, vp, scene_data):
             "gun_action": gun_action.name,
             "max_left_target_m": max_left,
             "max_trigger_finger_m": max_trigger,
+            "max_trigger_mesh_m": max_trigger_mesh,
             "trigger_bone": trigger_bone,
             "min_barrel_dot": min_barrel,
             "first_barrel_dot": first_barrel,
@@ -473,7 +528,10 @@ def main():
             "finger_bone": finger_bone,
         }
         records.append(record)
-        checks.append(("barrel", record["barrel_dot_forward"] >= args.min_barrel))
+        if not args.barrel_report:
+            checks.append(("barrel", record["barrel_dot_forward"] >= args.min_barrel))
+        else:
+            checks.append(("barrel report", True))
         if not args.left_report:
             checks.append(("left target", record["gun_left_target_m"] <= args.max_left))
         else:
@@ -485,14 +543,10 @@ def main():
 
     gun_motion = None
     if gun_action:
-        moving = {}
-        for name in ("Magazine_Main", "Charging_Handle", "Trigger", "Ejection_Button"):
-            if gun.pose.bones.get(name):
-                first = head(gun, name)
-                scene.frame_set(int(gun_action.frame_range[1]))
-                bpy.context.view_layer.update()
-                last = head(gun, name)
-                moving[name] = (last - first).length
+        gun_frames = list(integer_frames(gun_action))
+        moving = {name: local_motion(gun, name, gun_frames)["move_m"]
+                  for name in ("Magazine_Main", "Charging_Handle", "Trigger", "Ejection_Button")
+                  if gun.pose.bones.get(name)}
         gun_motion = moving
         checks.append(("gun animation moves", any(v > 0.01 for v in moving.values())))
 

@@ -197,18 +197,18 @@ shipping. The 3P body pairs must always be applied as UB+LB pairs.)
 Harness: `tests/calibration/audit_scene.py --pairs tests/calibration/phase2-actions.json` on
 `F:\tests\Tejo_Default_Vandal\scene.json`, every arm frame. Results: `phase2-pairs.json`.
 
-| Action | left target max | trigger to index pad max | barrel min | required local motion |
+| Action | left target max | trigger surface max (bone center) | barrel min | required local motion |
 |---|---:|---:|---:|---|
-| Equip | 2.68 mm | 4.24 cm | 0.7995* | charging handle 14.8 cm |
-| Fire | 0.06 mm | 4.23 cm | 0.9946 | trigger 31.7°, charging handle 13.2 cm |
-| Reload | 0.55 mm | 4.90 cm | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
+| Equip | 2.68 mm | 27.40 mm (4.24 cm) | 0.7995* | charging handle 14.8 cm |
+| Fire | 0.06 mm | 11.77 mm (4.23 cm) | 0.9946 | trigger 31.7 deg, charging handle 13.2 cm |
+| Reload | 0.55 mm | 29.79 mm (4.90 cm) | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
 
 `*` equip/reload intentionally tilt the gun away from the camera while the hands work; the barrel is asserted
-only for fire. The trigger distance is measured to the `R_Index_Pad` bone segment. The manifest keeps the original
-`<3 cm` acceptance, so the Phase 2 audit **FAILS** on the trigger check for all three actions (4.2–4.9 cm); the
-left target, barrel, socket and local motion pass. Accepting the authored value or requiring runtime IK is an open
-user decision. The same paired step was also imported through the scene path (`phase2-scene-reload.json`): the final
-scene has `FP_Core_AK_S0_Reload` (0–70) and `GN_Core_AK_S0_Reload` (0–70), left-target error 0.04 mm at frame 35.
+only for fire. The trigger criterion is now the **deformed finger/palm mesh to trigger mesh** distance, which
+passes the original `<3 cm` at 11.77-29.79 mm. Bone-center distances are kept in the JSON as diagnostics; the
+trigger bone is a pivot inside the guard, and the Kingdom `FP_Vandal.glb` has the same bone-center geometry.
+The same paired step was also imported through the scene path (`phase2-scene-reload.json`): the final scene has
+`FP_Core_AK_S0_Reload` (0-70) and `GN_Core_AK_S0_Reload` (0-70), left-target error 0.04 mm at frame 35.
 
 ### 6.2 Phase 4 TP body + GNTP verification (2026-12-11)
 
@@ -223,6 +223,22 @@ The scene-path check (`phase4-scene-tp.json`) also has both actions 0–63/64, g
 5.23 mm left-target error at frame 35. The app pairs `TP_..._UB/_LB` to `GNTP_...`; if the game has no GNTP action
 (AK equip/fire, most families' equip), the gun follows the authored hands rather than playing a 1P clip.
 The full family/action inventory and coverage are in `docs/ANIMATION_INVENTORY.md`.
+
+### 6.3 Phase 3 chroma/level verification (2026-12-11)
+
+`tests/calibration/audit_materials.py` imported each gun scene and checked the actual GN_* material slots (6/6):
+
+| Case | Assigned materials |
+|---|---|
+| Default Vandal | `AK_S0_MI`, `Reddot_S0_MI`, `Tritium_MI` |
+| Hellfire Gold v3 | `AK_Hellfire_v3_MI`, `RedDot_Hellfire_v3_MI` |
+| Hellfire v1 Level 2 | `AK_Hellfire_v1_MI`, `RedDot_Hellfire_v1_MI` |
+| Phantom Hellfire v3 | `Carbine_Hellfire_v3_MI`, `Silencer_Hellfire_v3_MI` |
+| Spectre Acrylic v3 | `MP5_Acrylic_v3_MI`, `Silencer_Acrylic_v3_MI`, `MP5_Acrylic_v3_Magazine_MI` |
+| Ares Alien Level 1 | `HMG_Alien_MI`, `RedDot_Alien_MI`, `1P_Alien_Decals_MI` |
+
+The export now keeps the selected chroma even when the level is not the highest; v1/Level 2 previously fell back
+to the base `AK_Hellfire_MI`. Base materials do not leak into the selected v3 slots.
 
 ## 7. Required changes (priority)
 

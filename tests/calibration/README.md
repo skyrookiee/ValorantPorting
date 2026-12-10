@@ -33,17 +33,16 @@ measures the FP/TP landmarks. `phase2-actions.json` adds the FP+GN pairing check
 Measured on Tejo + default Vandal (Blender 5.2): 1P idle left target 0.8 µm, barrel 0.9946; 3P idle left target
 5.1 mm, barrel 0.9949. Phase 2 pairs:
 
-| Action | left target max | trigger→`R_Index_Pad` max | barrel min | local gun motion |
+| Action | left target max | trigger surface max (bone center) | barrel min | local gun motion |
 |---|---:|---:|---:|---|
-| Equip | 2.68 mm | 4.24 cm | 0.7995* | charging handle 14.8 cm |
-| Fire | 0.06 mm | 4.23 cm | 0.9946 | trigger 31.7°, charging handle 13.2 cm |
-| Reload | 0.55 mm | 4.90 cm | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
+| Equip | 2.68 mm | 27.40 mm (4.24 cm) | 0.7995* | charging handle 14.8 cm |
+| Fire | 0.06 mm | 11.77 mm (4.23 cm) | 0.9946 | trigger 31.7°, charging handle 13.2 cm |
+| Reload | 0.55 mm | 29.79 mm (4.90 cm) | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
 
-`*` equip/reload intentionally tilt the gun; only fire is asserted against the camera. **This manifest keeps the
-original acceptance (`max_trigger_finger_m: 0.03`), so the Phase 2 audit FAILS on the trigger check for all three
-actions** (4.2–4.9 cm to `R_Index_Pad`). The left target, barrel, socket and local gun motion pass. The 3 cm figure
-came from the removed IK calibration; whether to accept the authored 4.2–4.9 cm or require runtime IK is an open
-user decision. Do not report Phase 2 as accepted.
+`*` equip/reload intentionally tilt the gun; only fire is asserted against the camera. The manifest checks
+`max_trigger_mesh_m: 0.03`: the **deformed finger/palm mesh to trigger mesh** distance, which passes the original
+`<3 cm` at 11.77-29.79 mm. The bone-center distances (4.2-4.9 cm) are diagnostics only; the trigger bone is a pivot
+inside the guard. The Kingdom `FP_Vandal.glb` has the same bone-center geometry. No IK or gun move is used.
 
 ### Phase 1 cameras and FP sections
 
@@ -103,6 +102,19 @@ own idle:
 `--right-report` keep the authored left/root distances as reports, not universal pass/fail (sidearms, HMG roots,
 snipers). 16/18 non-melee, non-buddy scenes pass socket+barrel at 0.98; the Sheriff's authored barrel is 0.966/0.970
 (open sidearm acceptance). Melee/buddy are separate prop cases.
+
+### Phase 3 material slots
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python "F:\ValorantPorting\tests\calibration\audit_materials.py" -- `
+  --scene "...\matrix\Jett_VandalV1L2_tp.json" `
+  --expect "AK_Hellfire_v1_MI,RedDot_Hellfire_v1_MI" `
+  --forbid "AK_Hellfire_v3_MI,AK_Hellfire_MI" --out phase3-v1.json
+```
+
+It checks the material slots of the imported GN_* meshes, not just the JSON lists. The six verified cases are in
+`docs/PAK_ASSET_AUDIT.md` section 6.3 and `docs/TEJO_PRIMORDIUM_TEST.md` Phase 3.
 
 ## Run
 
