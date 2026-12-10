@@ -198,9 +198,6 @@ public static class ExportHelpers
     {
         var mainAsset = MainAsset;
         var levelTuple = GetHighestLevel(level);
-        // chromas only exist on the fully upgraded skin
-        if (level is { } chosen && mainAsset.GetOrDefault("Levels", Array.Empty<UBlueprintGeneratedClass>()).Length > chosen + 1)
-            style = null;
         var handledStyleGun = style != null ? HandleStyle(style) : null;
 
         //gun mesh (if not in the skin's levels, the base gun mesh)
