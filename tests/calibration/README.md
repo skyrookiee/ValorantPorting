@@ -86,7 +86,7 @@ Measured 3P (Tejo + default Vandal, same result on Jett + AK Hellfire): only the
 GNTP action exists (AK equip/fire, most families' equip) the gun follows the hands. Full family/action coverage:
 `docs/ANIMATION_INVENTORY.md`.
 
-### Phase 5 matrix (partial)
+### Phase 5 animated matrix
 
 The matrix exporter now uses each family's own idle, not AK's for every gun. To audit the generated scenes at their
 own idle:
@@ -100,8 +100,8 @@ own idle:
 
 `--scene-anim` measures the animation already in the scene (so per-family idles are used). `--left-report` and
 `--right-report` keep the authored left/root distances as reports, not universal pass/fail (sidearms, HMG roots,
-snipers). 16/18 non-melee, non-buddy idle scenes pass socket+barrel at 0.98; the Sheriff's authored barrel is
-0.966/0.970 (open sidearm acceptance). The **animated** reload matrix (`*_anim_fp.json`, `*_anim_tp.json`) passes
+snipers). 18/18 non-melee, non-buddy idle scenes pass socket+barrel at 0.98; the barrel is the Muzzle bone's local +X
+(the bore), so the Sheriff is 0.99945/1.0000. The **animated** reload matrix (`*_anim_fp.json`, `*_anim_tp.json`) passes
 **18/18** with gun motion, including the partial-rig Operator dragon gun. Melee/buddy are separate prop cases.
 Previews: `%TEMP%\opencode\preview-set\contact_sheet.png`.
 
@@ -117,6 +117,23 @@ Previews: `%TEMP%\opencode\preview-set\contact_sheet.png`.
 
 It checks the material slots of the imported GN_* meshes, not just the JSON lists. The six verified cases are in
 `docs/PAK_ASSET_AUDIT.md` section 6.3 and `docs/TEJO_PRIMORDIUM_TEST.md` Phase 3.
+
+### Phase 6 regression
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python "F:\ValorantPorting\tests\calibration\audit_regressions.py" -- `
+  --folder "...\gold-export\matrix" --pattern "*_anim_*.json" `
+  --pack-scene "...\matrix\Jett_VandalGold_anim_fp.json" --out phase6.json
+
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python "F:\ValorantPorting\tests\calibration\audit_prop_scene.py" -- `
+  --scene "...\matrix\Melee_Afterglow2_fp.json" --kind melee
+```
+
+Result: 18/18 animated scenes pass action-slot/curve/texture checks; the packed blend reopens with actions, used
+materials and packed images. Melee and buddy prop attachment pass 3/3. Additive check (`additivecheck`) resolves
+`TP_Core_Idle_UB` to `TP_Core_IdlePose_UB`.
 
 ## Run
 

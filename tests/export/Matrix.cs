@@ -138,16 +138,27 @@ internal static class MatrixExport
             },
         };
 
-        Dictionary<string, object> IdleStep(string target) => new()
-        {
-            ["AssetsRoot"] = Assets,
-            ["Data"] = new Dictionary<string, object>
+        Dictionary<string, object> IdleStep(string target) => target == "agent:FP"
+            ? new Dictionary<string, object>
             {
-                ["Name"] = "TP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = tpLowerIdle,
-                ["UpperAnimationPath"] = tpUpperIdle, ["Repeat"] = 1, ["Mode"] = "Replace",
-            },
-            ["Settings"] = new Dictionary<string, object> { ["SceneTarget"] = target },
-        };
+                ["AssetsRoot"] = Assets,
+                ["Data"] = new Dictionary<string, object>
+                {
+                    ["Name"] = "FP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = FpPsa,
+                    ["Repeat"] = 1, ["Mode"] = "Replace",
+                },
+                ["Settings"] = new Dictionary<string, object> { ["SceneTarget"] = target },
+            }
+            : new Dictionary<string, object>
+            {
+                ["AssetsRoot"] = Assets,
+                ["Data"] = new Dictionary<string, object>
+                {
+                    ["Name"] = "TP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = tpLowerIdle,
+                    ["UpperAnimationPath"] = tpUpperIdle, ["Repeat"] = 1, ["Mode"] = "Replace",
+                },
+                ["Settings"] = new Dictionary<string, object> { ["SceneTarget"] = target },
+            };
 
         foreach (var view in new[] { ("tp", "agent:TP"), ("fp", "agent:FP") })
         {

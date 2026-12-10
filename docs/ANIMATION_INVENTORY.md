@@ -117,6 +117,10 @@ GNTP_Core_Vector_S0_Equip / Fire / Reload (+ DemonStone variants)
 - Extraction samples across categories: FP+GN reload for AK/Vandal, BasePistol, MP5 (SMG), Boltsniper, AutoShotgun
   and LMG all exported successfully; TP AK/Burst/Carbine UB/LB and GNTP clips exported; Hellfire/Afterglow skin
   montages exported. `AnimationExport.ExportPsa` is the same path the app uses for the Animations tab.
+- Phase 6 regression (`audit_regressions.py`, 18 animated scenes): one visible role, agent/gun actions with action
+  slots and 990–1040/130–190 curves, no missing images. Packed/reopened `Jett_VandalGold_anim_fp` keeps its actions,
+  used materials and packed images. `TP_Core_Idle_UB` resolves its additive base to `TP_Core_IdlePose_UB`.
+  Sequence/montage regression remains.
 
 ## Rerun
 
@@ -139,9 +143,9 @@ python tests/calibration/summarize_animations.py
 `FP_Core_<weapon>_S0_IdlePose` and `TP_Core_<weapon>_S0_IdlePose_UB` (+ shared `TP_Core_Idle_LB`), not the AK idle
 for every gun. The generated scenes are 9 agent/gun pairs × TP/FP.
 
-With `audit_scene.py --scene-anim --left-report --right-report`, 16/18 non-melee, non-buddy idle scenes pass the
-socket + barrel (≥0.98) check. The Sheriff's authored idle measures 0.966 (1P) / 0.970 (3P); that is an open
-sidearm acceptance item, not a socket failure. The Ares HMG has a large `Root → R_Weapon_HandTarget` distance
+With `audit_scene.py --scene-anim --left-report --right-report`, all **18/18** non-melee, non-buddy idle scenes
+pass socket + barrel (≥0.98). The barrel axis is the `Muzzle` bone's local +X (the bore), not `Root→Muzzle`;
+the Sheriff is **0.99945 FP / 1.0000 TP**. The Ares HMG has a large `Root → R_Weapon_HandTarget` distance
 (≈0.39 m) because its mesh root is behind the grip, while its trigger→finger is 39–52 mm and its left target is
 0.01–0.73 mm; the root metric is not universal.
 

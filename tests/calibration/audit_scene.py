@@ -376,7 +376,11 @@ def head(obj, name):
 
 
 def barrel_direction(gun):
-    """The authored barrel axis. Root is behind the grip on several guns, so Root->Muzzle is not the barrel."""
+    """The authored barrel axis. Root->Muzzle is not the barrel: a revolver's muzzle sits 9 cm above the root.
+    The gun's Muzzle bone local +X is the bore direction (checked against the Kingdom Sheriff/Vandal GLBs)."""
+    bone = gun.pose.bones.get("Muzzle") if gun is not None else None
+    if bone is not None:
+        return ((gun.matrix_world @ bone.matrix).to_quaternion() @ Vector((1, 0, 0))).normalized()
     muzzle = head(gun, "Muzzle") or head(gun, "MuzzlePoint")
     base = head(gun, "Barrel") or head(gun, "Root") or head(gun, "Skeleton")
     return (muzzle - base).normalized() if muzzle is not None and base is not None else Vector((1, 0, 0))

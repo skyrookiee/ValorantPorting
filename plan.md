@@ -44,9 +44,10 @@ pak scene match the Kingdom Archives GLBs to millimetres. The remaining visual d
 Hellfire instead of the default Vandal and the gun material/lighting pass; the preview camera and the FP
 `HiddenOutline` shells are fixed. The FP + GN animation composition is implemented and measured.
 
-Remaining work: finish the Phase 5 animated matrix; Phase 6 regressions.
+Remaining work: Phase 6 sequence/montage regression and broader pak coverage.
 Phase 2's trigger criterion is resolved by the actual finger-surface/trigger-surface measurement (11.8–29.8 mm);
-Phase 3's selected chroma/level materials pass 6/6 in Blender slots.
+Phase 3's selected chroma/level materials pass 6/6 in Blender slots; Phase 5 is 18/18 animated, 18/18 idle,
+with melee/buddy 3/3 and the sidearm barrel resolved at 0.99945/1.0.
 The old status table and its "0.0000" contacts are retained only as history below.
 
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
@@ -426,24 +427,35 @@ phases to execute now, one at a time.
 - Agents: Tejo/Cashew, Jett/Wushu, Raze/Clay, KAY/O/Grenadier plus current agents.
 - Weapons: rifle, sidearm, SMG/LMG, sniper, shotgun, melee, abilities, buddies.
 - Both views; one agent per scene; correct role and skin. Render previews.
-- Status: **done for agents/guns; melee/buddy remain separate**. The matrix exporter generates 9 agent/gun pairs ×
-  TP/FP idle and animated reload scenes. It uses each family's own idle (`FP_Core_<weapon>_S0_IdlePose`,
-  `TP_Core_<weapon>_S0_IdlePose_UB`) and real reload tracks. The **animated matrix passes 18/18** (one visible role,
-  `R_WeaponPoint`, correct GN/GNTP track where authored, measured magazine/bolt/handle motion). Operator's dragon
-  skin has 45 bones and only 12 of 32 core clip bones; the importer now allows that partial gun rig when the gun
-  landmarks and enough action bones match, and its reload moves `Magazine_Main`/`Bolt`/`Bullet`.
-- Open acceptance item: the Sheriff's authored idle barrel is 0.966 (1P) / 0.970 (3P), below the generic 0.98
-  threshold. This is the pak/viewer pose, not a socket failure; it remains reported, not hidden.
+- Status: **done for the tested categories**. The matrix exporter generates 9 agent/gun pairs × TP/FP idle and
+  animated reload scenes. It uses each family's own idle (`FP_Core_<weapon>_S0_IdlePose`,
+  `TP_Core_<weapon>_S0_IdlePose_UB`) and real reload tracks.
+  - **Idle matrix 18/18** passes socket + barrel ≥0.98 after switching the barrel metric to the `Muzzle` bone's
+    local +X (the bore axis). The Sheriff is **0.99945 FP / 1.0000 TP**, not 0.966/0.970; that earlier number was
+    `Root→Muzzle` and included the muzzle's vertical offset from the grip.
+  - **Animated matrix 18/18** passes with one visible role, `R_WeaponPoint`, GN/GNTP track where authored, and
+    measured magazine/bolt/handle motion. Operator Dragon (45 bones, 12 of 32 core bones) is allowed as a partial
+    gun rig and moves `Magazine_Main`/`Bolt`/`BoltHead`/`Bullet`.
+  - **Melee/buddy prop audit 3/3**: melee `EQ_Melee_Afterglow2_Lv2` attaches to `R_WeaponPoint` in both views;
+    buddy `GN_Buddies_Charm_809` attaches to `Gun_Buddy` on the gun.
+- Remaining coverage: the matrix is representative (9 gun pairs + melee/buddy), not every skin/agent combination in
+  the pak. Ability models are a separate prop path.
 - Previews: `C:\Users\WH04M1\AppData\Local\Temp\opencode\preview-set\` (13 labeled images + `contact_sheet.png` +
-  `manifest.json`) covering default Vandal, Gold v3, v1/Level 2, Phantom v3, Spectre v3, Ares L1, Sheriff,
-  Operator, Judge, and TP Tejo/Jett shots/reload.
+  `manifest.json`); committed contact sheet in `docs/previews/`.
 
 ### Phase 6 - regression and docs
 
 - Action slots/NLA, full-body/additive/sequence, no missing textures, portable blend.
 - Update this plan, `docs/PAK_ASSET_AUDIT.md`, README and the add-on installer.
-- Status: **next**. The animated matrix is complete; the remaining regression work is the all-action/action-slot
-  pass, texture/portable-blend checks and the final docs/installer refresh.
+- Status: **partial**. Final-scene regression passed:
+  - 18/18 animated scenes: exactly one visible role, agent and gun actions, action slots
+    (`OBFP...` / `OBGN...`), 990–1040 agent curves, no missing images.
+  - Portable blend: `Jett_VandalGold_anim_fp` packed with `pack_all`, saved/reopened; actions preserved, all used
+    materials present, 0 unpacked images.
+  - Full-body TP actions carry merged upper+lower curves (`... (upper + lower)`).
+  - Additive check: `TP_Core_Idle_UB` -> Local base `TP_Core_IdlePose_UB`, fraction 0.0.
+  - Remaining: sequence/montage regression, NLA not used by design (action slots are), and the matrix is
+    representative rather than every pak skin/agent combination.
 
 ### Superseded old phases (invalid)
 

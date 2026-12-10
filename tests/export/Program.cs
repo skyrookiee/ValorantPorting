@@ -265,6 +265,24 @@ internal static class Program
         if (Environment.GetCommandLineArgs().Contains("special"))
             return await MatrixExport.RunSpecial(vm);
 
+        if (Environment.GetCommandLineArgs().Contains("additivecheck"))
+        {
+            var checks = new[]
+            {
+                ("ShooterGame/Content/Characters/_Core/3P/Anims/TP_Core_Idle_UB", "TP_Core_Idle_UB"),
+                ("ShooterGame/Content/Characters/_Core/1P/Anims/Rifle/FP_Core_Rifle_Idle_Additive", "FP_Core_Rifle_Idle_Additive"),
+            };
+            foreach (var (package, name) in checks)
+            {
+                var item = new ValorantPorting.Views.Controls.AnimationItem(package, name);
+                var additive = await ValorantPorting.Export.AnimationExport.AdditiveBase(item);
+                Console.WriteLine("ADDITIVE " + name + " -> " + (additive is null
+                    ? "null"
+                    : $"{additive.Type} base={additive.BasePath ?? "rest"} fraction={additive.BaseFraction:F4} scaled={additive.BaseScaled}"));
+            }
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("animregistry"))
         {
             var registry = vm.AssetDataBuffers.Where(a => a is not null).ToList();
