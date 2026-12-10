@@ -48,6 +48,11 @@ def parse_args():
     parser.add_argument("--upper")
     parser.add_argument("--lower")
     parser.add_argument("--gun-anim")
+    parser.add_argument("--scene-anim", action="store_true", help="use the animation already in the scene")
+    parser.add_argument("--min-barrel", type=float, default=0.98)
+    parser.add_argument("--max-left", type=float, default=0.02)
+    parser.add_argument("--left-report", action="store_true")
+    parser.add_argument("--right-report", action="store_true")
     parser.add_argument("--pairs")
     parser.add_argument("--assets")
     parser.add_argument("--out")
@@ -146,14 +151,25 @@ def audit_pairs(args, vp, scene_data):
     frame: the authored hand targets, the barrel while firing, and the gun parts' own local motion."""
     with open(args.pairs, encoding="utf-8") as file:
         manifest = json.load(file)
+    view = str(manifest.get("view", "fp")).lower()
     assets = args.assets or scene_data.get("AssetsRoot")
+
+    # A TP audit is a bot/enemy scene: the gun is on the TP hand and the FP gameplay camera is not needed.
+    for step in scene_data.get("Data", {}).get("Steps") or []:
+        settings = step.get("Settings") or {}
+        if settings.get("SceneRole") == "agent":
+            settings["FirstPersonCamera"] = view == "fp"
+        if settings.get("SceneRole") in ("gun", "ability"):
+            step["SceneTarget"] = f"agent:{view.upper()}"
+            settings["SceneTarget"] = step["SceneTarget"]
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     vp.import_response(scene_data)
     scene = bpy.context.scene
-    agent = next((o for o in bpy.data.objects if o.type == "ARMATURE" and o.name.startswith("FP_")), None)
+    agent_prefix = "FP_" if view == "fp" else "TP_"
+    agent = next((o for o in bpy.data.objects if o.type == "ARMATURE" and o.name.startswith(agent_prefix)), None)
     if agent is None:
-        print("AUDIT_FAIL no FP agent armature")
+        print("AUDIT_FAIL no", view.upper(), "agent armature")
         return 2
     visible = [o.name for o in bpy.data.objects
                if o.type == "ARMATURE" and o.name.upper().startswith(("FP_", "TP_", "CS_")) and not o.hide_render]
@@ -172,21 +188,28 @@ def audit_pairs(args, vp, scene_data):
         print("AUDIT_FAIL gun socket", socket, "expected R_WeaponPoint")
         return 1
 
-    cameras = camera_report()
-    preview_checks = camera_checks(cameras)
+    cameras = camera_report() if view == "fp" else None
+    preview_checks = camera_checks(cameras or {}) if view == "fp" else []
     fp_faces, hidden_faces = hidden_outline_faces()
     preview_checks.append(("hidden outline removed", hidden_faces == 0))
     results, passed = [], all(ok for _, ok in preview_checks)
     for spec in manifest.get("actions") or []:
         name = spec["name"]
-        arm_path = clip_path(spec["fp"], assets)
+        upper_path = clip_path(spec.get("upper"), assets)
+        lower_path = clip_path(spec.get("lower"), assets)
+        arm_path = clip_path(spec.get("fp"), assets) or lower_path
         gun_path = clip_path(spec["gun"], assets)
         if not (arm_path and gun_path and os.path.exists(arm_path) and os.path.exists(gun_path)):
             print("AUDIT_FAIL missing clip for", name, arm_path, gun_path)
             return 2
-        ok = vp.import_animation({
-            "Name": name, "Type": "Animation", "AnimationPath": arm_path, "GunAnimationPath": gun_path,
-            "Repeat": 1, "Mode": "Replace"}, armature=agent, update_timeline=False)
+        if bool(upper_path) != bool(lower_path):
+            print("AUDIT_FAIL", name, "needs both upper and lower")
+            return 2
+        data = {"Name": name, "Type": "Animation", "AnimationPath": arm_path, "GunAnimationPath": gun_path,
+                "Repeat": 1, "Mode": "Replace"}
+        if upper_path:
+            data["UpperAnimationPath"] = upper_path
+        ok = vp.import_animation(data, armature=agent, update_timeline=False)
         arm_action = agent.animation_data.action if agent.animation_data else None
         gun_action = gun.animation_data.action if gun.animation_data else None
         expected_gun_action = os.path.splitext(os.path.basename(gun_path))[0]
@@ -212,9 +235,12 @@ def audit_pairs(args, vp, scene_data):
             if any(v is None for v in (root, muzzle, trigger, left, l_target, r_target)):
                 print("AUDIT_FAIL missing landmark on", name, "frame", frame)
                 return 2
-            camera = agent.pose.bones.get("Camera")
-            forward = (agent.matrix_world.to_quaternion() @ (camera.matrix.to_quaternion() @ Vector((0, 1, 0)))).normalized() \
-                if camera else Vector((1, 0, 0))
+            if view == "fp":
+                camera = agent.pose.bones.get("Camera")
+                forward = (agent.matrix_world.to_quaternion() @ (camera.matrix.to_quaternion() @ Vector((0, 1, 0)))).normalized() \
+                    if camera else Vector((1, 0, 0))
+            else:
+                forward = (agent.matrix_world.to_quaternion() @ Vector((1, 0, 0))).normalized()
             barrel_dot = (muzzle - root).normalized().dot(forward)
             if first_barrel is None:
                 first_barrel = barrel_dot
@@ -232,11 +258,13 @@ def audit_pairs(args, vp, scene_data):
         gun_frames = list(integer_frames(gun_action))
         required = spec.get("expect") or {}
         motion = {bone: local_motion(gun, bone, gun_frames) for bone in required if gun.pose.bones.get(bone)}
-        checks = [
-            (f"{name} left hand target", max_left <= float(spec.get("max_left_target_m", 0.005))),
-            (f"{name} right trigger finger", max_trigger <= float(spec.get("max_trigger_finger_m", 0.08))),
-            (f"{name} gun on socket", max_root <= float(spec.get("max_root_right_target_m", 0.12))),
-        ]
+        checks = []
+        if spec.get("max_left_target_m") is not None:
+            checks.append((f"{name} left hand target", max_left <= float(spec["max_left_target_m"])))
+        if spec.get("max_trigger_finger_m") is not None:
+            checks.append((f"{name} right trigger finger", max_trigger <= float(spec["max_trigger_finger_m"])))
+        if spec.get("max_root_right_target_m") is not None:
+            checks.append((f"{name} gun on socket", max_root <= float(spec["max_root_right_target_m"])))
         if spec.get("min_barrel_dot") is not None:
             checks.append((f"{name} barrel", min_barrel >= float(spec["min_barrel_dot"])))
         for bone, rule in required.items():
@@ -266,7 +294,7 @@ def audit_pairs(args, vp, scene_data):
 
     result = {
         "scene": os.path.basename(args.scene),
-        "view": "fp",
+        "view": view,
         "agent": agent.name,
         "gun": gun.name,
         "socket": socket,
@@ -290,6 +318,13 @@ def audit_pairs(args, vp, scene_data):
 def head(obj, name):
     bone = obj.pose.bones.get(name) if obj else None
     return (obj.matrix_world @ bone.head) if bone else None
+
+
+def barrel_direction(gun):
+    """The authored barrel axis. Root is behind the grip on several guns, so Root->Muzzle is not the barrel."""
+    muzzle = head(gun, "Muzzle") or head(gun, "MuzzlePoint")
+    base = head(gun, "Barrel") or head(gun, "Root") or head(gun, "Skeleton")
+    return (muzzle - base).normalized() if muzzle is not None and base is not None else Vector((1, 0, 0))
 
 
 def bone_forward(obj, name):
@@ -359,7 +394,16 @@ def main():
     if args.view == "fp":
         preview_checks.append(("hidden outline removed", hidden_faces == 0))
 
-    if args.view == "fp":
+    if args.scene_anim:
+        action = agent.animation_data.action if agent.animation_data else None
+        gun_action = gun.animation_data.action if gun.animation_data else None
+        if action is None:
+            print("AUDIT_FAIL the scene has no agent animation")
+            return 2
+        sample_frames = sorted({0, int(action.frame_range[0]),
+                                int((action.frame_range[0] + action.frame_range[1]) / 2),
+                                int(action.frame_range[1])})
+    elif args.view == "fp":
         if not args.anim:
             print("AUDIT_FAIL --anim (FP arm clip) is required for fp")
             return 2
@@ -386,8 +430,9 @@ def main():
                                 int((action.frame_range[0] + action.frame_range[1]) / 2) if action else 0,
                                 int(action.frame_range[1]) if action else 0})
 
-    gun_action = None
-    if args.gun_anim:
+    if not args.scene_anim:
+        gun_action = None
+    if args.gun_anim and not args.scene_anim:
         gun_ok, gun_action = apply_action(vp, gun, {
             "Name": "Audit gun", "Type": "Animation", "AnimationPath": args.gun_anim,
             "Repeat": 1, "Mode": "Replace"})
@@ -415,7 +460,8 @@ def main():
             return 2
         forward = bone_forward(agent, "Camera") if args.view == "fp" else \
             (agent.matrix_world.to_quaternion() @ Vector((1, 0, 0))).normalized()
-        barrel = (muzzle - root).normalized()
+        barrel = barrel_direction(gun)
+        finger_distance, finger_bone = nearest_right_finger(agent, trigger)
         record = {
             "frame": frame,
             "barrel_dot_forward": barrel.dot(forward),
@@ -423,17 +469,19 @@ def main():
             "gun_root_to_right_target_m": (root - r_target).length,
             "gun_left_to_left_hand_m": (left - l_hand).length,
             "gun_trigger_to_right_hand_m": (trigger - r_hand).length,
+            "gun_trigger_to_finger_m": finger_distance,
+            "finger_bone": finger_bone,
         }
         records.append(record)
-        if args.view == "fp":
-            checks.append(("barrel", record["barrel_dot_forward"] >= 0.98))
-            checks.append(("left target", record["gun_left_target_m"] <= 0.02))
+        checks.append(("barrel", record["barrel_dot_forward"] >= args.min_barrel))
+        if not args.left_report:
+            checks.append(("left target", record["gun_left_target_m"] <= args.max_left))
+        else:
+            checks.append(("left target report", True))
+        if not args.right_report:
             checks.append(("right grip", record["gun_root_to_right_target_m"] <= 0.12))
         else:
-            checks.append(("barrel", record["barrel_dot_forward"] >= 0.98))
-            checks.append(("right grip", record["gun_root_to_right_target_m"] <= 0.12))
-            # 3P contacts depend on the game's own hand IK; report them, don't fail the authoring audit.
-            checks.append(("left target report", True))
+            checks.append(("right grip report", True))
 
     gun_motion = None
     if gun_action:

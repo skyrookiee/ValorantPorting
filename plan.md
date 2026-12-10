@@ -403,14 +403,26 @@ phases to execute now, one at a time.
 - Use the TP `UB`+`LB` pairs: `TP_Core_AK_S0_Equip_UB/LB`, `Reload_UB/LB`, `TP_Core_AK_S0_FireAdd`;
   `GNTP_Core_AK_S0_Reload` for the gun. No arm IK; the authored clips already pose the hands.
 - Detect a real 3P gun mesh when present; fall back to the 1P mesh if absent.
-- Status: **partial**. No-IK 3P on `R_WeaponPoint` is validated; the UB/LB pairs and `GNTP` are not wired in.
+- Status: **done for animation wiring**. The app resolves `TP_..._UB/_LB` to `GNTP_...` (exact, then base S0) and the
+  add-on applies the GNTP clip to the gun attached to the TP body. Verified on Tejo + default Vandal and Jett +
+  AK Hellfire: only the TP agent is visible, both body halves and the gun action span 0–64, the gun action is
+  `GNTP_Core_AK_S0_Reload`, and the authored left-target error is 5.25/5.24 mm. No IK or camera-space gun move.
+  The 3P gun-mesh detection/fallback and the full agent/weapon matrix are Phase 5.
+- Animation inventory/coverage: `docs/ANIMATION_INVENTORY.md` (FP 8,176, TP 8,321, GN 2,826, GNTP 78, CS 153; FP
+  reload/fire pairs 100%, TP pairs only where Riot authored a GNTP clip; otherwise the gun follows the hands).
 
 ### Phase 5 - generic fixture matrix
 
 - Agents: Tejo/Cashew, Jett/Wushu, Raze/Clay, KAY/O/Grenadier plus current agents.
 - Weapons: rifle, sidearm, SMG/LMG, sniper, shotgun, melee, abilities, buddies.
 - Both views; one agent per scene; correct role and skin. Render previews.
-- Status: **blocked by Phases 0-4**.
+- Status: **in progress**. The headless matrix exporter generated 9 agent/gun pairs × TP/FP scenes
+  (`C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\matrix\*_tp.json`, `*_fp.json`). It now exports and uses
+  each family's own idle (`FP_Core_<weapon>_S0_IdlePose`, `TP_Core_<weapon>_S0_IdlePose_UB`) instead of AK's for
+  every gun. 16/18 rifle/SMG/LMG/sniper/shotgun scenes pass socket + authored barrel (≥0.98); the Sheriff's authored
+  idle is 0.966 (1P) / 0.970 (3P), so the sidearm is an open acceptance item (the reference viewer may show the same
+  angle). Melee/buddy are separate prop cases. TP `GNTP` reload is verified on Tejo and Jett; the full animated
+  matrix and renders are still to do.
 
 ### Phase 6 - regression and docs
 

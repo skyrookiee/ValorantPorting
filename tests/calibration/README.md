@@ -70,6 +70,40 @@ Render the like-for-like pair with:
 It writes `Reference_viewer_1P.png` and `1st_person_camera.png`, and fails if any HiddenOutline face remains.
 The fixture's five outline shells are 15,980 faces (37,284 -> 21,304); the real black glove/dark sleeve is visible.
 
+### Phase 4 third-person body + GNTP
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python "F:\ValorantPorting\tests\calibration\audit_scene.py" -- `
+  --scene "F:\tests\Tejo_Default_Vandal\scene.json" `
+  --pairs "F:\ValorantPorting\tests\calibration\phase4-actions.json" `
+  --assets "C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\Assets" `
+  --out phase4-tp.json
+```
+
+Measured 3P (Tejo + default Vandal, same result on Jett + AK Hellfire): only the TP armature visible, body
+`TP_Core_AK_S0_Reload` 0–64, gun `GNTP_Core_AK_S0_Reload` 0–64, authored left-target 5.25/5.24 mm,
+`Magazine_Main` 0.934 m and `Charging_Handle` 0.147 m. The app pairs `TP_..._UB/_LB` to `GNTP_...`; when no
+GNTP action exists (AK equip/fire, most families' equip) the gun follows the hands. Full family/action coverage:
+`docs/ANIMATION_INVENTORY.md`.
+
+### Phase 5 matrix (partial)
+
+The matrix exporter now uses each family's own idle, not AK's for every gun. To audit the generated scenes at their
+own idle:
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup `
+  --python "F:\ValorantPorting\tests\calibration\audit_scene.py" -- `
+  --scene "...\gold-export\matrix\Jett_VandalGold_tp.json" --view tp --scene-anim `
+  --left-report --right-report --min-barrel 0.98 --out matrix.json
+```
+
+`--scene-anim` measures the animation already in the scene (so per-family idles are used). `--left-report` and
+`--right-report` keep the authored left/root distances as reports, not universal pass/fail (sidearms, HMG roots,
+snipers). 16/18 non-melee, non-buddy scenes pass socket+barrel at 0.98; the Sheriff's authored barrel is 0.966/0.970
+(open sidearm acceptance). Melee/buddy are separate prop cases.
+
 ## Run
 
 `measure_weapon.py` measures an existing `.blend` (it does not re-parent anything):

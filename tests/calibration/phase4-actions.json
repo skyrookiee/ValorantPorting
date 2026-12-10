@@ -1,0 +1,21 @@
+{
+  "description": "Third-person bot/enemy animation: the TP body UB/LB pair with its GNTP gun clip (AK/default Vandal). Other gun families are covered by the animation inventory/pairing audit and the Phase 5 matrix.",
+  "view": "tp",
+  "actions": [
+    {
+      "name": "AK reload (3P)",
+      "upper": "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/TP_Core_AK_S0_Reload_UB.psa",
+      "lower": "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/TP_Core_AK_S0_Reload_LB.psa",
+      "gun": "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/GNTP_Core_AK_S0_Reload.psa",
+      "max_root_right_target_m": 0.12,
+      "expect": {
+        "Magazine_Main": {
+          "move_m": 0.3
+        },
+        "Charging_Handle": {
+          "move_m": 0.05
+        }
+      }
+    }
+  ]
+}

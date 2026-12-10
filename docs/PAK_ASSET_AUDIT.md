@@ -210,6 +210,20 @@ left target, barrel, socket and local motion pass. Accepting the authored value 
 user decision. The same paired step was also imported through the scene path (`phase2-scene-reload.json`): the final
 scene has `FP_Core_AK_S0_Reload` (0–70) and `GN_Core_AK_S0_Reload` (0–70), left-target error 0.04 mm at frame 35.
 
+### 6.2 Phase 4 TP body + GNTP verification (2026-12-11)
+
+Tejo + default Vandal and Jett + AK Hellfire, `audit_scene.py --pairs tests/calibration/phase4-actions.json`:
+
+| Agent | visible | body action | gun action | left target | magazine / charging handle |
+|---|---|---|---:|---:|---:|
+| Tejo TP | `TP_Cashew...` only | `TP_Core_AK_S0_Reload` 0–64 | `GNTP_Core_AK_S0_Reload` | 5.25 mm | 0.934 m / 0.147 m |
+| Jett TP | `TP_Wushu...` only | `TP_Core_AK_S0_Reload` 0–64 | `GNTP_Core_AK_S0_Reload` | 5.24 mm | 0.934 m / 0.147 m |
+
+The scene-path check (`phase4-scene-tp.json`) also has both actions 0–63/64, gun `GNTP_Core_AK_S0_Reload`, and a
+5.23 mm left-target error at frame 35. The app pairs `TP_..._UB/_LB` to `GNTP_...`; if the game has no GNTP action
+(AK equip/fire, most families' equip), the gun follows the authored hands rather than playing a 1P clip.
+The full family/action inventory and coverage are in `docs/ANIMATION_INVENTORY.md`.
+
 ## 7. Required changes (priority)
 
 1. **Preview camera**: done (Phase 1). The add-on adds both `1st person camera` (103° horizontal) and
@@ -221,7 +235,10 @@ scene has `FP_Core_AK_S0_Reload` (0–70) and `GN_Core_AK_S0_Reload` (0–70), l
    `GN_Core_AK_S0_*` PSA on the gun armature. See section 6.1.
 4. **Hide `HiddenOutline` sections**: done (Phase 1). The exporter marks them and the add-on also removes them
    by material name, so old scenes without `DisabledSections` are fixed too.
-5. **Use 3P UB+LB pairs** for bots/enemies: `TP_Core_AK_S0_Equip_UB/LB`, `Reload_UB/LB`, `FireAdd`.
+5. **Use 3P UB+LB pairs for bots/enemies**: done for the animation wiring (Phase 4). `TP_Core_AK_S0_Reload_UB/LB`
+   pairs with `GNTP_Core_AK_S0_Reload`; no arm IK. Verified on Tejo and Jett with only the TP body visible and a
+   5.2 mm left-target error. Families without a GNTP action (AK equip/fire, most equips) leave the gun following the
+   hands. Full inventory: `docs/ANIMATION_INVENTORY.md`.
 6. **One agent per gun scene**: already fixed in `1828e50`.
 
 ## 8. Verification checklist

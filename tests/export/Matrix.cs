@@ -12,6 +12,7 @@ using ValorantPorting.Export;
 using ValorantPorting.Export.Blender;
 using ValorantPorting.Services;
 using ValorantPorting.ViewModels;
+using ValorantPorting.Views.Controls;
 
 internal static class MatrixExport
 {
@@ -23,37 +24,37 @@ internal static class MatrixExport
     private const string FpPsa = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export\Assets\ShooterGame\Content\Equippables\Guns\Rifles\AK\S0\1P\Anims\FP_Core_AK_S0_IdlePose.psa";
 
     private record Pair(string Name, string AgentPackage, string AgentClass, string GunPackage, string GunClass,
-        string ChromaPackage, string ChromaClass, int Level = 4);
+        string ChromaPackage, string ChromaClass, int Level = 4, string Weapon = "AK");
 
     private static readonly Pair[] Pairs =
     {
         new("Jett_VandalGold", "ShooterGame/Content/Characters/Wushu/Wushu_PrimaryAsset", "Wushu_PrimaryAsset_C",
             "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/AK_Hellfire_PrimaryAsset", "AK_Hellfire_PrimaryAsset_C",
-            "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/Chromas/v3/AK_Hellfire_v3_PrimaryAsset", "AK_Hellfire_v3_PrimaryAsset_C"),
+            "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/Chromas/v3/AK_Hellfire_v3_PrimaryAsset", "AK_Hellfire_v3_PrimaryAsset_C", 4, "AK"),
         new("Raze_PhantomHellfire", "ShooterGame/Content/Characters/Clay/Clay_PrimaryAsset", "Clay_PrimaryAsset_C",
             "ShooterGame/Content/Equippables/Guns/Rifles/Carbine/Hellfire/Carbine_Hellfire_PrimaryAsset", "Carbine_Hellfire_PrimaryAsset_C",
-            "ShooterGame/Content/Equippables/Guns/Rifles/Carbine/Hellfire/Chromas/v3/Carbine_Hellfire_v3_PrimaryAsset", "Carbine_Hellfire_v3_PrimaryAsset_C"),
+            "ShooterGame/Content/Equippables/Guns/Rifles/Carbine/Hellfire/Chromas/v3/Carbine_Hellfire_v3_PrimaryAsset", "Carbine_Hellfire_v3_PrimaryAsset_C", 4, "Carbine"),
         new("Kayo_SheriffAntares", "ShooterGame/Content/Characters/Grenadier/Grenadier_PrimaryAsset", "Grenadier_PrimaryAsset_C",
             "ShooterGame/Content/Equippables/Guns/Sidearms/Revolver/Antares2/Revolver_Antares2_PrimaryAsset", "Revolver_Antares2_PrimaryAsset_C",
-            "ShooterGame/Content/Equippables/Guns/Sidearms/Revolver/Antares2/Chromas/v3/Revolver_Antares2_v3_PrimaryAsset", "Revolver_Antares2_v3_PrimaryAsset_C"),
+            "ShooterGame/Content/Equippables/Guns/Sidearms/Revolver/Antares2/Chromas/v3/Revolver_Antares2_v3_PrimaryAsset", "Revolver_Antares2_v3_PrimaryAsset_C", 4, "Revolver"),
         new("Tejo_OperatorDragon", "ShooterGame/Content/Characters/Cashew/Cashew_PrimaryAsset", "Cashew_PrimaryAsset_C",
             "ShooterGame/Content/Equippables/Guns/SniperRifles/Boltsniper/Dragon/BoltSniper_Dragon_PrimaryAsset", "BoltSniper_Dragon_PrimaryAsset_C",
-            "ShooterGame/Content/Equippables/Guns/SniperRifles/Boltsniper/Dragon/Chromas/Red/BoltSniper_Dragon_Red_PrimaryAsset", "BoltSniper_Dragon_Red_PrimaryAsset_C"),
+            "ShooterGame/Content/Equippables/Guns/SniperRifles/Boltsniper/Dragon/Chromas/Red/BoltSniper_Dragon_Red_PrimaryAsset", "BoltSniper_Dragon_Red_PrimaryAsset_C", 4, "Boltsniper"),
         new("Tejo_JudgeCyberknight", "ShooterGame/Content/Characters/Cashew/Cashew_PrimaryAsset", "Cashew_PrimaryAsset_C",
             "ShooterGame/Content/Equippables/Guns/Shotguns/AutoShotgun/Cyberknight/AutoShotgun_Cyberknight_PrimaryAsset", "AutoShotgun_Cyberknight_PrimaryAsset_C",
-            "ShooterGame/Content/Equippables/Guns/Shotguns/AutoShotgun/Cyberknight/Chromas/v3/AutoShotgun_Cyberknight_v3_PrimaryAsset", "AutoShotgun_Cyberknight_v3_PrimaryAsset_C"),
+            "ShooterGame/Content/Equippables/Guns/Shotguns/AutoShotgun/Cyberknight/Chromas/v3/AutoShotgun_Cyberknight_v3_PrimaryAsset", "AutoShotgun_Cyberknight_v3_PrimaryAsset_C", 4, "AutoShotgun"),
         new("Tejo_SpectreAcrylic", "ShooterGame/Content/Characters/Cashew/Cashew_PrimaryAsset", "Cashew_PrimaryAsset_C",
             "ShooterGame/Content/Equippables/Guns/SubMachineGuns/MP5/Acrylic/MP5_Acrylic_PrimaryAsset", "MP5_Acrylic_PrimaryAsset_C",
-            "ShooterGame/Content/Equippables/Guns/SubMachineGuns/MP5/Acrylic/Chromas/v3/MP5_Acrylic_v3_PrimaryAsset", "MP5_Acrylic_v3_PrimaryAsset_C"),
+            "ShooterGame/Content/Equippables/Guns/SubMachineGuns/MP5/Acrylic/Chromas/v3/MP5_Acrylic_v3_PrimaryAsset", "MP5_Acrylic_v3_PrimaryAsset_C", 4, "MP5"),
         new("Tejo_AresAlienL1", "ShooterGame/Content/Characters/Cashew/Cashew_PrimaryAsset", "Cashew_PrimaryAsset_C",
             "ShooterGame/Content/Equippables/Guns/HvyMachineGuns/HMG/Alien/HMG_Alien_PrimaryAsset", "HMG_Alien_PrimaryAsset_C",
-            "ShooterGame/Content/Equippables/Guns/HvyMachineGuns/HMG/Alien/Chromas/Standard/HMG_Alien_Standard_PrimaryAsset", "HMG_Alien_Standard_PrimaryAsset_C", 1),
+            "ShooterGame/Content/Equippables/Guns/HvyMachineGuns/HMG/Alien/Chromas/Standard/HMG_Alien_Standard_PrimaryAsset", "HMG_Alien_Standard_PrimaryAsset_C", 1, "HMG"),
         new("Brimstone_VandalGold", "ShooterGame/Content/Characters/Sarge/Sarge_PrimaryAsset", "Sarge_PrimaryAsset_C",
             "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/AK_Hellfire_PrimaryAsset", "AK_Hellfire_PrimaryAsset_C",
-            "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/Chromas/v3/AK_Hellfire_v3_PrimaryAsset", "AK_Hellfire_v3_PrimaryAsset_C"),
+            "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/Chromas/v3/AK_Hellfire_v3_PrimaryAsset", "AK_Hellfire_v3_PrimaryAsset_C", 4, "AK"),
         new("Jett_VandalV1L2", "ShooterGame/Content/Characters/Wushu/Wushu_PrimaryAsset", "Wushu_PrimaryAsset_C",
             "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/AK_Hellfire_PrimaryAsset", "AK_Hellfire_PrimaryAsset_C",
-            "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/Chromas/v1/AK_Hellfire_v1_PrimaryAsset", "AK_Hellfire_v1_PrimaryAsset_C", 2),
+            "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/Chromas/v1/AK_Hellfire_v1_PrimaryAsset", "AK_Hellfire_v1_PrimaryAsset_C", 2, "AK"),
     };
 
     private static UBlueprintGeneratedClass LoadClass(CUE4Parse.FileProvider.AbstractFileProvider provider, string package, string name)
@@ -67,6 +68,8 @@ internal static class MatrixExport
         var provider = vm.Provider;
         var assets = Assets;
         var outDir = OutDir;
+        var tpUpperIdle = TpUpperPsa;
+        var tpLowerIdle = TpPsa;
         Directory.CreateDirectory(outDir);
 
         var tejo = LoadPrimary(provider, "ShooterGame/Content/Characters/Cashew/Cashew_PrimaryAsset", "Cashew_PrimaryAsset_C");
@@ -135,13 +138,13 @@ internal static class MatrixExport
             },
         };
 
-        static Dictionary<string, object> IdleStep(string target) => new()
+        Dictionary<string, object> IdleStep(string target) => new()
         {
             ["AssetsRoot"] = Assets,
             ["Data"] = new Dictionary<string, object>
             {
-                ["Name"] = "TP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = TpPsa,
-                ["UpperAnimationPath"] = TpUpperPsa, ["Repeat"] = 1, ["Mode"] = "Replace",
+                ["Name"] = "TP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = tpLowerIdle,
+                ["UpperAnimationPath"] = tpUpperIdle, ["Repeat"] = 1, ["Mode"] = "Replace",
             },
             ["Settings"] = new Dictionary<string, object> { ["SceneTarget"] = target },
         };
@@ -189,6 +192,19 @@ internal static class MatrixExport
         return 0;
     }
 
+    // Every weapon family has its own 1P idle/pose and 3P upper-body idle; using the AK clips for all of them is
+    // what made the old matrix measure a hand that was authored for another gun. Find and export the family's own
+    // clips by name, falling back to the shared AK idle only if the package is absent.
+    private static async Task<string?> ExportIdle(CUE4Parse.FileProvider.AbstractFileProvider provider, string name)
+    {
+        var file = provider.Files.Keys.FirstOrDefault(k =>
+            k.EndsWith("/" + name + ".uasset", StringComparison.OrdinalIgnoreCase));
+        if (file is null) return null;
+        var package = file[..^".uasset".Length];
+        var item = new AnimationItem(package, name);
+        return await Task.Run(() => AnimationExport.ExportPsa(item));
+    }
+
     public static async Task<int> Run(CUE4ParseViewModel vm)
     {
         Directory.CreateDirectory(OutDir);
@@ -225,7 +241,11 @@ internal static class MatrixExport
                 new ExportChoices(pair.Level, ECharacterModels.All), gunAsset);
             agentData.Name = pair.Name + " Agent";
             gunData.Name = pair.Name + " Gun";
-            Console.WriteLine("EXPORTED " + pair.Name + " agentParts=" + agentData.Parts.Count + " gunParts=" + gunData.Parts.Count);
+            var fpIdle = await ExportIdle(provider, $"FP_Core_{pair.Weapon}_S0_IdlePose") ?? FpPsa;
+            var tpUpperIdle = await ExportIdle(provider, $"TP_Core_{pair.Weapon}_S0_IdlePose_UB") ?? TpUpperPsa;
+            var tpLowerIdle = await ExportIdle(provider, "TP_Core_Idle_LB") ?? TpPsa;
+            Console.WriteLine("EXPORTED " + pair.Name + " agentParts=" + agentData.Parts.Count + " gunParts=" + gunData.Parts.Count +
+                              " idles=" + pair.Weapon);
 
             foreach (var view in new[] { ("tp", "agent:TP", false), ("fp", "agent:FP", true) })
             {
@@ -260,8 +280,8 @@ internal static class MatrixExport
                         ["AssetsRoot"] = Assets,
                         ["Data"] = new Dictionary<string, object>
                         {
-                            ["Name"] = "TP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = TpPsa,
-                            ["UpperAnimationPath"] = TpUpperPsa, ["Repeat"] = 1, ["Mode"] = "Replace",
+                            ["Name"] = "TP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = tpLowerIdle,
+                            ["UpperAnimationPath"] = tpUpperIdle, ["Repeat"] = 1, ["Mode"] = "Replace",
                         },
                         ["Settings"] = new Dictionary<string, object> { ["SceneTarget"] = "agent:TP" },
                     });
@@ -273,7 +293,7 @@ internal static class MatrixExport
                         ["AssetsRoot"] = Assets,
                         ["Data"] = new Dictionary<string, object>
                         {
-                            ["Name"] = "FP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = FpPsa,
+                            ["Name"] = "FP Core AK Idle", ["Type"] = "Animation", ["AnimationPath"] = fpIdle,
                             ["Repeat"] = 1, ["Mode"] = "Replace",
                         },
                         ["Settings"] = new Dictionary<string, object> { ["SceneTarget"] = "agent:FP" },

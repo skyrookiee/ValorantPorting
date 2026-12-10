@@ -29,8 +29,17 @@ internal static class Program
             var fpItem = new AnimationItem(folder + "/FP_Core_AK_S0_Reload", "FP_Core_AK_S0_Reload");
             var gunItem = new AnimationItem(folder + "/GN_Core_AK_S0_Reload", "GN_Core_AK_S0_Reload");
             var idleItem = new AnimationItem(folder + "/FP_Core_AK_S0_IdlePose", "FP_Core_AK_S0_IdlePose");
+            var tpFolder = "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims";
+            var tpItem = new AnimationItem(tpFolder + "/TP_Core_AK_S0_Reload", "TP_Core_AK_S0_Reload");
+            var tpGunItem = new AnimationItem(tpFolder + "/GNTP_Core_AK_S0_Reload", "GNTP_Core_AK_S0_Reload");
+            var tpEquip = new AnimationItem(tpFolder + "/TP_Core_AK_S0_Equip", "TP_Core_AK_S0_Equip");
+            var skinFolder = "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims";
+            var skinReload = new AnimationItem(skinFolder + "/FP_Core_AK_Afterglow_Reload_Montage", "FP_Core_AK_Afterglow_Reload_Montage");
             Console.WriteLine("Resolve FP_Core_AK_S0_Reload -> " + (AnimationPairs.GunClipFor(fpItem, new[] { gunItem })?.Name ?? "none"));
             Console.WriteLine("Resolve FP_Core_AK_S0_IdlePose -> " + (AnimationPairs.GunClipFor(idleItem, new[] { gunItem })?.Name ?? "none"));
+            Console.WriteLine("Resolve TP_Core_AK_S0_Reload -> " + (AnimationPairs.GunClipFor(tpItem, new[] { tpGunItem })?.Name ?? "none"));
+            Console.WriteLine("Resolve TP_Core_AK_S0_Equip -> " + (AnimationPairs.GunClipFor(tpEquip, new[] { tpGunItem })?.Name ?? "none"));
+            Console.WriteLine("Resolve FP_Core_AK_Afterglow_Reload_Montage -> " + (AnimationPairs.GunClipFor(skinReload, new[] { gunItem })?.Name ?? "none"));
             return 0;
         }
 
@@ -256,6 +265,104 @@ internal static class Program
         if (Environment.GetCommandLineArgs().Contains("special"))
             return await MatrixExport.RunSpecial(vm);
 
+        if (Environment.GetCommandLineArgs().Contains("animregistry"))
+        {
+            var registry = vm.AssetDataBuffers.Where(a => a is not null).ToList();
+            var animSequences = registry.Count(a => a.AssetClass.Text == "AnimSequence");
+            var animMontages = registry.Count(a => a.AssetClass.Text == "AnimMontage");
+            var files = vm.Provider.Files.Keys.Count(k =>
+                k.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) &&
+                k.Contains("/anim", StringComparison.OrdinalIgnoreCase));
+            Console.WriteLine($"ANIM_REGISTRY total={registry.Count} sequences={animSequences} montages={animMontages} files={files}");
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("animinventory"))
+        {
+            var files = vm.Provider.Files.Keys
+                .Where(k => k.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) &&
+                            k.Contains("/anim", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(k => k, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var names = files.Select(Path.GetFileNameWithoutExtension).Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+            var byPrefix = names.GroupBy(n => n.Split('_')[0].ToUpperInvariant())
+                .OrderByDescending(g => g.Count()).ToList();
+            Console.WriteLine("ANIM_TOTAL " + names.Count);
+            foreach (var group in byPrefix)
+                Console.WriteLine($"ANIM_PREFIX {group.Key} {group.Count()}");
+
+            static string Action(string name)
+            {
+                var parts = name.Split('_');
+                return parts.Length > 0 ? parts[^1] : name;
+            }
+
+            static bool IsCoreGun(string name) =>
+                name.StartsWith("FP_Core_", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("TP_Core_", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("GN_Core_", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("GNTP_Core_", StringComparison.OrdinalIgnoreCase);
+
+            var set = names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var gunNames = names.Where(n => n.StartsWith("GN_", StringComparison.OrdinalIgnoreCase) ||
+                                            n.StartsWith("GNTP_", StringComparison.OrdinalIgnoreCase))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var records = names.Select(name =>
+            {
+                var weapon = name.Split('_').FirstOrDefault(p => p.Equals("AK", StringComparison.OrdinalIgnoreCase) ||
+                                                                 p.Equals("Burst", StringComparison.OrdinalIgnoreCase) ||
+                                                                 p.Equals("Carbine", StringComparison.OrdinalIgnoreCase) ||
+                                                                 p.Equals("DMR", StringComparison.OrdinalIgnoreCase) ||
+                                                                 p.Equals("Pistol", StringComparison.OrdinalIgnoreCase) ||
+                                                                 p.Equals("Shotgun", StringComparison.OrdinalIgnoreCase) ||
+                                                                 p.Equals("SMG", StringComparison.OrdinalIgnoreCase) ||
+                                                                 p.Equals("LMG", StringComparison.OrdinalIgnoreCase) ||
+                                                                 p.Equals("Sniper", StringComparison.OrdinalIgnoreCase) ||
+                                                                 p.Equals("Melee", StringComparison.OrdinalIgnoreCase));
+                var gunPair = AnimationPairs.ResolveGunClip(name, gunNames);
+                var isGunAction = new[] { "Equip", "Fire", "Reload", "Inspect" }
+                    .Any(action => name.Contains("_" + action, StringComparison.OrdinalIgnoreCase));
+                return new
+                {
+                    Name = name,
+                    Prefix = name.Split('_')[0],
+                    Weapon = weapon,
+                    Action = Action(name),
+                    IsGunAction = isGunAction,
+                    IsUpper = name.EndsWith("_UB", StringComparison.OrdinalIgnoreCase),
+                    IsLower = name.EndsWith("_LB", StringComparison.OrdinalIgnoreCase),
+                    IsMontage = name.Contains("_Montage", StringComparison.OrdinalIgnoreCase),
+                    IsAdditive = name.Contains("Add", StringComparison.OrdinalIgnoreCase) ||
+                                 name.Contains("Pose", StringComparison.OrdinalIgnoreCase),
+                    GunPair = gunPair,
+                    PairExists = gunPair != null,
+                    CoreGun = IsCoreGun(name),
+                };
+            }).ToList();
+            var missing = records.Where(r => r.IsGunAction && r.CoreGun && r.GunPair == null)
+                .Select(r => new { r.Name, r.Prefix, r.Weapon }).ToList();
+            var fpActions = records.Where(r => r.Prefix.Equals("FP", StringComparison.OrdinalIgnoreCase) &&
+                                               r.IsGunAction && r.CoreGun).ToList();
+            var tpActions = records.Where(r => r.Prefix.Equals("TP", StringComparison.OrdinalIgnoreCase) &&
+                                               r.IsGunAction && r.CoreGun).ToList();
+            var inventoryDir = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\anim-inventory";
+            Directory.CreateDirectory(inventoryDir);
+            var jsonPath = Path.Combine(inventoryDir, "inventory.json");
+            File.WriteAllText(jsonPath, JsonConvert.SerializeObject(new
+                {
+                    Total = names.Count, Records = records, MissingCorePairs = missing,
+                    FpPaired = fpActions.Count(r => r.GunPair != null), FpActions = fpActions.Count,
+                    TpPaired = tpActions.Count(r => r.GunPair != null), TpActions = tpActions.Count
+                }, Newtonsoft.Json.Formatting.Indented));
+            Console.WriteLine("ANIM_INVENTORY " + jsonPath);
+            Console.WriteLine($"ANIM_PAIR_FP {fpActions.Count(r => r.GunPair != null)}/{fpActions.Count}");
+            Console.WriteLine($"ANIM_PAIR_TP {tpActions.Count(r => r.GunPair != null)}/{tpActions.Count}");
+            Console.WriteLine("ANIM_MISSING_CORE_PAIRS " + missing.Count);
+            foreach (var row in missing.Take(40)) Console.WriteLine($"ANIM_MISSING {row.Name} ({row.Prefix}/{row.Weapon})");
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("listanim"))
         {
             var packages = new[]
@@ -324,6 +431,27 @@ internal static class Program
                 ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Reload", "FP_Core_AK_S0_Reload"),
                 ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Fire", "FP_Core_AK_S0_Fire"),
                 ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Inspect", "FP_Core_AK_S0_Inspect"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/TP_Core_AK_S0_Reload_UB", "TP_Core_AK_S0_Reload_UB"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/TP_Core_AK_S0_Reload_LB", "TP_Core_AK_S0_Reload_LB"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/3P/Anims/GNTP_Core_AK_S0_Reload", "GNTP_Core_AK_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/Burst/S0/3P/Anims/TP_Core_Burst_S0_Equip_UB", "TP_Core_Burst_S0_Equip_UB"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/Burst/S0/3P/Anims/TP_Core_Burst_S0_Equip_LB", "TP_Core_Burst_S0_Equip_LB"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/Burst/S0/3P/Anims/GNTP_Core_Burst_S0_Equip", "GNTP_Core_Burst_S0_Equip"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/Carbine/S0/3P/Anims/TP_Core_Carbine_S0_Reload_UB", "TP_Core_Carbine_S0_Reload_UB"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/Carbine/S0/3P/Anims/TP_Core_Carbine_S0_Reload_LB", "TP_Core_Carbine_S0_Reload_LB"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/Carbine/S0/3P/Anims/GNTP_Core_Carbine_S0_Reload", "GNTP_Core_Carbine_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/Anims/FP_Core_AK_Hellfire_Equip_Montage_Lv3", "FP_Core_AK_Hellfire_Equip_Montage_Lv3"),
+                ("ShooterGame/Content/Equippables/Guns/Rifles/AK/Afterglow/Anims/FP_Core_AK_Afterglow_Reload_Montage", "FP_Core_AK_Afterglow_Reload_Montage"),
+                ("ShooterGame/Content/Equippables/Guns/Sidearms/BasePistol/S0/1P/Anims/FP_Core_BasePistol_S0_Reload", "FP_Core_BasePistol_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/Sidearms/BasePistol/S0/1P/Anims/GN_Core_BasePistol_S0_Reload", "GN_Core_BasePistol_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/SubMachineGuns/MP5/S0/1P/Anims/FP_Core_MP5_S0_Reload", "FP_Core_MP5_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/SubMachineGuns/MP5/S0/1P/Anims/GN_Core_MP5_S0_Reload", "GN_Core_MP5_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/SniperRifles/Boltsniper/S0/1P/Anims/FP_Core_Boltsniper_S0_Reload", "FP_Core_Boltsniper_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/SniperRifles/Boltsniper/S0/1P/Anims/GN_Core_Boltsniper_S0_Reload", "GN_Core_Boltsniper_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/Shotguns/AutoShotgun/S0/1P/Anims/FP_Core_AutoShotgun_S0_Reload", "FP_Core_AutoShotgun_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/Shotguns/AutoShotgun/S0/1P/Anims/GN_Core_AutoShotgun_S0_Reload", "GN_Core_AutoShotgun_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/HvyMachineGuns/LMG/S0/1P/Anims/FP_Core_LMG_S0_Reload", "FP_Core_LMG_S0_Reload"),
+                ("ShooterGame/Content/Equippables/Guns/HvyMachineGuns/LMG/S0/1P/Anims/GN_Core_LMG_S0_Reload", "GN_Core_LMG_S0_Reload"),
             };
             foreach (var (package, name) in items)
             {
@@ -439,4 +567,7 @@ internal static class Program
         return 0;
     }
 }
+
+
+
 
