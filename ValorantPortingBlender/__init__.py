@@ -1510,6 +1510,11 @@ def import_animation(data, armature=None, update_timeline=True):
         show_message(message, title="Additive animation with nothing under it", icon='ERROR')
     if armature is not None and base is None:
         remove_animation_sounds(armature)  # the previous animation's sounds go with it (a layer or chain keeps them)
+    if data.get("GunAnimationPath") and mode in (None, "Replace"):
+        apply_paired_gun_animation(data, armature, update_timeline)
+    elif data.get("GunAnimationPath"):
+        Log.warning(f"{data.get('Name')}: the gun animation is only applied with \"Replace\"; "
+                    "a layer or chain leaves the gun's previous action.")
     if action is not None:
         add_animation_sounds(data, action, owner=armature.name, start=sounds_start)
         add_animation_effects(data, action, armature, start=sounds_start)
@@ -1555,6 +1560,54 @@ def import_animation(data, armature=None, update_timeline=True):
                                               allow_left_ik=not _is_transition_action(action),
                                               camera_space=not _is_transition_action(action))
     return action is not None
+
+
+def _attached_main_gun(armature):
+    """The gun body attached to this agent. Its magazine/scope are attached to the gun body, not the agent, so the
+    constraint on the agent selects the main gun and keeps the gun's own bone animation only on it."""
+    if armature is None:
+        return None
+    for obj in bpy.data.objects:
+        if obj.type != 'ARMATURE' or obj == armature:
+            continue
+        bones = obj.pose.bones
+        if not (bones.get("Muzzle") and (bones.get("Left_Hand_Target") or bones.get("Left_Hand_TargetSocket"))):
+            continue
+        if next((c for c in obj.constraints if c.type == 'CHILD_OF' and c.target == armature), None) is not None:
+            return obj
+    return None
+
+
+def apply_paired_gun_animation(data, armature, update_timeline=True):
+    """A 1st person arm clip is authored together with a GN clip on the gun's own skeleton (reload's magazine,
+    equip/fire's charging handle and trigger). Apply the GN clip to the gun on the same timeline as the arms;
+    the gun stays on the agent's R_WeaponPoint socket, so its root motion follows the authored hand."""
+    path = data.get("GunAnimationPath")
+    if not path or armature is None or not _is_first_person(armature):
+        return False
+    gun = _attached_main_gun(armature)
+    if gun is None:
+        Log.warning(f"{data.get('Name')}: no gun is attached to {armature.name}; its gun animation was not applied.")
+        return False
+    name = data.get("GunAnimationName") or os.path.splitext(os.path.basename(path))[0]
+
+    def on_error(message):
+        Log.error(message)
+
+    if not psaimport(disk_path(path), context=bpy.context, oArmature=gun, bKeepProportions=True, bRealTime=True,
+                     bUpdateTimelineRange=False, error_callback=on_error):
+        return False
+    action = gun.animation_data.action if gun.animation_data else None
+    if action is None:
+        return False
+    action.name = name
+    continuous_quaternions(action)
+    if hasattr(gun.animation_data, "action_slot") and action.slots:
+        gun.animation_data.action_slot = action.slots[0]
+    if update_timeline:
+        _fit_scene_timeline([armature, gun])
+    Log.information(f"Applied the gun animation {name} to {gun.name} alongside {armature.name}")
+    return True
 
 
 def add_animation_effects(data, action, armature, start=None):
