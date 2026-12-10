@@ -1040,11 +1040,12 @@ def find_selected_armature():
 WEAPON_SOCKET_BONE = "R_WeaponPoint"
 # Unreal's weapon socket axes vs. the gun model's (checked on Vandal/Sheriff/Operator, Jett/Brimstone, 1P and 3P).
 WEAPON_SOCKET_ROTATION = Matrix.Rotation(-math.pi / 2, 4, 'Y') @ Matrix.Rotation(-math.pi / 2, 4, 'X')
-# The 1P viewmodel uses the weapon-master chain, not the hand socket: the game's 1P model data attaches the held
-# weapon to R_WeaponMaster and rotates it 90 degrees (glTF Y). In this Blender rig that is -90 about Y. Keeping the
-# gun on the master is what makes the authored 1P idle/equip/reload hold its framing.
-FIRST_PERSON_WEAPON_BONE = "R_WeaponMaster"
-FIRST_PERSON_WEAPON_ROTATION = Matrix.Rotation(-math.pi / 2, 4, 'Y')
+# The Kingdom Archives viewer attaches its own GLB weapon to R_WeaponMaster, but that gun GLB carries a 180-degree
+# root rotation the exported pak mesh does not. On the pak mesh the authored hold is the R_WeaponPoint socket; using
+# the viewer's bone/rotation here rolls the Hellfire mesh so the left hand sits on top of the gun. Keep the pak
+# socket, and treat the viewer's R_WeaponMaster/GN animation setup as the reference for its own asset pipeline.
+FIRST_PERSON_WEAPON_BONE = WEAPON_SOCKET_BONE
+FIRST_PERSON_WEAPON_ROTATION = WEAPON_SOCKET_ROTATION
 
 
 def weapon_socket(holder):
