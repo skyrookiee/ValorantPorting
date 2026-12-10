@@ -9,12 +9,35 @@ Game: VALORANT 13.11, local PC install
 Parser: CUE4Parse `6d8799ac` used read-only (no CUE4Parse changes, branches or commits)  
 Mappings: local UsmapGen mapping for the installed 13.11 executable
 
+> **2026-12-10 correction (read this first).** Everything below the next heading that claims `0.0000 m` holds or
+> camera-space/IK calibration is **superseded and invalid**. It measured the add-on moving the gun to the camera and
+> IK-ing hands onto it, not the pak's authored hold. The real game setup is in the equippable CDO:
+> `CharacterAnims1P` -> `FP_Core_AK_S0_IdlePose` + `FP_Core_Burst_S0_IdleAdd` (additive) + Carbine aim offsets;
+> `CharacterAnimsUpperBody3P` -> `TP_Core_AK_S0_IdlePose_UB` (+ `TP_Core_Idle_UB` additive);
+> `CharacterAnimsLowerBody3P` -> `TP_Core_Idle_LB`; `LeftHandIKEnabled` / `RightHandIKEnabled` are true.
+> The socket is `R_WeaponPointSocket` (bone `R_WeaponPoint`, rotation P=90/Y=0/R=-90). On those clips the add-on now
+> leaves the gun on `R_WeaponPoint`: 1P barrel dot 0.995, right finger 7.0 cm, left finger 3.3 cm; 3P barrel dot
+> 0.995, right 9.2 cm, left 14.0 cm. The fixture's assets are actually **AK Hellfire**, not Primordium.
+
+## First-person gameplay reference (2026-12-10)
+
+- A real Sandwept Vandal 1P screenshot (`%TEMP%\opencode\refs\sandwept_1p.png`) shows the gun in the **lower-right**
+  (stock at the bottom-right edge, muzzle toward the centre), the right hand on the grip and the left hand on the
+  handguard. Only gloves/forearms are visible, never a jacket torso.
+- The Kingdom Archives Tejo FP Vandal viewer (`kingdomarchives.com/modelviewer/tejo-fp?held=vandal`) shows the same:
+  dark glove/forearm at the bottom-left and bottom-centre, no blazer/jacket body, gun stock bottom-right.
+- Projecting the pak pose through the FP `Camera` bone gives the same composition: gun root NDC `(0.70, -0.01)`,
+  muzzle `(0.56, 0.44)`, left hand `(0.58, 0.28)`, right hand `(0.85, -0.32)` in a 16:9 103-degree camera.
+- **Still open:** the preview camera at the `Camera` bone sits inside the shoulder/sleeve geometry (the game hides
+  those sections or uses its 1P viewmodel pass). That is why 1P previews still show a large sleeve/stock shape even
+  though the gun is on the correct socket. Do not "fix" this by moving the gun to the camera again.
+
 ## Assets
 
 | Item | Internal asset |
 |---|---|
 | Tejo | `ShooterGame/Content/Characters/Cashew/Cashew_PrimaryAsset` |
-| Primordium Vandal | `ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/AK_Hellfire_PrimaryAsset` |
+| "Primordium Vandal" (actually **AK Hellfire**) | `ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/AK_Hellfire_PrimaryAsset` |
 
 ## Coverage
 
@@ -47,7 +70,7 @@ keep the base pose, so the app correctly refuses to write a broken PSA.
   this scene.
 - The full validation scene was saved; the PSAs and CSV are the complete animation library.
 
-## Weapon attachment calibration (2026-12-10)
+## Weapon attachment calibration (2026-12-10) - SUPERSEDED
 
 The first hold diagnosis was wrong because it compared **wrists** and measured a stale reload pose. The rig's wrist
 is ~10 cm behind the trigger; the fingers are the contact points. Re-measured with the new add-on:

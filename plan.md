@@ -1,17 +1,45 @@
 # Plan — generic in-game-accurate agent + weapon views
 
-Status: Phases 0-6 completed for the tested matrix - Gold v3 exported; 1P holds use the camera-space socket; 5 agents
-x 7 weapon categories (18 scenes) plus melee/buddy pass; 710 actions/710 slots; per-hold re-calibrated action
-regression passes. Remaining: exhaustive every-asset coverage and frame-by-frame visual sampling.
-Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Primordium
-Vandal is the first acceptance fixture, not a special case.  
+Status: **research reset (2026-12-10)**. The earlier "18 scenes / 1077 frames / 0.0000 m" results are invalid: they
+measured the add-on's own camera-space/IK calibration on clips the game does not use, not the authored pak data.
+
+What the pak actually says (confirmed with CUE4Parse and the exported PSAs):
+
+- The equippable is `AssaultRifle_AK` (Vandal). Its CDO has `CharacterAnims1P`, `CharacterAnimsUpperBody3P`,
+  `CharacterAnimsLowerBody3P` and `LeftHandIKEnabled` / `RightHandIKEnabled`.
+- The game's 1P idle is `FP_Core_AK_S0_IdlePose` (2-frame base) + `FP_Core_Burst_S0_IdleAdd` (additive) + the
+  Carbine aim-offset blend space. The 3P setup is `TP_Core_AK_S0_IdlePose_UB` + `TP_Core_Idle_UB` (additive) +
+  `TP_Core_Idle_LB`; the aim offsets are `TP_Core_AK_UB_AimOffset`.
+- The weapon socket is `R_WeaponPointSocket` on `R_WeaponPoint` (rotation P=90, Y=0, R=-90). The authored idle
+  puts the right hand on the grip and the left hand on the foregrip; equip/reload move the hands themselves.
+- `FP_Rifle_Idle`, `Core_Rifle_Idle` and `FP_Core_Rifle_Idle_Pose` are not the configured idle clips and must not
+  be used to judge the hold.
+- The fixture named "Primordium Vandal" is actually **AK Hellfire** (`AK_Hellfire_PrimaryAsset`, `GN_AK_Hellfire_*`,
+  `AK_Hellfire_MI`). The name/asset mismatch is still open.
+
+Add-on correction in `e51dec4`: guns stay on `R_WeaponPoint` with `WEAPON_SOCKET_ROTATION`; the camera-space hold,
+MasterWeapon reattach, barrel spin and 3P hand IK were removed. Measured on the real idle:
+
+| Metric | 1P | 3P |
+|---|---:|---:|
+| barrel dot forward | 0.995 | 0.995 |
+| trigger to nearest right finger | 7.0 cm | 9.2 cm |
+| foregrip to nearest left finger | 3.3 cm | 14.0 cm |
+
+Remaining work: verify equip/reload/inspect/fire frame-by-frame against gameplay; solve the 1P viewmodel camera
+(the current preview camera sits inside the shoulder/sleeve mesh, unlike the game); identify the game's per-section
+1P visibility; restore the magazine/gun animation; fix the fixture name/asset mismatch; reinstall the add-on.
+The old status table and its "0.0000" contacts are retained only as history below.
+
+Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
+(the fixture is mislabeled "Primordium") is the first acceptance fixture, not a special case.  
 Constraints: CUE4Parse stays **read-only** (no parser changes, no branch/commit). Changes belong in the app export
 data and the Blender add-on. Blender 5.2, local VALORANT 13.11.
 
 Prompts for executing this plan: `prompts/GOAL_PROMPT.md` (full run) and `prompts/PHASE_PROMPT.md` (one phase at a
 time).
 
-### Verified status (2026-12-10)
+### Superseded status (invalid - kept for history)
 
 | Phase | Status | Evidence |
 |---|---|---|

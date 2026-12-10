@@ -4,6 +4,18 @@ What changed in each version. The app shows the new version's section when an up
 updating; the release workflow puts the same text on the GitHub release. Add a `## <version>` section before
 running the release workflow with that version.
 
+## 1.17.1
+
+**After this update: close Blender and open it again** (the Blender add-on updates itself).
+
+### Fixes
+- **Guns stay on the game's weapon socket**: the add-on no longer moves the gun to the 1P camera, reattaches it to
+  `MasterWeapon` or spins the barrel to the view. It uses `R_WeaponPoint` with the game's `R_WeaponPointSocket`
+  rotation, so the real 1P/3P idle, equip and reload clips put the hands on the gun.
+- Removed the 3P hand IK that fought the authored animation (and created a dependency cycle); the real
+  `TP_Core_*_IdlePose_UB` clips already pose both hands on the weapon.
+- Opaque materials are backface-culled like in the game.
+
 ## 1.17.0
 
 **After this update: close Blender and open it again** (the Blender add-on updates itself).
