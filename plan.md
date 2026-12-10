@@ -361,16 +361,20 @@ phases to execute now, one at a time.
 - Pair each FP arm clip with its `GN_Core_AK_S0_*` gun clip (equip/fire/reload); idle has no GN idle.
 - Do not move the gun or IK the hands to fake the hold. Verify the authored `Left_Hand_Target` and palm/trigger
   relationship frame by frame.
-- Status: **implemented; acceptance pending user decision on the trigger threshold**. The app derives `GN_` from
-  `FP_` (`AnimationPairs`), exports both PSAs, and sends them in one animation step (`GunAnimationPath`); the add-on
+- Status: **implemented; original acceptance fails and needs a decision**. The app derives `GN_` from `FP_`
+  (`AnimationPairs`), exports both PSAs, and sends them in one animation step (`GunAnimationPath`); the add-on
   applies the GN clip to the attached gun's own armature on the same frames. The Animations tab's direct send uses
   the same pairing.
-- **Open decision:** the old acceptance was trigger → finger `< 3 cm`. The authored pak/viewer FP hold measures
-  **4.2–4.9 cm** to the `R_Index_Pad` segment; the 3 cm number came from the removed IK calibration. The current
-  implementation does not move the gun/hand, so it cannot honestly claim `<3 cm` without a decision: accept the
-  authored value, or require a different runtime-IK path. Do not mark Phase 2 accepted until the user chooses.
+- **Open decision / current result:** the original acceptance is trigger → finger `< 3 cm`
+  (`tests/calibration/phase2-actions.json` now keeps `max_trigger_finger_m: 0.03`). The authored pak/viewer FP
+  hold measures **4.2–4.9 cm** to the `R_Index_Pad` segment, so **the Phase 2 audit fails** on the trigger check for
+  Equip, Fire and Reload. The left target (≤2.68 mm), barrel (0.9946 while firing), socket (8.93 cm) and GN part
+  motion all pass. The 3 cm number came from the removed IK calibration; the implementation does not move the
+  gun/hand. Do not mark Phase 2 accepted until the user chooses: accept the authored value, or require a different
+  runtime-IK path.
 - Evidence (Tejo FP + default Vandal, Blender 5.2, every arm frame):
-  `tests/calibration/phase2-actions.json` + `tests/calibration/audit_scene.py`.
+  `tests/calibration/phase2-actions.json` + `tests/calibration/audit_scene.py`; the failed original-acceptance run is
+  `F:\tests\Tejo_Default_Vandal\previews\phase2-pairs-original-acceptance.json`.
 
   | Action | arm frames | gun action | left target max | trigger→right index pad max | barrel min | gun part motion |
   |---|---:|---|---:|---:|---:|---|
@@ -517,8 +521,9 @@ melee Afterglow2 -> R_WeaponPoint, and gun buddy 809 -> Gun_Buddy. Full data: `t
   and inspect intentionally move the hands/gun and are validated as transitions.
   **Correction (Phase 2):** the pak/viewer authored FP hold measures 4.2 cm from the trigger pivot to the
   `R_Index_Pad` segment; the old 3 cm number came from the removed IK calibration and is not an authored-data
-  criterion. The Phase 2 check therefore accepts the authored relationship (≤6 cm to the index pad), does not move
-  the gun/hand, and asserts it does not drift while the GN clip plays.
+  measurement. The Phase 2 manifest keeps the original `<3 cm` check, so the audit **fails**; the implementation
+  does not move the gun/hand. Awaiting the user's decision: accept the authored 4.2–4.9 cm, or require a different
+  runtime-IK path.
 - Gun scale within 2-3% of reference.
 - No floating magazine/scope/attachment; all attachment constraints valid.
 - Gold materials present; no Standard-chroma material in the Gold scene.

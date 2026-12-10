@@ -56,7 +56,10 @@ applies the GN clip to the attached gun's armature on the same frames; the gun s
 camera-space move and no hand IK. The Animations tab's direct send uses the same pairing.
 
 Verified through `tests/calibration/audit_scene.py --pairs tests/calibration/phase2-actions.json` on the default
-Vandal scene, every arm frame (`F:\tests\Tejo_Default_Vandal\previews\phase2-pairs.json`):
+Vandal scene, every arm frame:
+- **The original `<3 cm` trigger acceptance FAILS for Equip, Fire and Reload** (4.2–4.9 cm to `R_Index_Pad`). The
+  left target, barrel, socket and local gun motion pass. This is an open user decision; Phase 2 is not accepted.
+- Measurement (`F:\tests\Tejo_Default_Vandal\previews\phase2-pairs-original-acceptance.json`):
 
 | Action | arm frames | gun action | left target max | trigger→`R_Index_Pad` max | barrel min | gun part motion |
 |---|---:|---|---:|---:|---:|---|
@@ -65,9 +68,10 @@ Vandal scene, every arm frame (`F:\tests\Tejo_Default_Vandal\previews\phase2-pai
 | Reload | 0–71 | `GN_Core_AK_S0_Reload` | 0.55 mm | 4.90 cm | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
 
 `*` Equip/reload intentionally tilt the gun away from the camera; only fire asserts the barrel direction. The
-trigger distance is the authored pak/viewer hold measured to the finger segment; the old 3 cm number came from the
-removed IK calibration and is not an authored-data criterion. The scene-path check
-(`phase2-scene-reload.json`) also passes: both actions are 0–70 and the left-target error is 0.04 mm at frame 35.
+trigger numbers are authored pak/viewer measurements to the finger segment; they do **not** meet the original 3 cm
+acceptance. Do not mark this phase accepted until the user chooses between the authored value and a different
+runtime-IK path. The scene-path check (`phase2-scene-reload.json`) still passes composition: both actions are 0–70
+and the left-target error is 0.04 mm at frame 35.
 
 The FP previews at equip/fire/reload are in `F:\tests\Tejo_Default_Vandal\previews\*.png`. The FP glove/sleeve now
 matches the reference (the silver shell was the HiddenOutline section, fixed in Phase 1); the gun's lighter tone

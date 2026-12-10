@@ -39,9 +39,11 @@ Measured on Tejo + default Vandal (Blender 5.2): 1P idle left target 0.8 µm, ba
 | Fire | 0.06 mm | 4.23 cm | 0.9946 | trigger 31.7°, charging handle 13.2 cm |
 | Reload | 0.55 mm | 4.90 cm | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
 
-`*` equip/reload intentionally tilt the gun; only fire is asserted against the camera. The trigger number is the
-authored pak/viewer hold measured to the finger segment; the old `<3 cm` figure came from the removed IK
-calibration, which moved the gun and hands. Do not reintroduce that.
+`*` equip/reload intentionally tilt the gun; only fire is asserted against the camera. **This manifest keeps the
+original acceptance (`max_trigger_finger_m: 0.03`), so the Phase 2 audit FAILS on the trigger check for all three
+actions** (4.2–4.9 cm to `R_Index_Pad`). The left target, barrel, socket and local gun motion pass. The 3 cm figure
+came from the removed IK calibration; whether to accept the authored 4.2–4.9 cm or require runtime IK is an open
+user decision. Do not report Phase 2 as accepted.
 
 ### Phase 1 cameras and FP sections
 

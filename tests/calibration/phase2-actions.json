@@ -6,7 +6,7 @@
       "fp": "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Equip.psa",
       "gun": "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/GN_Core_AK_S0_Equip.psa",
       "max_left_target_m": 0.005,
-      "max_trigger_finger_m": 0.06,
+      "max_trigger_finger_m": 0.03,
       "max_root_right_target_m": 0.12,
       "expect": {
         "Charging_Handle": { "move_m": 0.05 }
@@ -17,7 +17,7 @@
       "fp": "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Fire.psa",
       "gun": "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/GN_Core_AK_S0_Fire.psa",
       "max_left_target_m": 0.005,
-      "max_trigger_finger_m": 0.06,
+      "max_trigger_finger_m": 0.03,
       "max_root_right_target_m": 0.12,
       "min_barrel_dot": 0.98,
       "expect": {
@@ -30,7 +30,7 @@
       "fp": "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Reload.psa",
       "gun": "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/GN_Core_AK_S0_Reload.psa",
       "max_left_target_m": 0.005,
-      "max_trigger_finger_m": 0.06,
+      "max_trigger_finger_m": 0.03,
       "max_root_right_target_m": 0.12,
       "expect": {
         "Magazine_Main": { "move_m": 0.30 },

@@ -204,10 +204,11 @@ Harness: `tests/calibration/audit_scene.py --pairs tests/calibration/phase2-acti
 | Reload | 0.55 mm | 4.90 cm | 0.8446* | magazine 85.4 cm, charging handle 14.2 cm, bullet 81.9 cm |
 
 `*` equip/reload intentionally tilt the gun away from the camera while the hands work; the barrel is asserted
-only for fire. The trigger distance is measured to the `R_Index_Pad` bone segment (the trigger bone is a pivot
-inside the guard); the old 3 cm target came from the removed IK calibration, not from the pak/viewer data.
-The same paired step was also imported through the scene path (`phase2-scene-reload.json`): the final scene
-has `FP_Core_AK_S0_Reload` (0–70) and `GN_Core_AK_S0_Reload` (0–70), left-target error 0.04 mm at frame 35.
+only for fire. The trigger distance is measured to the `R_Index_Pad` bone segment. The manifest keeps the original
+`<3 cm` acceptance, so the Phase 2 audit **FAILS** on the trigger check for all three actions (4.2–4.9 cm); the
+left target, barrel, socket and local motion pass. Accepting the authored value or requiring runtime IK is an open
+user decision. The same paired step was also imported through the scene path (`phase2-scene-reload.json`): the final
+scene has `FP_Core_AK_S0_Reload` (0–70) and `GN_Core_AK_S0_Reload` (0–70), left-target error 0.04 mm at frame 35.
 
 ## 7. Required changes (priority)
 
