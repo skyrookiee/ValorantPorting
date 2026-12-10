@@ -17,14 +17,22 @@ What the pak actually says (confirmed with CUE4Parse and the exported PSAs):
 - The fixture named "Primordium Vandal" is actually **AK Hellfire** (`AK_Hellfire_PrimaryAsset`, `GN_AK_Hellfire_*`,
   `AK_Hellfire_MI`). The name/asset mismatch is still open.
 
-Add-on correction in `e51dec4`: guns stay on `R_WeaponPoint` with `WEAPON_SOCKET_ROTATION`; the camera-space hold,
-MasterWeapon reattach, barrel spin and 3P hand IK were removed. Measured on the real idle:
+Add-on correction in `e51dec4` and `a2e497f`: the 1P gun stays on **`R_WeaponMaster`** with the viewer's
+90-degree Y rotation (the game's 1P model data), 3P stays on `R_WeaponPoint`, and only the agent model the gun
+targets is visible in a scene. The camera-space hold, barrel spin, 3P hand IK and duplicate-agent previews were
+removed. Measured on the real idle with `R_WeaponMaster` (1P) / `R_WeaponPoint` (3P):
 
 | Metric | 1P | 3P |
 |---|---:|---:|
-| barrel dot forward | 0.995 | 0.995 |
-| trigger to nearest right finger | 7.0 cm | 9.2 cm |
-| foregrip to nearest left finger | 3.3 cm | 14.0 cm |
+| barrel dot forward | 0.992 | 0.995 |
+| trigger to nearest right finger | 5.5 cm | 9.2 cm |
+| foregrip to nearest left finger | 5.2 cm | 14.0 cm |
+
+The Kingdom Archives Tejo FP + Vandal viewer's own model data (`kingdomarchives.com/modelviewer/tejo-fp?held=vandal`)
+was read directly: it attaches the weapon to `R_WeaponMaster` with default rotation `{X:0,Y:90,Z:0}`, parents the
+camera to the `Camera` bone with offset `(0,1,0)` and FOV `43.383`, and plays separate `GN_Core_AK_S0_*` gun
+animations (`Equip`, `Fire`, `Reload`) alongside the FP arm clips. We have not yet implemented the separate gun
+animation track; that is the next gap for reload/fire accuracy.
 
 Remaining work: verify equip/reload/inspect/fire frame-by-frame against gameplay; solve the 1P viewmodel camera
 (the current preview camera sits inside the shoulder/sleeve mesh, unlike the game); identify the game's per-section

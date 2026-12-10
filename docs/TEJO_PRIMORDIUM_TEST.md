@@ -15,9 +15,13 @@ Mappings: local UsmapGen mapping for the installed 13.11 executable
 > `CharacterAnims1P` -> `FP_Core_AK_S0_IdlePose` + `FP_Core_Burst_S0_IdleAdd` (additive) + Carbine aim offsets;
 > `CharacterAnimsUpperBody3P` -> `TP_Core_AK_S0_IdlePose_UB` (+ `TP_Core_Idle_UB` additive);
 > `CharacterAnimsLowerBody3P` -> `TP_Core_Idle_LB`; `LeftHandIKEnabled` / `RightHandIKEnabled` are true.
-> The socket is `R_WeaponPointSocket` (bone `R_WeaponPoint`, rotation P=90/Y=0/R=-90). On those clips the add-on now
-> leaves the gun on `R_WeaponPoint`: 1P barrel dot 0.995, right finger 7.0 cm, left finger 3.3 cm; 3P barrel dot
-> 0.995, right 9.2 cm, left 14.0 cm. The fixture's assets are actually **AK Hellfire**, not Primordium.
+> The viewer's own data attaches the held weapon to **`R_WeaponMaster`** with default rotation `{X:0,Y:90,Z:0}`,
+> parents the camera to the `Camera` bone with offset `(0,1,0)` and FOV `43.383`, and plays **separate
+> `GN_Core_AK_S0_*` gun animations** (`Equip`, `Fire`, `Reload`) with the FP arm clips. The add-on now uses
+> `R_WeaponMaster` for 1P and `R_WeaponPoint` for 3P; measured on the real idle: 1P barrel dot 0.992, right
+> 5.5 cm, left 5.2 cm; 3P barrel dot 0.995, right 9.2 cm, left 14.0 cm. A scene also hides the unused FP/TP/CS
+> models, so a gun preview shows **one agent**, not two. The fixture's assets are actually **AK Hellfire**, not
+> Primordium; that name/asset mismatch is still open.
 
 ## First-person gameplay reference (2026-12-10)
 
