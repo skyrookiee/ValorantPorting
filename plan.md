@@ -455,6 +455,8 @@ phases to execute now, one at a time.
   - 18/18 animated reload scenes: one visible role, agent/gun actions, action slots (`OBFP...` / `OBGN...`),
     990–1040 agent curves, no missing images.
   - **40/40 family idle scenes** (20 families × FP/TP) pass socket + barrel, minimum barrel 0.9989.
+  - **30 agents / 120 matrix scenes** (FP/TP idle + reload on Standard Vandal); **60/60 idle scenes** and
+    **60/60 animated reload scenes** pass.
   - 78/78 locomotion scenes: socket + barrel, FP/TP, 8,531 sequence coverage; crouch scenes now use the weapon's
     own `CrouchPose_UB` (or `Crouch_UB` for AK), not the unarmed generic upper. Tejo Judge crouch walk left target
     is 34.98 mm (was 1.26 m with the wrong generic pose).
@@ -469,9 +471,8 @@ phases to execute now, one at a time.
   - Pak-wide skin references: **1,443 unique skins / 2,746 levels / 2,997 chromas** all resolve; 8 null levels and
     3 null chromas are Riot data holes, now skipped by `ExportHelpers.GetHighestLevel` (Carbine Lore, AirSquad, SOL,
     Haunted export cleanly). The app and audits share `AnimationCatalog` / `AssetCatalog`.
-  - `exportaudit base` passes **1,443/1,443 skins** (max level + Standard chroma); the full level/chroma sample
-    passes **28 skins / 41 levels / 42 chromas / 111 exports, 0 failures**. `agentaudit` passes **30/30 agents**
-    (31 FP + 31 TP parts). It found and fixed soft `Levels`/`Chromas`/`SkinAttachment` references (melee), the
+  - `exportaudit` passes **1,443/1,443 skins, 2,746/2,746 levels, 2,997/2,997 chromas, 7,186 exports, 0
+    failures**. `agentaudit` passes **30/30 agents** (31 FP + 31 TP parts). It found and fixed soft `Levels`/`Chromas`/`SkinAttachment` references (melee), the
     LeverSniper base-mesh fallback, attachment materials for Luger Edge2 / Doublesniper Spirit2, and the Stealth
     ult-prop material.
   - Agent/gun animation selection is enforced per scene: `SceneAnimationFits` rejects another agent's arm/body

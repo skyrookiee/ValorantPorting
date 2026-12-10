@@ -329,6 +329,9 @@ internal static class Program
         if (Environment.GetCommandLineArgs().Contains("families"))
             return await MatrixExport.RunFamilies(vm);
 
+        if (Environment.GetCommandLineArgs().Contains("agents"))
+            return await MatrixExport.RunAgents(vm);
+
         if (Environment.GetCommandLineArgs().Contains("special"))
             return await MatrixExport.RunSpecial(vm);
 

@@ -203,6 +203,111 @@ internal static class MatrixExport
         return 0;
     }
 
+    // Every registered agent with the default Vandal: FP/TP idle and reload, so the visual matrix covers the whole
+    // agent roster instead of the five hand-picked pairs.
+    public static async Task<int> RunAgents(CUE4ParseViewModel vm)
+    {
+        Directory.CreateDirectory(OutDir);
+        var provider = vm.Provider;
+        var agentPaths = AssetCatalog.Characters(vm.AssetDataBuffers);
+        var vandalPath = AssetCatalog.WeaponSkins(vm.AssetDataBuffers)
+            .FirstOrDefault(p => p.Contains("/AK/Standard/AssaultRifle_AK_Standard_PrimaryAsset", StringComparison.OrdinalIgnoreCase));
+        if (vandalPath is null) { Console.WriteLine("AGENTS missing Standard Vandal"); return 2; }
+        var vandalClass = provider.LoadPackageObject<UBlueprintGeneratedClass>(vandalPath + "_C");
+        var vandal = vandalClass?.ClassDefaultObject.Load();
+        var chromas = vandal?.GetOrDefault("Chromas", Array.Empty<UObject>()) ?? Array.Empty<UObject>();
+        var standardChroma = chromas.FirstOrDefault(c => c is UBlueprintGeneratedClass &&
+                                                          c.Name.Contains("Standard", StringComparison.OrdinalIgnoreCase))
+                             ?? chromas.FirstOrDefault(c => c is UBlueprintGeneratedClass);
+        if (vandal is null) { Console.WriteLine("AGENTS missing Standard Vandal CDO"); return 2; }
+        var gunData = await ExportData.Create(vandal, EAssetType.Weapon, standardChroma,
+            new ExportChoices(null, ECharacterModels.All), vandal);
+        gunData.Name = "Standard Vandal";
+        var fpIdle = await ExportIdle(provider, "FP_Core_AK_S0_IdlePose") ?? FpPsa;
+        var tpUpperIdle = await ExportIdle(provider, "TP_Core_AK_S0_IdlePose_UB") ?? TpUpperPsa;
+        var tpLowerIdle = await ExportIdle(provider, "TP_Core_Idle_LB") ?? TpPsa;
+        // These clips are agent-independent and already exported by the pair matrix; reuse the PSAs instead of
+        // exporting the same AK reload for all 30 agents.
+        var fpReload = Path.Combine(Path.GetDirectoryName(FpPsa)!, "FP_Core_AK_S0_Reload.psa");
+        var gnReload = Path.Combine(Path.GetDirectoryName(FpPsa)!, "GN_Core_AK_S0_Reload.psa");
+        var tpReloadUpper = Path.Combine(Path.GetDirectoryName(TpUpperPsa)!, "TP_Core_AK_S0_Reload_UB.psa");
+        var tpReloadLower = Path.Combine(Path.GetDirectoryName(TpUpperPsa)!, "TP_Core_AK_S0_Reload_LB.psa");
+        var gntpReload = Path.Combine(Path.GetDirectoryName(TpUpperPsa)!, "GNTP_Core_AK_S0_Reload.psa");
+        foreach (var path in new[] { fpReload, gnReload, tpReloadUpper, tpReloadLower, gntpReload })
+            if (!File.Exists(path)) Console.WriteLine("AGENTS missing reload PSA " + path);
+        var made = 0;
+        foreach (var agentPath in agentPaths)
+        {
+            var codename = agentPath[(agentPath.IndexOf("/Characters/", StringComparison.OrdinalIgnoreCase) + "/Characters/".Length)..]
+                .Split('/')[0];
+            var cls = provider.LoadPackageObject<UBlueprintGeneratedClass>(agentPath + "_C");
+            var agentAsset = cls?.ClassDefaultObject.Load();
+            var characterObject = agentAsset?.GetOrDefault<UObject>("Character");
+            var character = characterObject is UBlueprintGeneratedClass characterClass
+                ? characterClass.ClassDefaultObject.Load() : characterObject;
+            if (agentAsset is null || character is null) { Console.WriteLine("AGENTS_SKIP " + codename + " no-character"); continue; }
+            var agentData = await ExportData.Create(character, EAssetType.Character, agentAsset,
+                new ExportChoices(null, ECharacterModels.FirstPerson | ECharacterModels.ThirdPerson), agentAsset);
+            agentData.Name = codename + " Matrix Agent";
+            Dictionary<string, object> Model(object data, bool reorient, string role, string? target = null,
+                bool firstPerson = false) => new()
+            {
+                ["AssetsRoot"] = Assets,
+                ["Data"] = data,
+                ["Settings"] = new BlenderExportSettings
+                {
+                    ReorientBones = reorient, FirstPersonCamera = firstPerson, SceneRole = role, SceneTarget = target,
+                },
+            };
+            void Write(string suffix, string display, List<object> steps)
+            {
+                var scene = new Dictionary<string, object>
+                {
+                    ["AssetsRoot"] = Assets,
+                    ["Data"] = new Dictionary<string, object> { ["Name"] = "Agent30 " + codename + " " + display, ["Type"] = "Scene", ["Steps"] = steps },
+                };
+                var path = Path.Combine(OutDir, "Agent30_" + codename + "_" + suffix + ".json");
+                File.WriteAllText(path, JsonConvert.SerializeObject(scene, Formatting.Indented));
+                Console.WriteLine("WROTE " + path);
+                made++;
+            }
+            foreach (var (suffix, target, idle, upper) in new[]
+                     {
+                         ("fp", "agent:FP", fpIdle, (string?) null),
+                         ("tp", "agent:TP", tpLowerIdle, tpUpperIdle),
+                     })
+            {
+                var steps = new List<object> { Model(agentData, true, "agent", firstPerson: suffix == "fp"),
+                    Model(gunData, false, "gun", target) };
+                var data = new Dictionary<string, object> { ["Name"] = codename + " Idle", ["Type"] = "Animation",
+                    ["AnimationPath"] = idle, ["Repeat"] = 1, ["Mode"] = "Replace" };
+                if (upper is not null) data["UpperAnimationPath"] = upper;
+                steps.Add(new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["SceneTarget"] = target, ["Data"] = data });
+                Write(suffix, suffix.ToUpperInvariant() + " Idle", steps);
+            }
+            if (fpReload is not null && gnReload is not null)
+            {
+                var steps = new List<object> { Model(agentData, true, "agent", firstPerson: true),
+                    Model(gunData, false, "gun", "agent:FP"),
+                    new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["SceneTarget"] = "agent:FP", ["Data"] =
+                        new Dictionary<string, object> { ["Name"] = codename + " FP Reload", ["Type"] = "Animation",
+                            ["AnimationPath"] = fpReload, ["GunAnimationPath"] = gnReload, ["Repeat"] = 1, ["Mode"] = "Replace" } } };
+                Write("anim_fp", "FP Reload", steps);
+            }
+            if (tpReloadUpper is not null && tpReloadLower is not null)
+            {
+                var animation = new Dictionary<string, object> { ["Name"] = codename + " TP Reload", ["Type"] = "Animation",
+                    ["AnimationPath"] = tpReloadLower, ["UpperAnimationPath"] = tpReloadUpper, ["Repeat"] = 1, ["Mode"] = "Replace" };
+                if (gntpReload is not null) animation["GunAnimationPath"] = gntpReload;
+                var steps = new List<object> { Model(agentData, true, "agent"), Model(gunData, false, "gun", "agent:TP"),
+                    new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["SceneTarget"] = "agent:TP", ["Data"] = animation } };
+                Write("anim_tp", "TP Reload", steps);
+            }
+        }
+        Console.WriteLine("AGENTS_TOTAL agents=" + agentPaths.Count + " scenes=" + made);
+        return 0;
+    }
+
     // One representative skin per base weapon family, on one agent, so every Equippables/Guns/<category>/<gun>
     // folder is exercised (the hand-picked pairs above only cover eight families).
     public static async Task<int> RunFamilies(CUE4ParseViewModel vm)
@@ -262,11 +367,15 @@ internal static class MatrixExport
             var tpLower = await ExportIdle(provider, $"TP_Core_{gun}_S0_Reload_LB");
             var gntpReload = await ExportIdle(provider, $"GNTP_Core_{gun}_S0_Reload");
             var prefix = "Family_" + category + "_" + gun;
-            Dictionary<string, object> Model(object data, bool reorient, string role, string? target = null) => new()
+            Dictionary<string, object> Model(object data, bool reorient, string role, string? target = null,
+                bool firstPerson = false) => new()
             {
                 ["AssetsRoot"] = Assets,
                 ["Data"] = data,
-                ["Settings"] = new BlenderExportSettings { ReorientBones = reorient, SceneRole = role, SceneTarget = target },
+                ["Settings"] = new BlenderExportSettings
+                {
+                    ReorientBones = reorient, FirstPersonCamera = firstPerson, SceneRole = role, SceneTarget = target,
+                },
             };
             foreach (var (suffix, target, fp, idle, upper) in new[]
                      {
@@ -275,7 +384,8 @@ internal static class MatrixExport
                      })
             {
                 if (idle is null || (target == "agent:TP" && upper is null)) { skipped.Add(prefix + "_" + suffix); continue; }
-                var steps = new List<object> { Model(agentData, true, "agent"), Model(gunData, false, "gun", target) };
+                var steps = new List<object> { Model(agentData, true, "agent", firstPerson: suffix == "fp"),
+                    Model(gunData, false, "gun", target) };
                 var data = new Dictionary<string, object> { ["Name"] = prefix + " Idle", ["Type"] = "Animation",
                     ["AnimationPath"] = idle, ["Repeat"] = 1, ["Mode"] = "Replace" };
                 if (upper is not null) data["UpperAnimationPath"] = upper;
@@ -289,7 +399,8 @@ internal static class MatrixExport
             }
             if (fpArm is not null && gnReload is not null)
             {
-                var steps = new List<object> { Model(agentData, true, "agent"), Model(gunData, false, "gun", "agent:FP"),
+                var steps = new List<object> { Model(agentData, true, "agent", firstPerson: true),
+                    Model(gunData, false, "gun", "agent:FP"),
                     new Dictionary<string, object> { ["AssetsRoot"] = Assets, ["SceneTarget"] = "agent:FP", ["Data"] =
                         new Dictionary<string, object> { ["Name"] = prefix + " FP Reload", ["Type"] = "Animation",
                             ["AnimationPath"] = fpArm, ["GunAnimationPath"] = gnReload, ["Repeat"] = 1, ["Mode"] = "Replace" } } };

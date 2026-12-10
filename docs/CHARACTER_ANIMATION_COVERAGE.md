@@ -82,9 +82,14 @@ SKINPROBE PASS BasePistol_Standard     parts=2 meshes=2 materials=3  (default Gh
 EXPORTAUDIT_TOTAL skins=1443 skins_ok=1443 failures=0
 ```
 
-The required full level/chroma sample (all 20 base families' Standard skins + Hellfire Gold + the previously broken
-Carbine Lore, PumpShotgun AirSquad, BoltSniper SOL, Melee Haunted, Luger Edge2 and Doublesniper Spirit2) exports
-every non-null level and chroma:
+The full level/chroma pass runs every registered skin's every non-null level and chroma. Eight parallel ranges:
+
+```text
+EXPORTAUDIT_FULL skins=1443 skins_ok=1443 levels=2746 chromas=2997 exports=7186 failures=0
+```
+
+A smaller 28-skin sample (all 20 base families' Standard skins + Hellfire Gold + the previously broken Carbine
+Lore, PumpShotgun AirSquad, BoltSniper SOL, Melee Haunted, Luger Edge2 and Doublesniper Spirit2) also passes:
 
 ```text
 EXPORTAUDIT_TOTAL skins=28 skins_ok=28 levels=41 chromas=42 exports=111 failures=0
@@ -104,6 +109,13 @@ These passes required real exporter fixes:
 - silencer/scope attachments without their own material list use the level's `Silencer_*`/`Scope_*` namesake
   (Luger Edge2, Doublesniper Spirit2);
 - the audit counts `Materials`, `OverrideMaterials` and `StyleMaterials` (Blender applies all three).
+
+## All-agent visual matrix
+
+`Agent30_*` covers every registered agent with the Standard Vandal: 30 agents × FP/TP idle and reload =
+**120 scenes**. All **60/60 idle scenes** pass socket + barrel + one visible role, and **60/60 animated reload
+scenes** pass action-slot, texture and motion checks. Agent export itself is **30/30** (31 FP + 31 TP parts).
+Agent previews are in `F:\tests\ValorantPorting_AgentMatrix_20261211\`.
 
 ## Per-agent filter fix
 
