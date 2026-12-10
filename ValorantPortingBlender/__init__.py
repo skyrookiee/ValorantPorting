@@ -774,8 +774,10 @@ def face_like_rig(child, rig, bone, offset=None):
     child.matrix_basis = (rest_bone @ constraint.inverse_matrix).inverted() @ wanted
 
 
-# Valorant's horizontal field of view (fixed, 16:9)
-FIRST_PERSON_FOV = 103.0
+# The 1P viewmodel FOV, not the gameplay world FOV. The Kingdom viewer's runtime camera reports
+# 43.383 degrees vertical at 16:9, i.e. 70.53 degrees horizontal; the 103-degree world camera is a
+# different camera and makes the gun/arms look wrong in previews.
+FIRST_PERSON_FOV = 70.53
 
 
 def add_first_person_camera(objects, collection):

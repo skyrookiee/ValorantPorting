@@ -321,7 +321,66 @@ Aim for a 10–15 scene matrix, not 745 × 745 combinations.
 
 ---
 
-## 7. Phased implementation (small commits)
+## 7. Phased implementation (corrected after the pak audit)
+
+The old phase list below is superseded: it was built on the invalid camera-space/IK calibration. These are the
+phases to execute now, one at a time.
+
+### Phase 0 - parameterized audit/calibration harness (next)
+
+- Input: scene + role (`fp`/`tp`) + FP arm PSA or TP UB/LB PSAs + optional GN gun PSA.
+- Apply the authored clips; never move the gun or IK the hands for the measurement.
+- Assert: exactly one visible agent role; gun socket matches the role; one agent per gun scene.
+- Measure authored world targets: gun `Root`/`Trigger`/`Left_Hand_Target` vs
+  `R_Weapon_HandTarget`/`L_Weapon_HandTarget`, barrel forward, and (when supplied) the GN magazine/charging-handle
+  motion. For Tejo, compare against the Kingdom GLB reference values in `docs/PAK_ASSET_AUDIT.md`.
+- Output JSON; fail the phase on threshold failures. Run on Tejo FP + TP and one sidearm before Phase 1.
+- Status: **next**.
+
+### Phase 1 - view-aware attachment
+
+- FP = player viewmodel; TP = bot/enemy; CS = menu. Keep them separate.
+- Pak gun socket: `R_WeaponPointSocket` (`R_WeaponPoint` + 90/-90). No camera-space gun move, no barrel spin.
+- Add a separate **reference-viewer camera** (FOV 43.383, camera parented to the `Camera` bone) and keep the
+  gameplay camera (103°) distinct.
+- Status: **partially implemented**. `e51dec4`, `1828e50`: bad camera-space/IK calibration removed, socket
+  validated; reference-viewer camera still missing.
+
+### Phase 2 - FP + GN composition and hand alignment
+
+- Pair each FP arm clip with its `GN_Core_AK_S0_*` gun clip (equip/fire/reload); idle has no GN idle.
+- Do not move the gun or IK the hands to fake the hold. Verify the authored `Left_Hand_Target` and palm/trigger
+  relationship frame by frame.
+- Status: **not started**. GN/base PSAs are exported by the research tool; scene pairing is missing.
+
+### Phase 3 - chroma/level and skin model
+
+- Use the selected chroma/level materials and attachments.
+- Default Vandal (`AK/Standard`) is the first reference; Hellfire/Primordium skins only after the default passes.
+- Fix the fixture name/asset mismatch (currently Hellfire labeled Primordium).
+- Status: **partial**. Gold v3 materials were verified; the default-Vandal reference and name fix are not done.
+
+### Phase 4 - 3P bots/enemies
+
+- Use the TP `UB`+`LB` pairs: `TP_Core_AK_S0_Equip_UB/LB`, `Reload_UB/LB`, `TP_Core_AK_S0_FireAdd`;
+  `GNTP_Core_AK_S0_Reload` for the gun. No arm IK; the authored clips already pose the hands.
+- Detect a real 3P gun mesh when present; fall back to the 1P mesh if absent.
+- Status: **partial**. No-IK 3P on `R_WeaponPoint` is validated; the UB/LB pairs and `GNTP` are not wired in.
+
+### Phase 5 - generic fixture matrix
+
+- Agents: Tejo/Cashew, Jett/Wushu, Raze/Clay, KAY/O/Grenadier plus current agents.
+- Weapons: rifle, sidearm, SMG/LMG, sniper, shotgun, melee, abilities, buddies.
+- Both views; one agent per scene; correct role and skin. Render previews.
+- Status: **blocked by Phases 0-4**.
+
+### Phase 6 - regression and docs
+
+- Action slots/NLA, full-body/additive/sequence, no missing textures, portable blend.
+- Update this plan, `docs/PAK_ASSET_AUDIT.md`, README and the add-on installer.
+- Status: **blocked by Phase 5**.
+
+### Superseded old phases (invalid)
 
 ### Phase 0 - parameterized calibration harness
 

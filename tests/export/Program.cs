@@ -35,6 +35,44 @@ internal static class Program
             return 2;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("defaultvandal"))
+        {
+            var primary = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(
+                "ShooterGame/Content/Equippables/Guns/Rifles/AK/Standard/AssaultRifle_AK_Standard_PrimaryAsset.AssaultRifle_AK_Standard_PrimaryAsset_C");
+            var main = primary?.ClassDefaultObject.Load();
+            if (main == null)
+            {
+                Console.WriteLine("DEFAULT_VANDAL_MISSING");
+                return 2;
+            }
+
+            var vandalData = await ExportData.Create(main, EAssetType.Weapon, null,
+                new ExportChoices(4, ECharacterModels.All), main);
+            vandalData.Name = "Default Vandal";
+            var vandalScene = Newtonsoft.Json.Linq.JObject.Parse(
+                await File.ReadAllTextAsync(@"C:\Users\WH04M1\AppData\Local\Temp\opencode\tejo-fixture\scene.json"));
+            var vandalSteps = (Newtonsoft.Json.Linq.JArray) vandalScene["Data"]!["Steps"]!;
+            var agentStep = (Newtonsoft.Json.Linq.JObject) vandalSteps[0];
+            var gunStep = (Newtonsoft.Json.Linq.JObject) vandalSteps[1];
+            agentStep["Settings"]!["FirstPersonCamera"] = true;
+            gunStep["Data"] = Newtonsoft.Json.Linq.JToken.FromObject(vandalData);
+            gunStep["AssetsRoot"] = outDir + @"\Assets";
+            gunStep["Settings"] = Newtonsoft.Json.Linq.JToken.FromObject(new BlenderExportSettings
+            {
+                ReorientBones = false,
+                SceneRole = "gun",
+                SceneTarget = "agent:FP",
+                AnimationFilterKey = "weapon|Equippables/Guns/Rifles/AK/|Default Vandal"
+            });
+            var scenePath = Path.Combine(@"C:\Users\WH04M1\AppData\Local\Temp\opencode\tejo-vandal-default", "scene.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(scenePath));
+            await File.WriteAllTextAsync(scenePath, vandalScene.ToString(Newtonsoft.Json.Formatting.Indented));
+            Console.WriteLine("DEFAULT_VANDAL_SCENE " + scenePath);
+            foreach (var part in vandalData.Parts)
+                Console.WriteLine("DEFAULT_VANDAL_PART " + part.MeshPath + " -> " + part.MeshName);
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("search"))
         {
             var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "search").Skip(1).ToList();
@@ -348,3 +386,4 @@ internal static class Program
         return 0;
     }
 }
+
