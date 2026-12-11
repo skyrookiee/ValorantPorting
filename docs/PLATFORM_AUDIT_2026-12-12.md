@@ -26,8 +26,9 @@ The main risks are not missing basic functionality; they are **platform risks**:
    This audit makes the repository a build-time setting and points it at `skyrvkh/ValorantPorting`.
 3. **There was no automated build/test gate**. A CI workflow and a dependency-free harness selftest were added.
 4. **Discovery is still mostly path-, UI- or external-name-driven**. The pak contains 292,356 `.uasset` packages and
-   927 `.umap` files; the app does not maintain a general package/dependency index. A persistent `AssetIndex` and a
-   `graph` diagnostic were added as the foundation for dependency-driven discovery and export planning.
+   927 `.umap` files; the app did not maintain a general package/dependency index. This audit added a persistent
+   `AssetIndex`, `graph`/`plan` diagnostics and per-export dependency provenance; the app's catalogs still need to
+   consume the index for pre-export discovery.
 5. **Fidelity gaps remain explicit**: cooked PhysX trimeshes, per-segment montage layout, native level streaming,
    Niagara/VFX reconstruction, landscapes/shapes/gameplay actors and native sound cues.
 
