@@ -32,7 +32,8 @@ This is a community-updated fork of [Ka1serM/ValorantPorting](https://github.com
   following the animations. The game's `HiddenOutline` stencil shells are removed so the real glove/sleeve shows.
 - **Unreal Engine destination**: every asset can also be exported for Unreal (glTF meshes/textures, native PBR
   material instances, LOD chains, sockets, animation sequences/montages/notifies, audio and maps). The Unreal
-  importers are in [`unreal/`](unreal/README.md).
+  importers are in [`unreal/`](unreal/README.md). Source simple-collision hulls are preserved in the manifest and
+  can be applied with the optional [`ValorantPortingEditor`](unreal/ValorantPortingEditor/README.md) C++ module.
 - **Maps tab** (experimental): exports a whole map as USD for Blender (environment shaders rebuilt: two-layer
   blends, tints, painted vertex colors, sun and sky light). For Unreal, the same USD world imports as a native
   `UsdStageActor` level, or **Export native map for Unreal** builds a real level of `StaticMeshActor`s, lights and

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using CUE4Parse_Conversion;
@@ -15,6 +17,7 @@ using CUE4Parse.UE4.Assets.Exports.StaticMesh;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Objects.Core.Math;
 using CUE4Parse.UE4.Objects.Engine;
+using CUE4Parse.UE4.Objects.PhysicsEngine;
 using CUE4Parse.UE4.Objects.UObject;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Views.Controls;
@@ -42,6 +45,8 @@ public static class UnrealMapExport
         public List<ExportMaterial> Materials = new();
         public Dictionary<int, string> Gltf = new();
         public List<string> Textures = new();
+        public List<ExportManifest.ManifestCollisionElement> Collision = new();
+        public List<string> CollisionFiles = new();
     }
 
     public static async Task<string?> ExportNative(MapItem map, int maxActors = 0, string levelFilter = null)
@@ -60,7 +65,10 @@ public static class UnrealMapExport
         var mapName = ExportManifest.SafeName(map.Name);
         var root = Path.Combine(App.ExportsFolder.FullName, "Unreal", "Maps", mapName, "Native");
         var meshesFolder = Path.Combine(root, "Meshes");
+        var collisionFolder = Path.Combine(root, "Collision");
         Directory.CreateDirectory(meshesFolder);
+        if (Directory.Exists(collisionFolder)) Directory.Delete(collisionFolder, recursive: true);
+        Directory.CreateDirectory(collisionFolder);
 
         var manifest = new ExportManifest
         {
@@ -155,6 +163,7 @@ public static class UnrealMapExport
                 case UStaticMesh staticMesh:
                     record.LodCount = Math.Max(1, staticMesh.RenderData?.LODs?.Length ?? 1);
                     record.Materials = Materials(staticMesh.Materials);
+                    record.Collision = Collision(staticMesh);
                     break;
                 case USkeletalMesh skeletalMesh:
                     record.LodCount = Math.Max(1, skeletalMesh.LODModels?.Count(lod => !lod.SkipLod && lod.NumVertices > 0) ?? 1);
@@ -167,7 +176,7 @@ public static class UnrealMapExport
             records[meshPath] = record;
         }
 
-        await ExportMeshes(records, meshesFolder, manifest, mapData);
+        await ExportMeshes(records, meshesFolder, collisionFolder, manifest, mapData);
         foreach (var actor in mapData.Actors)
         {
             foreach (var component in actor.Components)
@@ -190,6 +199,10 @@ public static class UnrealMapExport
 
         manifest.Files["lod_gltf"] = records.Values
             .SelectMany(record => record.Gltf.Where(pair => pair.Key > 0).Select(pair => pair.Value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        manifest.Files["collision_gltf"] = records.Values
+            .SelectMany(record => record.CollisionFiles)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
         manifest.Files["textures"] = records.Values.SelectMany(record => record.Textures)
@@ -388,7 +401,7 @@ public static class UnrealMapExport
     }
 
     private static async Task ExportMeshes(Dictionary<string, MeshRecord> records, string meshesFolder,
-        ExportManifest manifest, ExportManifest.ManifestMap mapData)
+        string collisionFolder, ExportManifest manifest, ExportManifest.ManifestMap mapData)
     {
         foreach (var record in records.Values)
         {
@@ -448,6 +461,8 @@ public static class UnrealMapExport
                 ExportHelpers.SaveTextureMips(texture, topMip, includeTop: false);
             }
 
+            WriteCollisionHulls(record, collisionFolder, manifest);
+
             manifest.Parts.Add(new ExportManifest.ManifestPart
             {
                 MeshName = record.Name,
@@ -465,7 +480,345 @@ public static class UnrealMapExport
                     Vectors = item.Vectors.Select(vector => vector.Name + "=" + vector.Value).ToList(),
                     Switches = item.Switches.Select(switchItem => switchItem.Name + "=" + switchItem.Value).ToList(),
                 }).ToList(),
+                Collision = record.Collision,
             });
+        }
+    }
+
+    private static List<ExportManifest.ManifestCollisionElement> Collision(UStaticMesh mesh)
+    {
+        var result = new List<ExportManifest.ManifestCollisionElement>();
+        try
+        {
+            if (mesh.BodySetup.IsNull) return result;
+            if (!mesh.BodySetup.TryLoad<UBodySetup>(out var body) || body.AggGeom is not { } agg) return result;
+            foreach (var box in agg.BoxElems)
+                result.Add(new ExportManifest.ManifestCollisionElement
+                {
+                    Kind = "box",
+                    CenterX = box.Center.X,
+                    CenterY = box.Center.Y,
+                    CenterZ = box.Center.Z,
+                    RotationPitch = box.Rotation.Pitch,
+                    RotationYaw = box.Rotation.Yaw,
+                    RotationRoll = box.Rotation.Roll,
+                    SizeX = box.X,
+                    SizeY = box.Y,
+                    SizeZ = box.Z,
+                });
+            foreach (var sphere in agg.SphereElems)
+                result.Add(new ExportManifest.ManifestCollisionElement
+                {
+                    Kind = "sphere",
+                    CenterX = sphere.Center.X,
+                    CenterY = sphere.Center.Y,
+                    CenterZ = sphere.Center.Z,
+                    Radius = sphere.Radius,
+                });
+            foreach (var capsule in agg.SphylElems)
+                result.Add(new ExportManifest.ManifestCollisionElement
+                {
+                    Kind = "capsule",
+                    CenterX = capsule.Center.X,
+                    CenterY = capsule.Center.Y,
+                    CenterZ = capsule.Center.Z,
+                    RotationPitch = capsule.Rotation.Pitch,
+                    RotationYaw = capsule.Rotation.Yaw,
+                    RotationRoll = capsule.Rotation.Roll,
+                    Radius = capsule.Radius,
+                    Length = capsule.Length,
+                });
+            foreach (var capsule in agg.TaperedCapsuleElems)
+                result.Add(new ExportManifest.ManifestCollisionElement
+                {
+                    Kind = "taperedcapsule",
+                    CenterX = capsule.Center.X,
+                    CenterY = capsule.Center.Y,
+                    CenterZ = capsule.Center.Z,
+                    RotationPitch = capsule.Rotation.Pitch,
+                    RotationYaw = capsule.Rotation.Yaw,
+                    RotationRoll = capsule.Rotation.Roll,
+                    Radius0 = capsule.Radius0,
+                    Radius1 = capsule.Radius1,
+                    Length = capsule.Length,
+                });
+            foreach (var convex in agg.ConvexElems)
+            {
+                if (convex.VertexData.Length < 3 || convex.IndexData.Length < 3) continue;
+                var element = new ExportManifest.ManifestCollisionElement
+                {
+                    Kind = "convex",
+                    TranslationX = convex.Transform.Translation.X,
+                    TranslationY = convex.Transform.Translation.Y,
+                    TranslationZ = convex.Transform.Translation.Z,
+                    ScaleX = convex.Transform.Scale3D.X,
+                    ScaleY = convex.Transform.Scale3D.Y,
+                    ScaleZ = convex.Transform.Scale3D.Z,
+                    QX = convex.Transform.Rotation.X,
+                    QY = convex.Transform.Rotation.Y,
+                    QZ = convex.Transform.Rotation.Z,
+                    QW = convex.Transform.Rotation.W,
+                };
+                foreach (var vertex in convex.VertexData)
+                {
+                    element.Vertices.Add(vertex.X);
+                    element.Vertices.Add(vertex.Y);
+                    element.Vertices.Add(vertex.Z);
+                }
+                element.Indices.AddRange(convex.IndexData);
+                result.Add(element);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warning($"Collision data for {mesh.Name} could not be read: {ex.Message}");
+        }
+        return result;
+    }
+
+    private static void WriteCollisionHulls(MeshRecord record, string folder, ExportManifest manifest)
+    {
+        if (record.Collision.Count == 0) return;
+        var hash = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(record.SourcePath)))[..8];
+        for (var index = 0; index < record.Collision.Count; index++)
+        {
+            var element = record.Collision[index];
+            try
+            {
+                var geometry = CollisionGeometry(element);
+                if (geometry.Points.Count < 3 || geometry.Indices.Count < 3)
+                    throw new InvalidOperationException("collision hull has too few points");
+                element.HullVertices.Clear();
+                foreach (var point in geometry.Points)
+                {
+                    element.HullVertices.Add(point.X);
+                    element.HullVertices.Add(point.Y);
+                    element.HullVertices.Add(point.Z);
+                }
+                element.HullIndices = geometry.Indices.ToList();
+                var name = ExportManifest.SafeName(record.Name) + "_" + hash + "_C" + index;
+                var path = Path.Combine(folder, name + ".glb");
+                CollisionHullGltf.Write(path, geometry.Points, geometry.Indices);
+                element.Gltf = path;
+                record.CollisionFiles.Add(path);
+            }
+            catch (Exception ex)
+            {
+                manifest.Unsupported.Add("collision:" + record.Name + "#" + index + ": " + ex.Message);
+            }
+        }
+    }
+
+    private static (List<(double X, double Y, double Z)> Points, List<int> Indices) CollisionGeometry(
+        ExportManifest.ManifestCollisionElement element)
+    {
+        switch (element.Kind)
+        {
+            case "box":
+                return BoxGeometry(element);
+            case "sphere":
+                return SphereGeometry(element);
+            case "capsule":
+                return CapsuleGeometry(element, element.Radius, element.Radius, element.Length);
+            case "taperedcapsule":
+                return CapsuleGeometry(element, element.Radius0, element.Radius1, element.Length);
+            case "convex":
+                return ConvexGeometry(element);
+            default:
+                throw new InvalidOperationException("unknown collision kind " + element.Kind);
+        }
+    }
+
+    private static (List<(double X, double Y, double Z)> Points, List<int> Indices) ConvexGeometry(
+        ExportManifest.ManifestCollisionElement element)
+    {
+        var points = new List<(double X, double Y, double Z)>();
+        var transform = new FTransform
+        {
+            Rotation = new FQuat((float)element.QX, (float)element.QY, (float)element.QZ, (float)element.QW),
+            Translation = new FVector((float)element.TranslationX, (float)element.TranslationY,
+                (float)element.TranslationZ),
+            Scale3D = new FVector((float)element.ScaleX, (float)element.ScaleY, (float)element.ScaleZ),
+        };
+        for (var index = 0; index + 2 < element.Vertices.Count; index += 3)
+        {
+            var vertex = transform.TransformPosition(new FVector((float)element.Vertices[index],
+                (float)element.Vertices[index + 1], (float)element.Vertices[index + 2]));
+            points.Add((vertex.X, vertex.Y, vertex.Z));
+        }
+        return (points, element.Indices.ToList());
+    }
+
+    private static (List<(double X, double Y, double Z)> Points, List<int> Indices) BoxGeometry(
+        ExportManifest.ManifestCollisionElement element)
+    {
+        var rotation = new FRotator((float)element.RotationPitch, (float)element.RotationYaw,
+            (float)element.RotationRoll).Quaternion();
+        var center = new FVector((float)element.CenterX, (float)element.CenterY, (float)element.CenterZ);
+        var half = new FVector((float)(element.SizeX * 0.5), (float)(element.SizeY * 0.5),
+            (float)(element.SizeZ * 0.5));
+        var signs = new[]
+        {
+            (-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
+            (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1),
+        };
+        var points = new List<(double X, double Y, double Z)>(8);
+        foreach (var (x, y, z) in signs)
+        {
+            var vertex = rotation.RotateVector(new FVector((float)(x * half.X), (float)(y * half.Y),
+                (float)(z * half.Z))) + center;
+            points.Add((vertex.X, vertex.Y, vertex.Z));
+        }
+        var indices = new List<int>
+        {
+            0, 2, 1, 0, 3, 2,
+            4, 5, 6, 4, 6, 7,
+            0, 1, 5, 0, 5, 4,
+            2, 3, 7, 2, 7, 6,
+            3, 0, 4, 3, 4, 7,
+            1, 2, 6, 1, 6, 5,
+        };
+        return (points, indices);
+    }
+
+    private static (List<(double X, double Y, double Z)> Points, List<int> Indices) SphereGeometry(
+        ExportManifest.ManifestCollisionElement element)
+    {
+        var center = new FVector((float)element.CenterX, (float)element.CenterY, (float)element.CenterZ);
+        var radius = element.Radius;
+        const int slices = 12;
+        const int stacks = 8;
+        var points = new List<(double X, double Y, double Z)>
+        {
+            (center.X, center.Y, center.Z + radius),
+        };
+        for (var stack = 1; stack < stacks; stack++)
+        {
+            var theta = Math.PI * stack / stacks;
+            var ringRadius = radius * Math.Sin(theta);
+            var z = center.Z + radius * Math.Cos(theta);
+            for (var slice = 0; slice < slices; slice++)
+            {
+                var phi = 2 * Math.PI * slice / slices;
+                points.Add((center.X + ringRadius * Math.Cos(phi), center.Y + ringRadius * Math.Sin(phi), z));
+            }
+        }
+        var south = points.Count;
+        points.Add((center.X, center.Y, center.Z - radius));
+        var indices = new List<int>();
+        var firstRing = 1;
+        for (var slice = 0; slice < slices; slice++)
+        {
+            var next = (slice + 1) % slices;
+            indices.Add(0);
+            indices.Add(firstRing + next);
+            indices.Add(firstRing + slice);
+        }
+        for (var stack = 1; stack < stacks - 1; stack++)
+        {
+            var ring = firstRing + (stack - 1) * slices;
+            var nextRing = ring + slices;
+            ConnectRings(indices, ring, nextRing, slices);
+        }
+        var lastRing = firstRing + (stacks - 2) * slices;
+        for (var slice = 0; slice < slices; slice++)
+        {
+            var next = (slice + 1) % slices;
+            indices.Add(lastRing + slice);
+            indices.Add(lastRing + next);
+            indices.Add(south);
+        }
+        return (points, indices);
+    }
+
+    private static (List<(double X, double Y, double Z)> Points, List<int> Indices) CapsuleGeometry(
+        ExportManifest.ManifestCollisionElement element, double radius0, double radius1, double length)
+    {
+        var rotation = new FRotator((float)element.RotationPitch, (float)element.RotationYaw,
+            (float)element.RotationRoll).Quaternion();
+        var center = new FVector((float)element.CenterX, (float)element.CenterY, (float)element.CenterZ);
+        const int slices = 12;
+        const int capRings = 4;
+        var points = new List<(double X, double Y, double Z)>();
+        var indices = new List<int>();
+        var halfLength = Math.Max(0, length) * 0.5;
+        var bottomPole = points.Count;
+        points.Add(ToWorld(rotation, center, 0, 0, -halfLength - radius0));
+        var bottomRings = new List<int>();
+        for (var ring = 1; ring <= capRings; ring++)
+        {
+            var phi = Math.PI * 0.5 * ring / capRings;
+            bottomRings.Add(AddRing(points, rotation, center, radius0 * Math.Sin(phi),
+                -halfLength - radius0 * Math.Cos(phi), slices));
+        }
+        var topRings = new List<int>();
+        topRings.Add(AddRing(points, rotation, center, radius1, halfLength, slices));
+        for (var ring = 1; ring < capRings; ring++)
+        {
+            var phi = Math.PI * 0.5 * ring / capRings;
+            topRings.Add(AddRing(points, rotation, center, radius1 * Math.Cos(phi),
+                halfLength + radius1 * Math.Sin(phi), slices));
+        }
+        var topPole = points.Count;
+        points.Add(ToWorld(rotation, center, 0, 0, halfLength + radius1));
+
+        for (var slice = 0; slice < slices; slice++)
+        {
+            var next = (slice + 1) % slices;
+            indices.Add(bottomPole);
+            indices.Add(bottomRings[0] + slice);
+            indices.Add(bottomRings[0] + next);
+        }
+        for (var ring = 0; ring < bottomRings.Count - 1; ring++)
+            ConnectRings(indices, bottomRings[ring], bottomRings[ring + 1], slices);
+        ConnectRings(indices, bottomRings[^1], topRings[0], slices);
+        for (var ring = 0; ring < topRings.Count - 1; ring++)
+            ConnectRings(indices, topRings[ring], topRings[ring + 1], slices);
+        var lastTop = topRings[^1];
+        for (var slice = 0; slice < slices; slice++)
+        {
+            var next = (slice + 1) % slices;
+            indices.Add(lastTop + slice);
+            indices.Add(lastTop + next);
+            indices.Add(topPole);
+        }
+        return (points, indices);
+    }
+
+    private static int AddRing(List<(double X, double Y, double Z)> points, FQuat rotation, FVector center,
+        double radius, double z, int slices)
+    {
+        var start = points.Count;
+        for (var slice = 0; slice < slices; slice++)
+        {
+            var phi = 2 * Math.PI * slice / slices;
+            points.Add(ToWorld(rotation, center, radius * Math.Cos(phi), radius * Math.Sin(phi), z));
+        }
+        return start;
+    }
+
+    private static (double X, double Y, double Z) ToWorld(FQuat rotation, FVector center, double x, double y,
+        double z)
+    {
+        var vertex = rotation.RotateVector(new FVector((float)x, (float)y, (float)z)) + center;
+        return (vertex.X, vertex.Y, vertex.Z);
+    }
+
+    private static void ConnectRings(List<int> indices, int ringA, int ringB, int slices)
+    {
+        for (var slice = 0; slice < slices; slice++)
+        {
+            var next = (slice + 1) % slices;
+            var a0 = ringA + slice;
+            var a1 = ringA + next;
+            var b0 = ringB + slice;
+            var b1 = ringB + next;
+            indices.Add(a0);
+            indices.Add(b0);
+            indices.Add(a1);
+            indices.Add(a1);
+            indices.Add(b0);
+            indices.Add(b1);
         }
     }
 

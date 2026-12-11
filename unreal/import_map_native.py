@@ -7,8 +7,11 @@ Run after (or instead of) the USD stage importer:
 
 The manifest's `Map` block carries the source level/actor/component tree. Meshes are imported from the same
 manifest with import_manifest.import_gltf_meshes; the importer then spawns native StaticMeshActors, ISM components,
-SkeletalMeshActors and light actors, applies material overrides and saves the level. Collision is approximated with
-box simple collision because the UE 5.8 Python API cannot assign source convex hulls.
+SkeletalMeshActors and light actors, applies material overrides and saves the level.
+
+Source simple-collision AggGeom is preserved in each manifest part and exported as GLB hulls, but UE 5.8's Python
+API exposes no add-convex-collision call (only add_simple_collisions / convex decomposition of the mesh itself), so
+the native level still uses the explicit box simple-collision approximation for every mesh.
 """
 import hashlib
 import json
@@ -494,6 +497,21 @@ def import_lods(manifest, root):
     return imported
 
 
+def simple_collision_count(mesh):
+    """Read AggGeom through the plugin when present. EditorStaticMeshLibrary returns -1 for a reloaded mesh
+    even when it has source/box collision, which would make the importer add duplicate shapes."""
+    library = getattr(unreal, "ValorantPortingEditorLibrary", None)
+    if library is not None:
+        try:
+            return int(library.get_simple_collision_count(mesh))
+        except Exception:
+            pass
+    try:
+        return int(unreal.EditorStaticMeshLibrary.get_simple_collision_count(mesh))
+    except Exception:
+        return 0
+
+
 def add_box_collision(root):
     count = 0
     for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True):
@@ -501,8 +519,13 @@ def add_box_collision(root):
         if not isinstance(asset, unreal.StaticMesh):
             continue
         try:
-            if unreal.EditorStaticMeshLibrary.get_simple_collision_count(asset) > 0:
+            if simple_collision_count(asset) > 0:
                 continue
+            # The editor count is unreliable after a reload (-1); clear first so the fallback has exactly one box.
+            try:
+                unreal.EditorStaticMeshLibrary.remove_collisions(asset)
+            except Exception:
+                pass
             unreal.EditorStaticMeshLibrary.add_simple_collisions(asset, unreal.ScriptCollisionShapeType.BOX)
             asset.modify()
             unreal.EditorAssetLibrary.save_asset(asset.get_path_name(), only_if_is_dirty=False)
@@ -510,6 +533,78 @@ def add_box_collision(root):
         except Exception as error:
             unreal.log_warning("VP_MAP_COLLISION_FAILED " + asset.get_name() + " " + str(error))
     return count
+
+
+def source_collision_summary(manifest, applied=None):
+    """Report the preserved source AggGeom and how much of it the native importer could apply."""
+    applied = applied or {}
+    meshes = 0
+    elements = 0
+    kinds = {}
+    for part in manifest.get("Parts", []):
+        shapes = part.get("Collision") or []
+        if not shapes:
+            continue
+        meshes += 1
+        elements += len(shapes)
+        for shape in shapes:
+            kind = shape.get("Kind") or "unknown"
+            kinds[kind] = kinds.get(kind, 0) + 1
+    return {"meshes": meshes, "elements": elements, "kinds": kinds,
+            "appliedMeshes": applied.get("appliedMeshes", 0),
+            "appliedElements": applied.get("appliedElements", 0),
+            "failedMeshes": applied.get("failedMeshes", 0),
+            "plugin": applied.get("plugin", False)}
+
+
+def apply_source_collision(manifest, mesh_root):
+    """Add each preserved source hull to its imported StaticMesh through the editor C++ bridge.
+
+    UE 5.8 Python has no add-convex-collision call, so a small editor plugin exposes FKConvexElem insertion.
+    The hull vertices are already tessellated in the manifest (mesh-local space), which keeps this step fast and
+    independent of the GLB evidence files.
+    """
+    applied = {"plugin": False, "appliedMeshes": 0, "appliedElements": 0, "failedMeshes": 0}
+    library = getattr(unreal, "ValorantPortingEditorLibrary", None)
+    if library is None:
+        unreal.log_warning("VP_MAP_COLLISION_PLUGIN_MISSING: keeping box collision")
+        return applied
+    applied["plugin"] = True
+    for part in manifest.get("Parts", []):
+        shapes = part.get("Collision") or []
+        if not shapes:
+            continue
+        hint = im.mesh_hint(part.get("MeshName", ""))
+        mesh = find_asset(mesh_root + "/" + im.safe_name(hint), hint, unreal.StaticMesh)
+        if mesh is None:
+            unreal.log_warning("VP_MAP_COLLISION_NO_MESH " + hint)
+            applied["failedMeshes"] += 1
+            continue
+        added_count = 0
+        for index, shape in enumerate(shapes):
+            vertices = shape.get("HullVertices") or []
+            indices = shape.get("HullIndices") or []
+            if len(vertices) < 12 or len(indices) < 12:
+                continue
+            points = [unreal.Vector(vertices[offset], vertices[offset + 1], vertices[offset + 2])
+                      for offset in range(0, len(vertices), 3)]
+            try:
+                added = library.add_convex_collision(mesh, points, indices, added_count == 0)
+                added_count += int(added or 0)
+            except Exception as error:
+                unreal.log_warning("VP_MAP_COLLISION_ADD_FAILED " + hint + " #" + str(index) + " " + str(error))
+        if added_count:
+            try:
+                mesh.modify()
+                unreal.EditorAssetLibrary.save_asset(mesh.get_path_name(), only_if_is_dirty=False)
+            except Exception as error:
+                unreal.log_warning("VP_MAP_COLLISION_SAVE_FAILED " + hint + " " + str(error))
+            applied["appliedMeshes"] += 1
+            applied["appliedElements"] += added_count
+            unreal.log("VP_MAP_COLLISION_SOURCE_APPLIED " + hint + " elements=" + str(added_count))
+        else:
+            applied["failedMeshes"] += 1
+    return applied
 
 
 def clear_level(level_editor):
@@ -543,6 +638,7 @@ def main():
         mesh_roots = [root]
     materials = native_materials.rebuild(manifest, mesh_roots)
     override_instances = create_override_instances(manifest, root)
+    source_collision_applied = apply_source_collision(manifest, mesh_root)
 
     level_editor = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     level_path = map_data.get("LevelPath") or ("/Game/ValorantPorting/Maps/" + name + "_Native")
@@ -578,7 +674,10 @@ def main():
                 unreal.log("VP_MAP_COMPONENT_UNSUPPORTED " + kind + " " +
                            str(actor_data.get("Name")) + "/" + str(component.get("Name")))
 
+    source_collision = source_collision_summary(manifest, source_collision_applied)
     collision = add_box_collision(mesh_root)
+    collision_mode = "source-hulls+box-fallback" if source_collision["plugin"] else "box"
+    unreal.log("VP_MAP_COLLISION_SOURCE " + json.dumps(source_collision))
     saved = level_editor.save_current_level()
     unreal.log("VP_MAP_NATIVE_SUMMARY " + json.dumps({
         "manifest": manifest_path,
@@ -600,6 +699,8 @@ def main():
         "missing": counters["missing"],
         "failed": counters["failed"],
         "collisionMeshes": collision,
+        "collisionMode": "box",
+        "sourceCollision": source_collision,
         "saved": saved,
         "unsupported": manifest.get("Unsupported", []),
     }))

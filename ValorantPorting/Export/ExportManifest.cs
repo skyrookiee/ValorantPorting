@@ -54,6 +54,48 @@ public sealed class ExportManifest
         public List<string> Attachments = new();
         public List<ManifestSocket> Sockets = new();
         public List<ManifestMaterial> Materials = new();
+        // Source simple-collision shapes from the mesh BodySetup. Empty when the cooked asset has no AggGeom; the
+        // Unreal importer then keeps its explicit box approximation.
+        public List<ManifestCollisionElement> Collision = new();
+    }
+
+    // One source simple-collision shape. Convex elements keep their source vertices/indices plus the element
+    // transform; primitive elements keep their center/rotation/dimensions so the importer can rebuild an exact
+    // convex hull for the UE Python collision API (which only accepts a hull mesh).
+    public sealed class ManifestCollisionElement
+    {
+        public string Kind;
+        public double CenterX;
+        public double CenterY;
+        public double CenterZ;
+        public double RotationPitch;
+        public double RotationYaw;
+        public double RotationRoll;
+        public double SizeX;
+        public double SizeY;
+        public double SizeZ;
+        public double Radius;
+        public double Radius0;
+        public double Radius1;
+        public double Length;
+        public double TranslationX;
+        public double TranslationY;
+        public double TranslationZ;
+        public double ScaleX = 1;
+        public double ScaleY = 1;
+        public double ScaleZ = 1;
+        public double QX;
+        public double QY;
+        public double QZ;
+        public double QW = 1;
+        public List<double> Vertices = new();
+        public List<int> Indices = new();
+        // Convex hull in mesh-local space, produced for every element (including boxes/capsules) so a native
+        // importer can add it without re-tessellating the primitive. Also written as a GLB for inspection.
+        public List<double> HullVertices = new();
+        public List<int> HullIndices = new();
+        // Rebuilt hull asset written by the exporter and imported by import_map_native.py.
+        public string Gltf;
     }
 
     public sealed class ManifestSocket
@@ -478,6 +520,8 @@ public sealed class ExportManifest
             lines.Add("| Lights | " + map.LightComponents + " |");
             lines.Add("| Skeletal components | " + map.SkeletalMeshComponents + " |");
             lines.Add("| Override materials | " + map.OverrideMaterials.Count + " |");
+            lines.Add("| Source collision meshes | " + Parts.Count(part => part.Collision.Count > 0) + " |");
+            lines.Add("| Source collision elements | " + Parts.Sum(part => part.Collision.Count) + " |");
         }
         lines.Add("");
         lines.Add("## Files");
@@ -519,7 +563,17 @@ public sealed class ExportManifest
         {
             if (map.InstancedComponents > 0)
                 notes.Add("Map ISM: instances are flattened to StaticMeshActors because Python-created ISM components are not serialized by UE 5.8.");
-            notes.Add("Map collision: box simple collision per unique mesh; source box/sphere/capsule/convex element transforms are not reconstructed.");
+            var collisionMeshes = Parts.Count(part => part.Collision.Count > 0);
+            var collisionElements = Parts.Sum(part => part.Collision.Count);
+            if (collisionMeshes > 0)
+                notes.Add("Map collision: source simple-collision AggGeom is preserved for " + collisionMeshes +
+                          " meshes (" + collisionElements + " elements) and exported as GLB hulls. " +
+                          "import_map_native.py applies them through the optional ValorantPortingEditor C++ " +
+                          "plugin; without that plugin the native level falls back to box simple collision. " +
+                          "Meshes without AggGeom rely on cooked complex collision, which is not decoded.");
+            else
+                notes.Add("Map collision: box simple collision per unique mesh; no source simple-collision AggGeom " +
+                          "was available, so this is an approximation.");
             if (Unsupported.Any(item => item.StartsWith("mesh:", StringComparison.OrdinalIgnoreCase)))
                 notes.Add("Map LODs: source LODs that the glTF writer did not emit are listed in Unsupported rather than fabricated.");
             if (map.OverrideMaterials.Count > 0)

@@ -525,7 +525,45 @@ internal static class Program
         if (Environment.GetCommandLineArgs().Contains("collisionprobe"))
         {
             var objectPath = Environment.GetCommandLineArgs().SkipWhile(a => a != "collisionprobe").Skip(1).FirstOrDefault();
-            if (objectPath is null) { Console.WriteLine("COLLISIONPROBE needs a static mesh path"); return 1; }
+            if (objectPath is null) { Console.WriteLine("COLLISIONPROBE needs a static mesh path or a manifest.json"); return 1; }
+            if (objectPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            {
+                var manifest = JsonConvert.DeserializeObject<ExportManifest>(File.ReadAllText(objectPath));
+                if (manifest is null) { Console.WriteLine("COLLISIONPROBE could not parse " + objectPath); return 1; }
+                var paths = manifest.Parts.Select(part => part.SourceMeshPath)
+                    .Where(path => !string.IsNullOrWhiteSpace(path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                int loaded = 0, aggMeshes = 0, boxes = 0, spheres = 0, capsules = 0, convexMeshes = 0, convexElems = 0, convexVerts = 0;
+                var examples = new List<string>();
+                foreach (var meshPath in paths)
+                {
+                    CUE4Parse.UE4.Assets.Exports.StaticMesh.UStaticMesh? sourceMesh = null;
+                    try { sourceMesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.StaticMesh.UStaticMesh>(meshPath); }
+                    catch (Exception e) { Console.WriteLine("COLLISIONPROBE_LOAD_FAIL " + meshPath + " " + e.Message); }
+                    if (sourceMesh is null) continue;
+                    loaded++;
+                    if (!sourceMesh.BodySetup.TryLoad<CUE4Parse.UE4.Objects.PhysicsEngine.UBodySetup>(out var setup) ||
+                        setup.AggGeom is not { } geom) continue;
+                    var count = geom.BoxElems.Length + geom.SphereElems.Length + geom.SphylElems.Length +
+                                geom.ConvexElems.Length + geom.TaperedCapsuleElems.Length;
+                    if (count == 0) continue;
+                    aggMeshes++;
+                    boxes += geom.BoxElems.Length;
+                    spheres += geom.SphereElems.Length;
+                    capsules += geom.SphylElems.Length;
+                    convexMeshes += geom.ConvexElems.Length > 0 ? 1 : 0;
+                    convexElems += geom.ConvexElems.Length;
+                    convexVerts += geom.ConvexElems.Sum(elem => elem.VertexData.Length);
+                    if (examples.Count < 12)
+                        examples.Add($"{sourceMesh.Name}: boxes={geom.BoxElems.Length} spheres={geom.SphereElems.Length} " +
+                                     $"capsules={geom.SphylElems.Length} convex={geom.ConvexElems.Length} " +
+                                     $"verts={geom.ConvexElems.Sum(elem => elem.VertexData.Length)}");
+                }
+                Console.WriteLine($"COLLISIONPROBE_MANIFEST meshes={paths.Count} loaded={loaded} withAgg={aggMeshes} " +
+                                  $"boxes={boxes} spheres={spheres} capsules={capsules} convexMeshes={convexMeshes} " +
+                                  $"convexElems={convexElems} convexVerts={convexVerts}");
+                foreach (var example in examples) Console.WriteLine("COLLISIONPROBE_EXAMPLE " + example);
+                return 0;
+            }
             var mesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.StaticMesh.UStaticMesh>(objectPath);
             if (mesh is null) { Console.WriteLine("COLLISIONPROBE_MISSING " + objectPath); return 1; }
             Console.WriteLine("COLLISIONPROBE " + objectPath + " bodyNull=" + mesh.BodySetup.IsNull);
@@ -544,7 +582,10 @@ internal static class Program
                                       $"radius={capsule.Radius} length={capsule.Length}");
                 foreach (var convex in agg.ConvexElems.Take(5))
                     Console.WriteLine($"COLLISIONPROBE_CONVEX vertices={convex.VertexData.Length} indices={convex.IndexData.Length} " +
-                                      $"box=({convex.ElemBox.Min.X},{convex.ElemBox.Min.Y},{convex.ElemBox.Min.Z})-({convex.ElemBox.Max.X},{convex.ElemBox.Max.Y},{convex.ElemBox.Max.Z})");
+                                      $"box=({convex.ElemBox.Min.X},{convex.ElemBox.Min.Y},{convex.ElemBox.Min.Z})-({convex.ElemBox.Max.X},{convex.ElemBox.Max.Y},{convex.ElemBox.Max.Z}) " +
+                                      $"t=({convex.Transform.Translation.X},{convex.Transform.Translation.Y},{convex.Transform.Translation.Z}) " +
+                                      $"s=({convex.Transform.Scale3D.X},{convex.Transform.Scale3D.Y},{convex.Transform.Scale3D.Z}) " +
+                                      $"q=({convex.Transform.Rotation.X},{convex.Transform.Rotation.Y},{convex.Transform.Rotation.Z},{convex.Transform.Rotation.W})");
             }
             else
             {

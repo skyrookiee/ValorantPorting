@@ -415,12 +415,33 @@ Full-map validation (`mapnative` with no level filter): 32 visual sublevels, 3,9
 components, 1,613 ISM components / 6,136 instances, 148 lights, 1,189 unique meshes, 885 textures, 307 override
 materials, 0 missing dependencies and 200 source LODs omitted by the glTF writer; 10,249 files / 0.92 GB. The native
 import produced 8,339 `StaticMeshActor`s + 2 `SkeletalMeshActor`s + 148 light actors (8,489 total), 1,598 materials
-converted (0 failed), 2,212 override assignments (0 missing), 1,188 box-collision meshes and 13 LODs; 0 errors. A
-separate reload found exactly 8,489 actors with the same class split and saved level (~1.01 GB of UE content).
+converted (0 failed), 2,212 override assignments (0 missing), 1,188 collision meshes and 13 LODs; 0 errors. A
+separate reload found exactly 8,489 actors with the same class split and saved level (~1.01 GB of UE content), and
+1,188 collision meshes / 1,226 collision shapes / 0 missing after the source-collision retrofit (see below).
 
 Limits: ISM is flattened because Python-created `InstancedStaticMeshComponent`s are not serialized into the saved
-level; collision is box-only; landscapes, shapes/brushes, foliage actors, gameplay actors and native level streaming
-are metadata-only; source LODs omitted by the glTF writer are reported rather than fabricated.
+level; cooked complex collision is not decoded, so meshes without source `AggGeom` keep a box approximation;
+landscapes, shapes/brushes, foliage actors, gameplay actors and native level streaming are metadata-only; source LODs
+omitted by the glTF writer are reported rather than fabricated.
+
+### Source collision
+
+The cooked `BodySetup` keeps simple `AggGeom` for 514 of the 1,188 Ascent meshes: 51 boxes, 2 capsules and 469
+convex meshes (499 convex elements, 11,715 source vertices). The native exporter writes the mesh-local hulls into
+`Parts[].Collision[].HullVertices/HullIndices` and 552 GLB evidence files (`Collision/`); tessellation adds the
+primitive corners, for 12,319 hull vertices in total. A box-collision-only import is still produced when the optional
+`unreal/ValorantPortingEditor` C++ module is not built (Python has no `add_convex_collision`). With the module loaded,
+`unreal.add_convex_collision(mesh, points, indices, clear_existing)` was tested on a duplicated cube: it replaced the
+box with one convex element, returned 1, and `save_asset` succeeded (`get_simple_collision_count=1`). The full-map
+retrofit is applied with `unreal/apply_map_collision.py -Manifest=<manifest>` to the existing level's mesh assets,
+so no actors are respawned. The full Ascent retrofit reported `appliedMeshes=514`, `appliedElements=552`,
+`failedMeshes=0`; the remaining 674 meshes keep one box each. Note: after a reload,
+`EditorStaticMeshLibrary.get_simple_collision_count` returns `-1` even when `AggGeom` exists; the plugin's
+`GetSimpleCollisionCount` reads `AggGeom.GetElementCount()` directly and returns the real count (verified on the
+saved cube and map meshes), so `verify_map_native.py` uses the plugin count when the module is loaded. Reload
+verification of the full Ascent level: 8,489 actors (8,339 static + 2 skeletal + 148 lights), 1,188 meshes with
+simple collision, **1,226 collision shapes**, `collisionMissing=0`; 514 source meshes contribute 552 hulls and the
+other 674 use one box each.
 
 ### Fidelity reports
 

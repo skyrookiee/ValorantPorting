@@ -17,6 +17,20 @@ def command_line_value(name):
     return (match.group(1) or match.group(2)) if match else None
 
 
+def simple_collision_count(mesh):
+    """EditorStaticMeshLibrary returns -1 after reload even when AggGeom exists; the plugin reads it directly."""
+    library = getattr(unreal, "ValorantPortingEditorLibrary", None)
+    if library is not None:
+        try:
+            return int(library.get_simple_collision_count(mesh))
+        except Exception:
+            pass
+    try:
+        return int(unreal.EditorStaticMeshLibrary.get_simple_collision_count(mesh))
+    except Exception:
+        return 0
+
+
 def main():
     level_path = command_line_value("Level") or "/Game/ValorantPorting/Maps/Ascent_Native"
     summary_only = (command_line_value("SummaryOnly") or "").lower() in ("1", "true", "yes")
@@ -28,6 +42,7 @@ def main():
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors()
     counts = {}
     static_meshes = {}
+    mesh_assets = {}
     instanced = []
     lights = []
     for actor in actors:
@@ -38,6 +53,7 @@ def main():
             mesh = component.static_mesh
             if mesh is not None:
                 static_meshes[mesh.get_name()] = static_meshes.get(mesh.get_name(), 0) + 1
+                mesh_assets[mesh.get_path_name()] = mesh
             for ism in actor.get_components_by_class(unreal.InstancedStaticMeshComponent):
                 instanced.append((actor.get_actor_label(), ism.get_instance_count(),
                                   ism.static_mesh.get_name() if ism.static_mesh else None))
@@ -60,6 +76,20 @@ def main():
                           " intensity=" + str(round(component.intensity, 2)) +
                           " color=" + str(component.light_color))
 
+    collision_meshes = 0
+    collision_shapes = 0
+    collision_missing = 0
+    collision_examples = {}
+    for path, mesh in mesh_assets.items():
+        shape_count = simple_collision_count(mesh)
+        if shape_count > 0:
+            collision_meshes += 1
+            collision_shapes += shape_count
+            if len(collision_examples) < 12:
+                collision_examples[mesh.get_name()] = shape_count
+        else:
+            collision_missing += 1
+
     print("VP_MAP_VERIFY_SUMMARY " + json.dumps({
         "level": level_path,
         "actors": len(actors),
@@ -68,6 +98,10 @@ def main():
         "instancedComponents": len(instanced),
         "instances": sum(item[1] for item in instanced),
         "lights": lights,
+        "collisionMeshes": collision_meshes,
+        "collisionShapes": collision_shapes,
+        "collisionMissing": collision_missing,
+        "collisionExamples": collision_examples,
     }))
 
 

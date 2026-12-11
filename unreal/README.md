@@ -302,8 +302,24 @@ A full-map Ascent native export (all 32 visual sublevels) found 3,987 renderable
 1,613 ISM components with 6,136 instances, 148 lights, 1,189 unique meshes, 885 textures and 307 override materials
 (0 missing; 200 source LODs omitted by the glTF writer are listed in `Unsupported`). It wrote 10,249 files / 0.92 GB.
 Importing it produced 8,339 `StaticMeshActor`s + 2 `SkeletalMeshActor`s + 148 light actors (8,489 total), converted
-1,598 materials (0 failed), assigned 2,212 overrides (0 missing) and added box collision to 1,188 meshes; a separate
-reload kept all 8,489 actors. UE content is ~1.01 GB.
+1,598 materials (0 failed), assigned 2,212 overrides (0 missing) and added simple collision to 1,188 meshes; a separate
+reload kept all 8,489 actors. 514 meshes carry source `AggGeom`; the `apply_map_collision.py` retrofit replaced their
+box collision with 552 source hulls when the optional plugin is built, and the other 674 keep the box approximation.
+UE content is ~1.01 GB.
+
+### Source collision plugin
+
+UE 5.8's Python API cannot add a convex element to a `StaticMesh` `BodySetup`; it only offers a box/sphere/capsule
+sized to the whole mesh or convex decomposition of the mesh itself. [`ValorantPortingEditor`](ValorantPortingEditor/README.md)
+is a small editor-only C++ module that exposes `add_convex_collision(mesh, vertices, indices, clear_existing)`. The
+manifest carries the tessellated source hulls (`Collision[].HullVertices/HullIndices`), and `import_map_native.py`
+auto-detects the plugin. If it is not built, the import logs `VP_MAP_COLLISION_PLUGIN_MISSING` and keeps the box
+fallback, so the Python-only path still works.
+
+`unreal/apply_map_collision.py -Manifest=<manifest.json>` retrofits an existing imported level without respawning
+actors. On the full Ascent level it replaced the box collision on 514 meshes with 552 source hulls (0 failures);
+the other 674 meshes keep their box. A separate reload found 1,188 collision meshes / 1,226 shapes / 0 missing,
+alongside the same 8,489 actors.
 
 Current native map limits:
 
@@ -311,8 +327,11 @@ Current native map limits:
   component is not serialized into the saved level (a reload leaves the container actor with no ISM). The importer
   spawns one `StaticMeshActor` per source instance using the exact `InstanceWorldTransforms`, so placement is preserved
   but runtime instancing is lost. The source ISM grouping remains in the manifest.
-- **Collision is box-approximated.** Each unique map mesh gets one box simple collision and placed components use
-  `BlockAll`; source UCX/UBX/convex bodies are not reconstructed.
+- **Collision is source-based where the cooked asset kept simple geometry.** 514 of the 1,188 Ascent meshes carry
+  source `AggGeom`: 51 boxes, 2 capsules and 469 convex meshes (499 hulls, 11,715 vertices). The optional
+  [`ValorantPortingEditor`](ValorantPortingEditor/README.md) C++ plugin applies those hulls to the mesh `BodySetup`;
+  without the plugin the importer keeps one box per mesh. Meshes without `AggGeom` rely on cooked complex collision,
+  which is not decoded, and keep the box approximation. All placed components use `BlockAll`.
 - **Override material variants.** `Map.OverrideMaterials` keeps every per-component override; the importer creates
   native instances for those not already imported (35 in the Art_Def test) and imported their decoded textures. All
   362 override assignments resolved (`materialOverridesMissing=0`). Materials whose source parameters exceed the
@@ -345,7 +364,8 @@ exactly one stage actor at `OPENED_AND_LOADED`.
 
 Every export writes `<name>.fidelity.md` next to the manifest. It records part/material/texture/ animation/sound/effect
 counts, file counts by kind, missing dependencies, unsupported or metadata-only items, and the exporter's known
-approximations (for example flattened ISM, box collision, portable material graphs, experimental additive clips).
+approximations (for example flattened ISM, box fallback where source collision is absent, portable material graphs,
+experimental additive clips).
 The report is generated from the manifest alone, so it can be regenerated:
 
 ```text
