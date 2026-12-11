@@ -67,7 +67,16 @@ public static class SceneManifest
                 var metadata = step["Data"]?["Metadata"];
                 if (metadata is null || metadata.Type == JTokenType.Null) continue;
                 if (metadata.ToObject<List<ExportManifest.ManifestAnimationSource>>() is { } sources)
+                {
+                    var stepName = step["Data"]?["Name"]?.ToString() ?? "";
+                    var target = (step["SceneTarget"] ?? step["Settings"]?["SceneTarget"])?.ToString() ?? "";
+                    foreach (var source in sources)
+                    {
+                        source.StepName = stepName;
+                        source.Target = target;
+                    }
                     result.AddRange(sources);
+                }
             }
         }
         catch (JsonException)

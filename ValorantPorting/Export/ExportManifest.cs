@@ -134,6 +134,10 @@ public sealed class ExportManifest
         public string Name;
         public string ObjectPath;
         public string Type;
+        // The scene step this source was attached to. The Unreal importer uses it to associate the source montage or
+        // sequence with the composed clip that Blender wrote for the same step.
+        public string StepName;
+        public string Target;
         public double SequenceLength;
         public int NumFrames;
         public double RateScale;

@@ -59,8 +59,9 @@ exports write binary glTF meshes, PNG textures and a destination-neutral manifes
 Unreal** runs the same coordinated scene through headless Blender at 60 fps and writes animation-only FBX per
 armature; `unreal/import_manifest.py` imports the meshes and binds the FBX clips to the skeletons the glTF import
 created. Wushu FP + Standard Vandal agent/gun reload produced 2 AnimSequences at 2.9333 s each with 0 errors / 0
-warnings, and re-import is idempotent. Remaining Unreal work: native material graphs, notifies/curves/root
-motion/montages, map/VFX/audio adapters and the shared reusable-model library. Details:
+warnings, and re-import is idempotent. Instanced meshes now carry all LODs, a persistent native LOD chain, mesh+
+skeleton sockets, audio and rebuilt montages/notifies. Remaining Unreal work: native material graphs, native montage
+sections/segments (Python API limitation), map/VFX/audio cue adapters and bulk UI selection. Details:
 `docs/DESTINATION_CAPABILITY_MATRIX.md`, `docs/UNREAL_IMPORT_TEST.md`, `unreal/README.md`.
 
 Blender scene sends now reuse the existing agent/gun armature (the scene bar's **Reuse models**, on by default) and
@@ -72,6 +73,11 @@ Animation metadata extraction now records source frames, rate, loop, root motion
 notifies, sections, slot segments and curve keys in the manifest's `AnimationSources`. The Wushu char-select montage
 yielded 2 notifies, 2 sections, 1 slot and 2 segments; the Vandal reload yielded 177 frames / 2.9333 s. Blender also
 adds those notifies/sections as per-action pose markers (`VP Aud_C`, `VP Section: Loop`), validated 4/4 markers.
+Unreal rebuilds a native `AnimMontage` from the composed clip and adds native notify events at the source times
+(`Aud_C` at 0 s and 4.5166 s, persisted after reload). Because the source notify class is absent in the test project,
+events use `AnimNotify_PlayMontageNotify` with the source name as payload. The Python API cannot set
+`CompositeSections`, so the native montage has one default section; the two source sections and slot segments stay in
+the manifest and are logged by `VP_SECTIONS_METADATA`.
 
 Unreal scene imports now share `/Game/ValorantPorting/Shared/<mesh>` and `/Shared/Animations`; importing the Wushu +
 Vandal reload scene and then the fire scene left **4 meshes / 4 skeletons / 4 AnimSequences** with 0 errors and no

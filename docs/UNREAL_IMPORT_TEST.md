@@ -98,8 +98,8 @@ idempotent: two consecutive imports left exactly the two AnimSequences and repor
 times. Logs: `E:\ValorantPortingUE\import_app_scene.log`, `import_scene_ue2_a.log`, `import_scene_ue2_b.log`,
 `list_ue2_anims.log`.
 
-This confirms the coordinated agent + weapon animation path. It still does **not** preserve Unreal notifies, curves,
-root motion or montage structure, so the capability matrix keeps those as partial/metadata.
+This confirms the coordinated agent + weapon animation path. Native montages/notifies are now rebuilt where the
+UE 5.8 Python API exposes them; montage sections and slot/segment layout remain metadata-only.
 
 ## Animation metadata extraction
 
@@ -121,8 +121,32 @@ FP_Core_AK_S0_Reload  AnimSequence  length=2.9333 s  frames=177  rate=1  loop=Fa
 ```
 
 The same metadata was written into a scene manifest (`AnimationSources`: 2 notifies, 2 sections, 1 slot) and the
-scene still exported 5 glTF + 2 FBX with 0 failures. This preserves the source structure as structured metadata;
-native UE notifies/montages are not rebuilt yet.
+scene exported 5 glTF + 1 composed FBX. The importer then created a native `AnimMontage` from the composed clip,
+added native notify events, and kept the source sections/segments as metadata:
+
+```text
+VP_NOTIFY CS_Wushu_S0_CharSelect_Montage Aud_C time=0.0 class=/Game/Audio/Aud_AnimNotify.Aud_AnimNotify_C
+VP_NOTIFY CS_Wushu_S0_CharSelect_Montage Aud_C time=4.5166 class=/Game/Audio/Aud_AnimNotify.Aud_AnimNotify_C
+VP_SECTIONS_METADATA CS_Wushu_S0_CharSelect_Montage count=2 names=Default, Loop
+VP_METADATA CS_Wushu_S0_CharSelect_Montage type=AnimMontage ... notifies=2 sections=2
+Success - 0 error(s), 1 warning(s)
+```
+
+After a separate process reload:
+
+```text
+VP_VERIFY_MONTAGE  /Game/ValorantPorting/Shared/Animations/CS_Wushu_S0_CharSelect_Montage
+VP_VERIFY_NOTIFIES 2
+VP_VERIFY_NOTIFY   time 0.0001  duration 0.0  class AnimNotify_PlayMontageNotify  payload Aud_C
+VP_VERIFY_NOTIFY   time 4.5166  duration 0.0  class AnimNotify_PlayMontageNotify  payload Aud_C
+Success - 0 error(s), 0 warning(s)
+```
+
+The source notify class (`/Game/Audio/Aud_AnimNotify.Aud_AnimNotify_C`) is not in the test project, so the importer
+uses `AnimNotify_PlayMontageNotify` and stores the source name as the payload. The source montage has two sections;
+the Python API does not expose `CompositeSections`, so the native montage keeps one default section. The 2-section
+layout remains in the manifest and is logged by `VP_SECTIONS_METADATA`. Logs:
+`import_montage_rebuild2.log`, `verify_montage_rebuild3.log`.
 
 ## Native material instances
 

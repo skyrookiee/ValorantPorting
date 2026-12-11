@@ -188,6 +188,231 @@ def find_skeletal_mesh(root, hint):
     return fallback
 
 
+def match_source_sequences(source, sequences):
+    """Find the imported clips that belong to a source animation step (step name, source name, slot segments)."""
+    keys = []
+    for value in (source.get("StepName"), source.get("Name")):
+        if value:
+            keys.append(safe_name(value).lower())
+    for slot in source.get("Slots") or []:
+        for segment in slot.get("Segments") or []:
+            name = segment.get("Animation") or ""
+            if name:
+                keys.append(safe_name(name).lower())
+    for key in keys:
+        exact = [asset for asset in sequences
+                 if asset.get_name().lower() == key or asset.get_name().lower().startswith(key + "_")]
+        if exact:
+            return exact
+    return []
+
+
+def load_notify_class(notify):
+    """The source notify class only exists when the user's project has the game's notify assets."""
+    path = notify.get("ClassPath") or ""
+    if not path:
+        return None, ""
+    try:
+        notify_class = unreal.load_class(None, path)
+    except Exception:
+        notify_class = None
+    return notify_class, path
+
+
+def add_animation_notifies(target, source):
+    """Recreate the source notify events on the imported montage/sequence."""
+    notifies = source.get("Notifies") or []
+    if not notifies:
+        return 0, 0
+    track = "VP_Notifies"
+    try:
+        unreal.AnimationLibrary.add_animation_notify_track(target, track)
+    except Exception as error:
+        unreal.log_warning("VP_NOTIFY_TRACK_FAILED " + target.get_name() + " " + str(error))
+        return 0, 0
+
+    added = 0
+    approximated = 0
+    for data in notifies:
+        name = safe_name(data.get("Name") or "Notify")
+        time = float(data.get("Time") or 0)
+        duration = float(data.get("Duration") or 0)
+        notify_class, class_path = load_notify_class(data)
+        event = None
+        try:
+            if notify_class is not None and duration > 0 and issubclass(notify_class, unreal.AnimNotifyState):
+                event = unreal.AnimationLibrary.add_animation_notify_state_event(
+                    target, track, time, duration, notify_class)
+            elif notify_class is not None and issubclass(notify_class, unreal.AnimNotify):
+                event = unreal.AnimationLibrary.add_animation_notify_event(
+                    target, track, time, notify_class)
+            else:
+                # The game notify class is not in this project. Keep the event name/timing with a native montage
+                # notify so gameplay code can still listen for it; the class itself is metadata-only.
+                event = unreal.AnimationLibrary.add_animation_notify_event(
+                    target, track, time, unreal.AnimNotify_PlayMontageNotify)
+                if event is not None:
+                    try:
+                        event.set_editor_property("notify_name", name)
+                    except Exception:
+                        pass
+                approximated += 1
+        except Exception as error:
+            unreal.log_warning("VP_NOTIFY_FAILED " + target.get_name() + " " + name + " " + str(error))
+            continue
+        if event is None:
+            unreal.log_warning("VP_NOTIFY_NOT_CREATED " + target.get_name() + " " + name)
+            continue
+        added += 1
+        unreal.log("VP_NOTIFY " + target.get_name() + " " + name + " time=" + str(round(time, 4)) +
+                   " class=" + (class_path or "AnimNotify_PlayMontageNotify"))
+    return added, approximated
+
+
+def add_animation_curves(target, source):
+    curves = source.get("Curves") or []
+    added = 0
+    for curve in curves:
+        name = curve.get("Name") or ""
+        keys = curve.get("Keys") or []
+        if not name or not keys:
+            continue
+        try:
+            unreal.AnimationLibrary.add_curve(target, name, unreal.RawCurveTrackTypes.RCT_FLOAT)
+            times = [float(key.get("Time") or 0) for key in keys]
+            values = [float(key.get("Value") or 0) for key in keys]
+            unreal.AnimationLibrary.add_float_curve_keys(target, name, times, values)
+            added += 1
+            unreal.log("VP_CURVE " + target.get_name() + " " + name + " keys=" + str(len(keys)))
+        except Exception as error:
+            unreal.log_warning("VP_CURVE_FAILED " + target.get_name() + " " + name + " " + str(error))
+    return added
+
+
+def apply_root_motion(target, source):
+    """Copy the source root-motion flags onto an imported AnimSequence."""
+    if not isinstance(target, unreal.AnimSequence):
+        return
+    try:
+        unreal.AnimationLibrary.set_root_motion_enabled(target, bool(source.get("RootMotion")))
+    except Exception as error:
+        unreal.log_warning("VP_ROOT_MOTION_FAILED " + target.get_name() + " " + str(error))
+    lock = source.get("RootMotionRootLock") or ""
+    lock_types = {
+        "RefPose": "REF_POSE",
+        "AnimFirstFrame": "ANIM_FIRST_FRAME",
+        "Zero": "ZERO",
+    }
+    if lock in lock_types:
+        try:
+            enum_value = getattr(unreal.RootMotionRootLock, lock_types[lock])
+            unreal.AnimationLibrary.set_root_motion_lock_type(target, enum_value)
+        except Exception as error:
+            unreal.log_warning("VP_ROOT_LOCK_FAILED " + target.get_name() + " " + str(error))
+    if source.get("ForceRootLock"):
+        try:
+            unreal.AnimationLibrary.set_is_root_motion_lock_forced(target, True)
+        except Exception as error:
+            unreal.log_warning("VP_ROOT_LOCK_FORCE_FAILED " + target.get_name() + " " + str(error))
+
+
+def create_montage(source, sequence, animation_root):
+    name = safe_name(source.get("Name") or (sequence.get_name() + "_Montage"))
+    path = animation_root + "/" + name
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        if not unreal.EditorAssetLibrary.delete_asset(path):
+            unreal.log_warning("VP_MONTAGE_DELETE_FAILED " + path)
+            return None
+    factory = unreal.AnimMontageFactory()
+    try:
+        factory.set_editor_property("source_animation", sequence)
+        skeleton = sequence.get_editor_property("Skeleton")
+        if skeleton is not None:
+            factory.set_editor_property("target_skeleton", skeleton)
+        montage = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+            name, animation_root, unreal.AnimMontage, factory)
+    except Exception as error:
+        unreal.log_warning("VP_MONTAGE_FAILED " + name + " " + str(error))
+        return None
+    if montage is None:
+        return None
+    try:
+        montage.set_editor_property("rate_scale", float(source.get("RateScale") or 1.0))
+    except Exception:
+        pass
+    montage.modify()
+    if not unreal.EditorAssetLibrary.save_asset(montage.get_path_name(), only_if_is_dirty=False):
+        unreal.log_warning("VP_MONTAGE_SAVE_FAILED " + montage.get_path_name())
+    return montage
+
+
+def rebuild_animation_metadata(manifest, animations, root):
+    """Rebuild native notifies/curves/montages from AnimationSources.
+
+    Sections and the exact montage slot/segment layout are only available as metadata through the Python API;
+    the montage itself is rebuilt from the composed clip that Blender wrote for the same step.
+    """
+    sources = manifest.get("AnimationSources") or []
+    if not sources:
+        return {}
+    sequences = []
+    for path in animations:
+        asset = unreal.EditorAssetLibrary.load_asset(path)
+        if isinstance(asset, unreal.AnimSequence):
+            sequences.append(asset)
+    if not sequences:
+        unreal.log_warning("VP_METADATA_NO_SEQUENCES")
+        return {"sources": len(sources), "unmatched": len(sources)}
+
+    animation_root = manifest.get("AnimationDestination") or (root + "/Animations")
+    montages = []
+    notifies = 0
+    curves = 0
+    approximated = 0
+    sections = 0
+    unmatched = []
+    for source in sources:
+        matches = match_source_sequences(source, sequences)
+        if not matches and len(sequences) == 1:
+            matches = sequences
+        if not matches:
+            unmatched.append(source.get("Name") or source.get("ObjectPath") or "?")
+            unreal.log_warning("VP_METADATA_UNMATCHED " + str(source.get("Name")))
+            continue
+        target = matches[0]
+        if (source.get("Type") or "") == "AnimMontage":
+            montage = create_montage(source, target, animation_root)
+            if montage is not None:
+                target = montage
+                montages.append(montage.get_path_name())
+        else:
+            apply_root_motion(target, source)
+        added, approx = add_animation_notifies(target, source)
+        notifies += added
+        approximated += approx
+        curves += add_animation_curves(target, source)
+        sections += len(source.get("Sections") or [])
+        if source.get("Sections"):
+            names = ", ".join(str(section.get("Name") or "") for section in source.get("Sections"))
+            unreal.log("VP_SECTIONS_METADATA " + target.get_name() + " count=" +
+                       str(len(source.get("Sections"))) + " names=" + names)
+        target.modify()
+        if not unreal.EditorAssetLibrary.save_asset(target.get_path_name(), only_if_is_dirty=False):
+            unreal.log_warning("VP_METADATA_SAVE_FAILED " + target.get_path_name())
+        unreal.log("VP_METADATA " + str(source.get("Name")) + " type=" + str(source.get("Type")) +
+                   " target=" + target.get_name() + " notifies=" + str(added) +
+                   " sections=" + str(len(source.get("Sections") or [])))
+    return {
+        "sources": len(sources),
+        "montages": montages,
+        "notifies": notifies,
+        "notify_classes_approximated": approximated,
+        "curves": curves,
+        "sections_metadata_only": sections,
+        "unmatched": unmatched,
+    }
+
+
 def import_audio(manifest, root):
     """Import the scene's WAV cues as native SoundWave assets (Blender places the same files in its sequencer)."""
     files = manifest.get("Files", {}).get("audio", [])
@@ -361,6 +586,7 @@ def main():
                    " skeleton=" + (skeleton.get_name() if skeleton else "null"))
     for failure in failures:
         unreal.log_error("VP_ANIMATION_FAILED " + failure)
+    metadata = rebuild_animation_metadata(manifest, animations, root)
 
     unreal.log("VP_IMPORT_SUMMARY " + json.dumps({
         "manifest": manifest_path,
@@ -373,6 +599,7 @@ def main():
         "audio": audio,
         "animations": animations,
         "animation_failures": failures,
+        "animation_metadata": metadata,
         "missing": manifest.get("Missing", []),
         "unsupported": manifest.get("Unsupported", []),
     }))

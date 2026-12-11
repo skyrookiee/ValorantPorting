@@ -73,6 +73,39 @@ AnimSequences (no duplicates) and both runs reported 0 errors / 0 warnings.
 
 Logs: `E:\ValorantPortingUE\import_scene_manifest2.log`, `import_scene_ue2_a.log`, `import_scene_ue2_b.log`.
 
+## Native montages and notifies
+
+`AnimationSources` records the source montage/sequence type, length, rate, root-motion/additive flags, curves,
+notifies, sections and slot segments. The importer rebuilds the native parts it can through the UE 5.8 Python API:
+
+```text
+VP_NOTIFY CS_Wushu_S0_CharSelect_Montage Aud_C time=0.0 class=/Game/Audio/Aud_AnimNotify.Aud_AnimNotify_C
+VP_NOTIFY CS_Wushu_S0_CharSelect_Montage Aud_C time=4.5166 class=/Game/Audio/Aud_AnimNotify.Aud_AnimNotify_C
+VP_SECTIONS_METADATA CS_Wushu_S0_CharSelect_Montage count=2 names=Default, Loop
+VP_METADATA CS_Wushu_S0_CharSelect_Montage type=AnimMontage target=CS_Wushu_S0_CharSelect_Montage notifies=2
+```
+
+It creates an `AnimMontage` from the composed clip Blender wrote for the same animation step (matched through
+`StepName`), adds a notify track, and recreates the source events. When the game's notify class is not present in the
+project it uses `AnimNotify_PlayMontageNotify` and stores the source notify name as the payload, so gameplay code can
+still listen for it. Source curves are recreated with `AnimationLibrary.add_float_curve_keys`; root-motion flags are
+copied for non-montage sequences.
+
+Validated after a separate process reload:
+
+```text
+VP_VERIFY_MONTAGE    <AnimMontage /Game/ValorantPorting/Shared/Animations/CS_Wushu_S0_CharSelect_Montage>
+VP_VERIFY_NOTIFIES   2
+VP_VERIFY_NOTIFY     time 0.0001     payload Aud_C  class AnimNotify_PlayMontageNotify
+VP_VERIFY_NOTIFY     time 4.5166     payload Aud_C  class AnimNotify_PlayMontageNotify
+Success - 0 error(s), 0 warning(s)
+```
+
+Limits: the Python API does not expose `CompositeSections` or the montage slot/segment arrays, so the rebuilt montage
+has one native default section covering the composed clip (13.9167 s). The source sections (`Default`, `Loop` at
+5.1667 s) and slot segments stay in the manifest and are logged as metadata; native section boundaries need a
+C++/editor-utility pass. Source notify classes also require the game's assets to exist in the project.
+
 ## Shared agent/weapon library
 
 Scene manifests map every glb to a stable content folder:
