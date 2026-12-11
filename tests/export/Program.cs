@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using CUE4Parse.UE4.Assets.Exports;
+using CUE4Parse.UE4.Assets.Exports.Wwise;
 using Newtonsoft.Json;
 using ValorantPorting;
 using ValorantPorting.AppUtils;
@@ -62,6 +63,53 @@ internal static class Program
         {
             Console.WriteLine("NO_PROVIDER");
             return 2;
+        }
+
+        if (args.Contains("soundprobe"))
+        {
+            var terms = args.SkipWhile(a => a != "soundprobe").Skip(1).ToList();
+            var filter = terms.FirstOrDefault() ?? "Play_Wp_AK47";
+            var entries = GameSounds.List(vm.Provider)
+                .Where(e => e.EventName.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                .Take(5).ToList();
+            if (entries.Count == 0)
+            {
+                Console.WriteLine("SOUNDPROBE_NONE " + filter);
+                return 1;
+            }
+            foreach (var entry in entries)
+            {
+                var name = entry.EventPath[(entry.EventPath.LastIndexOf('/') + 1)..];
+                var audio = vm.Provider.LoadPackageObject<UAkAudioEvent>($"{entry.EventPath}.{name}");
+                Console.WriteLine($"SOUNDPROBE_EVENT {entry.EventPath} radius={audio.MaxAttenuationRadius} " +
+                                  $"min={audio.MinimumDuration} max={audio.MaximumDuration} infinite={audio.IsInfinite}");
+            }
+            var first = entries[0];
+            var variants = GameSounds.Variants(vm.Provider, first.EventPath);
+            Console.WriteLine("SOUNDPROBE_VARIANTS " + variants.Count);
+            if (variants.Count > 0 && GameSounds.Wav(first.EventPath, variants[0]) is { } wav)
+                Console.WriteLine("SOUNDPROBE_WAV " + wav);
+            return 0;
+        }
+
+        if (args.Contains("soundprepare"))
+        {
+            var objectPath = args.SkipWhile(a => a != "soundprepare").Skip(1).FirstOrDefault();
+            if (objectPath is null) { Console.WriteLine("SOUNDPREPARE needs an object path"); return 1; }
+            var package = objectPath[..objectPath.LastIndexOf('.')].Replace("/Game/", "ShooterGame/Content/");
+            var item = new AnimationItem(package, objectPath[(objectPath.LastIndexOf('.') + 1)..]);
+            var index = AbilityResolver.Shared(vm.Provider);
+            var sources = AnimationSounds.SourcesOf(item);
+            foreach (var source in sources)
+                Console.WriteLine($"SOUNDPREPARE_SOURCE {source} cues={AnimationSounds.Read(vm.Provider, source).Count}");
+            var placed = AnimationSounds.Prepare(vm.Provider, sources,
+                AnimationSounds.IsFirstPerson(item), new AnimationSounds.Links(index.FilesUsing, index.FilesUsedBy));
+            Console.WriteLine("SOUNDPREPARE_COUNT " + placed.Count);
+            foreach (var sound in placed)
+                Console.WriteLine($"SOUNDPREPARE {sound.Name} time={sound.Time:0.####} radius={sound.MaxAttenuationRadius} " +
+                                  $"duration={sound.Duration:0.####} infinite={sound.Infinite} loop={sound.Loop} " +
+                                  $"voice={sound.Voice} path={sound.Path}");
+            return 0;
         }
 
         if (args.Contains("tejoagent"))

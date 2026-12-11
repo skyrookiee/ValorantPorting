@@ -74,5 +74,5 @@ animation/audio packages.
 2. Reconstruct the original UE material parent/functions/static switches and map the manifest's source parameters onto native instances; the glTF importer already creates BaseColor/Normal/Occlusion/MetallicRoughness instances with source material names.
 3. Keep the persistent UE LOD chain (per-LOD `reimport_all_custom_lods` + save) and mesh+skeleton sockets, then parent material instances.
 4. Reusable-model library: Blender scene sends reuse armatures (5/5, actions persist); Unreal scenes write shared meshes/skeletons under `/Game/ValorantPorting/Shared` and add new AnimSequences (reload then fire: 4 meshes / 4 skeletons / 4 clips). Remaining: material reuse in Shared.
-5. Add map and VFX destination adapters (audio now imports native `SoundWave` assets; attenuation/cues/playback still pending) and document destination capability parity.
+5. Add map and VFX destination adapters (audio now imports native `SoundWave` assets and source-radius `SoundAttenuation`; sound cues/playback still pending) and document destination capability parity.
 6. Obtain the decision for the 18 self-based additive clips (keep refusing or export raw deltas).

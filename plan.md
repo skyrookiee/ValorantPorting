@@ -94,9 +94,11 @@ both, and `CS_WeaponPoint` persists after reload (`num_sockets=2`). The exporter
 `SkeletalMeshEditorSubsystem.import_lod` builds the native LOD0→3 chain, and each LOD is reimported and saved in the
 same step so the chain survives a separate reload (`lod_count=3`, validated in `verify_lod_persist5.log`).
 
-Scene WAV cues now reach Unreal too: the manifest lists `Sounds` timing/loop/voice and `Files.audio`, and the importer
-creates native `SoundWave` assets under `/Game/ValorantPorting/Shared/Audio` (validated with a test WAV, 0 errors).
-Attenuation, sound cues and animation-triggered playback remain undone.
+Scene WAV cues now reach Unreal too: the manifest lists `Sounds` timing/loop/voice plus the source Wwise
+duration/infinite flag/max attenuation radius and `Files.audio`. The importer creates native `SoundWave` assets under
+`/Game/ValorantPorting/Shared/Audio`, creates shared native `SoundAttenuation` assets for non-zero radii and assigns
+them (validated with a 1250-unit radius; falloff persists after reload). The curve shape is approximate because Wwise
+only exposes the maximum radius. Native sound cues and animation-triggered playback remain undone.
 
 Both destinations now use the shared `SceneManifest` builder. Blender scene sends write `Exports/Blender/<scene>/scene.json`
 plus a manifest with parts/materials/`AnimationSteps`/`AnimationSources` and the PSA list; Unreal adds glTF/FBX and

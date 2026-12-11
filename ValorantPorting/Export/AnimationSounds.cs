@@ -5,6 +5,7 @@ using CUE4Parse.FileProvider;
 using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Animation;
 using CUE4Parse.UE4.Assets.Exports.Engine;
+using CUE4Parse.UE4.Assets.Exports.Wwise;
 using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Assets.Objects.Properties;
 using CUE4Parse.UE4.Objects.UObject;
@@ -399,7 +400,8 @@ public static class AnimationSounds
     }
 
     // a .wav at a moment of the animation; Loop: the game repeats it while the animation plays
-    public record Placed(double Time, string Path, string Name, bool Loop = false, bool Voice = false); // Voice: a voice line (not cut by the next animation)
+    public record Placed(double Time, string Path, string Name, bool Loop = false, bool Voice = false,
+        double MaxAttenuationRadius = 0, double Duration = 0, bool Infinite = false); // Voice: a voice line (not cut by the next animation)
 
     // The sounds to send with an animation, each as a .wav (one version: the 1st or 3rd person one to match,
     // English voice): effects and/or voice lines
@@ -411,6 +413,7 @@ public static class AnimationSounds
         var cues = (effects ? sounds : []).Concat(voiceLines ? voice : []).ToList();
 
         var wavs = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var events = new Dictionary<string, (double Radius, double Duration, bool Infinite)>(StringComparer.OrdinalIgnoreCase);
         foreach (var cue in cues)
         {
             if (!wavs.TryGetValue(cue.EventPath, out var wav))
@@ -427,10 +430,28 @@ public static class AnimationSounds
                 }
             }
 
-            if (wav is not null) placed.Add(new Placed(cue.Time, wav, cue.EventPath[(cue.EventPath.LastIndexOf('/') + 1)..], !cue.Voice && IsLoop(cue), cue.Voice));
+            if (wav is null) continue;
+            if (!events.TryGetValue(cue.EventPath, out var info)) events[cue.EventPath] = info = EventInfo(provider, cue.EventPath);
+            placed.Add(new Placed(cue.Time, wav, cue.EventPath[(cue.EventPath.LastIndexOf('/') + 1)..],
+                !cue.Voice && IsLoop(cue), cue.Voice, info.Radius, info.Duration, info.Infinite));
         }
 
         return placed;
+    }
+
+    // The source Wwise event's attenuation radius and duration. 0 radius: the event is not attenuated.
+    private static (double Radius, double Duration, bool Infinite) EventInfo(IFileProvider provider, string eventPath)
+    {
+        try
+        {
+            var name = eventPath[(eventPath.LastIndexOf('/') + 1)..];
+            var audioEvent = provider.LoadPackageObject<UAkAudioEvent>($"{eventPath}.{name}");
+            return (audioEvent.MaxAttenuationRadius, audioEvent.MaximumDuration, audioEvent.IsInfinite);
+        }
+        catch (Exception)
+        {
+            return (0, 0, false);
+        }
     }
 
     // where an animation's cues can be: its montage first (that's what the game plays), then the animation itself;

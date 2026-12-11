@@ -268,17 +268,22 @@ A scene with a WAV cue (`Sounds: TestSound at 0.5 s`) wrote it into the manifest
 
 ```text
 Sounds:  TestSound  C:/.../test_sound.wav  time=0.5  loop=false  voice=false  target=agent:FP
+         maxAttenuationRadius=1250  duration=1.0  infinite=false
 Files.audio: [C:/.../test_sound.wav]
 AudioDestination: /Game/ValorantPorting/Shared/Audio
 ```
 
-UE 5.8 imported it as a native asset:
+UE 5.8 imported it as a native asset and rebuilt the source attenuation:
 
 ```text
+VP_ATTENUATION_ASSET /Game/ValorantPorting/Shared/Audio/Attenuation/VP_Attenuation_1250  radius=1250.0
+VP_ATTENUATION test_sound radius=1250.0
 VP_AUDIO /Game/ValorantPorting/Shared/Audio/test_sound.test_sound
-VP_AUDIO_ASSET .../test_sound.test_sound  SoundWave
 Success - 0 error(s), 0 warning(s)
 ```
 
-Log: `E:\ValorantPortingUE\import_audio.log`, `verify_audio.log`. Attenuation, sound cues and animation-triggered
-playback are not reconstructed yet.
+A separate reload reports `AttenuationSettings=<SoundAttenuation VP_Attenuation_1250>`,
+`falloff_distance=1250`, `distance_algorithm=LINEAR`. The source Wwise event only exposes the maximum radius, so the
+curve shape is approximated with a linear falloff; events with radius 0 remain unattenuated. Logs:
+`import_audio_atten2.log`, `verify_audio_atten2.log`. Native sound cues and animation-triggered playback are not
+reconstructed yet.

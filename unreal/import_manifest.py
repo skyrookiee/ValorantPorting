@@ -413,12 +413,43 @@ def rebuild_animation_metadata(manifest, animations, root):
     }
 
 
+def create_attenuation(radius, destination):
+    """A shared native SoundAttenuation asset for one source Wwise attenuation radius (cm)."""
+    name = "VP_Attenuation_" + str(int(round(radius)))
+    path = destination + "/Attenuation/" + name
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        existing = unreal.EditorAssetLibrary.load_asset(path)
+        if existing is not None:
+            return existing
+    factory = unreal.SoundAttenuationFactory()
+    try:
+        attenuation = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+            name, destination + "/Attenuation", unreal.SoundAttenuation, factory)
+        settings = attenuation.get_editor_property("Attenuation")
+        settings.set_editor_property("falloff_distance", float(radius))
+        settings.set_editor_property("distance_algorithm", unreal.AttenuationDistanceModel.LINEAR)
+        attenuation.set_editor_property("Attenuation", settings)
+        attenuation.modify()
+        unreal.EditorAssetLibrary.save_asset(attenuation.get_path_name(), only_if_is_dirty=False)
+        unreal.log("VP_ATTENUATION_ASSET " + attenuation.get_path_name() + " radius=" + str(radius))
+        return attenuation
+    except Exception as error:
+        unreal.log_warning("VP_ATTENUATION_FAILED " + name + " " + str(error))
+        return None
+
+
 def import_audio(manifest, root):
     """Import the scene's WAV cues as native SoundWave assets (Blender places the same files in its sequencer)."""
     files = manifest.get("Files", {}).get("audio", [])
     if not files:
         return 0
     destination = manifest.get("AudioDestination") or (root + "/Audio")
+    radii = {}
+    for sound in manifest.get("Sounds") or []:
+        radius = float(sound.get("MaxAttenuationRadius") or 0)
+        if radius <= 0 or not sound.get("Path"):
+            continue
+        radii[os.path.normcase(os.path.abspath(sound["Path"]))] = radius
     imported = 0
     for wav in files:
         if not os.path.exists(wav):
@@ -431,8 +462,20 @@ def import_audio(manifest, root):
         task.replace_existing = True
         task.save = True
         unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+        radius = radii.get(os.path.normcase(os.path.abspath(wav)))
         for path in [str(p) for p in task.imported_object_paths]:
             imported += 1
+            asset = unreal.EditorAssetLibrary.load_asset(path)
+            if radius and isinstance(asset, unreal.SoundWave):
+                attenuation = create_attenuation(radius, destination)
+                if attenuation is not None:
+                    try:
+                        asset.set_editor_property("AttenuationSettings", attenuation)
+                        asset.modify()
+                        unreal.EditorAssetLibrary.save_asset(asset.get_path_name(), only_if_is_dirty=False)
+                        unreal.log("VP_ATTENUATION " + asset.get_name() + " radius=" + str(radius))
+                    except Exception as error:
+                        unreal.log_warning("VP_ATTENUATION_ASSIGN_FAILED " + path + " " + str(error))
             unreal.log("VP_AUDIO " + path)
     return imported
 

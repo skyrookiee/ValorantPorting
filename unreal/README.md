@@ -192,29 +192,35 @@ Success - 0 error(s), 0 warning(s)
 Logs: `import_lod_persist2.log`, `verify_lod_persist5.log`. The separate LOD meshes remain available for engines or
 workflows that prefer explicit LOD assets.
 
-## Audio (partial)
+## Audio
 
-Scene WAV cues are listed in the manifest's `Sounds` (name, path, time, loop, voice, target) and imported as native
-`SoundWave` assets under `/Game/ValorantPorting/Shared/Audio`:
+Scene WAV cues are listed in the manifest's `Sounds` (name, path, time, loop, voice, target, source duration,
+infinite flag, attenuation radius) and imported as native `SoundWave` assets under
+`/Game/ValorantPorting/Shared/Audio`. The source Wwise event's `MaxAttenuationRadius` becomes a shared native
+`SoundAttenuation` asset and is assigned to the SoundWave:
 
 ```text
+VP_ATTENUATION_ASSET /Game/ValorantPorting/Shared/Audio/Attenuation/VP_Attenuation_1250  radius=1250.0
+VP_ATTENUATION test_sound radius=1250.0
 VP_AUDIO /Game/ValorantPorting/Shared/Audio/test_sound.test_sound
-VP_AUDIO_ASSET .../test_sound.test_sound  SoundWave
 Success - 0 error(s), 0 warning(s)
 ```
 
-Blender places the same WAVs in its sequencer. Unreal does not yet reconstruct attenuation, sound cues or
-animation-triggered playback; only the native SoundWave assets and the manifest timing metadata are rebuilt.
+A separate process reload confirms `AttenuationSettings=VP_Attenuation_1250`, `falloff_distance=1250`,
+`distance_algorithm=LINEAR`. The radius is the source value; the falloff curve is an approximation because the Wwise
+event only exposes the maximum radius. Events with radius 0 stay unattenuated. Blender places the same WAVs in its
+sequencer. Native sound cues (`SoundCue`) and animation-triggered playback are not rebuilt yet.
 
 ## Current limits
 
 - glTF carries geometry, skin weights, skeleton and material slots. It does **not** carry the original Unreal
   material graph, static switches, shader permutations or animation tracks.
-- Animation clips are validated for timing and skeleton binding. Unreal notifies, curves, sync markers, root-motion
-  flags and montage structure are **not** reconstructed yet; additive clips use the Blender-side composition only.
+- Animation clips are validated for timing and skeleton binding. Native montages/notifies are rebuilt (with the source
+  class when present, otherwise `AnimNotify_PlayMontageNotify` + name payload); montage sections/slot layout and
+  root-motion flags on montages remain metadata-only. Additive clips use the Blender-side composition only.
 - The FBX contains the scene's final composed action, not one file per source PSA. The manifest keeps each source PSA
   path for traceability.
 - Re-importing the same manifest replaces its clips in place. Scene imports share the stable
   `/Game/ValorantPorting/Shared` mesh/skeleton library; the single-asset "Send to Unreal" button still uses its own
   asset folder.
-- Maps, VFX, audio and gameplay data have no Unreal adapter yet.
+- Maps, VFX, sound cues/playback and gameplay data have no Unreal adapter yet.

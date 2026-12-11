@@ -107,6 +107,9 @@ public static class SceneManifest
                         Loop = sound["Loop"]?.ToObject<bool>() ?? false,
                         Voice = sound["Voice"]?.ToObject<bool>() ?? false,
                         Target = target,
+                        MaxAttenuationRadius = sound["MaxAttenuationRadius"]?.ToObject<double>() ?? 0,
+                        Duration = sound["Duration"]?.ToObject<double>() ?? 0,
+                        Infinite = sound["Infinite"]?.ToObject<bool>() ?? false,
                     });
                 }
             }

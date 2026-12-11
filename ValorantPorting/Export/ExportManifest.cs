@@ -127,6 +127,10 @@ public sealed class ExportManifest
         public bool Loop;
         public bool Voice;
         public string Target;
+        // Source Wwise event data: 0 radius means the event is not attenuated.
+        public double MaxAttenuationRadius;
+        public double Duration;
+        public bool Infinite;
     }
 
     public sealed class ManifestAnimationSource

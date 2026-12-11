@@ -67,7 +67,10 @@ public static class GameSounds
         {
             var timer = Stopwatch.StartNew();
             var starting = wwise is null;
-            wwise ??= new WwiseProvider((AbstractVfsFileProvider)provider, "");
+            // The packaged CUE4Parse build only exposes the eager constructor. Pass the Paks folder (not an empty
+            // string) so it can locate the game directory and read the banks from the provider.
+            wwise ??= new WwiseProvider((AbstractVfsFileProvider)provider,
+                AppSettings.Current.ArchivePath ?? AppContext.BaseDirectory);
             if (starting) AppLog.Information($"Sound system ready in {timer.ElapsedMilliseconds} ms.");
             IdleTimer.Change(IdleRelease, System.Threading.Timeout.InfiniteTimeSpan);
 

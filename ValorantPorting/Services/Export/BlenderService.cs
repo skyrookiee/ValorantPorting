@@ -92,7 +92,8 @@ public class BlenderService : SocketServiceBase
                 additive.Type, BasePath = additive.BasePath?.Replace("\\", "/"), additive.BaseFraction, additive.BaseScaled
             },
             SequencePaths = sequencePaths?.Select(p => p.Replace("\\", "/")).ToList(),
-            Sounds = sounds?.Select(s => new { Path = s.Path.Replace("\\", "/"), s.Time, s.Name, s.Loop, s.Voice }).ToList(),
+            Sounds = sounds?.Select(s => new { Path = s.Path.Replace("\\", "/"), s.Time, s.Name, s.Loop, s.Voice,
+                s.MaxAttenuationRadius, s.Duration, s.Infinite }).ToList(),
             // the particle effects it plays (character select intros, casts), each at its moment on its bone
             Effects = effects,
             // recoverable source animation properties (notifies, sections, curves, root motion) for the manifest
