@@ -8,11 +8,9 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Export.Blender;
 using ValorantPorting.Services;
-using JsonException = Newtonsoft.Json.JsonException;
 
 namespace ValorantPorting.Export.Unreal;
 
@@ -108,11 +106,7 @@ public static class UnrealSceneExport
             }
         }
 
-        var first = pieces.FirstOrDefault(p => p.Settings.SceneRole == "agent") ?? pieces.First();
-        var manifest = ExportManifest.From(first.Data, "unreal", name);
-        manifest.Name = name;
-        manifest.AssetType = "Scene";
-        foreach (var piece in pieces.Where(p => !ReferenceEquals(p, first))) manifest.Append(piece.Data);
+        var manifest = SceneManifest.Build(name, "unreal", pieces.Select(piece => piece.Data).ToList(), steps, name);
         manifest.Files["gltf"] = gltf;
         manifest.Files["textures"] = textures;
         manifest.Files["fbx"] = fbx;
@@ -129,10 +123,7 @@ public static class UnrealSceneExport
         manifest.Missing.AddRange(failures.Select(f => "export:" + f));
         manifest.Unsupported.AddRange(unsupported);
 
-        var sourceSteps = AnimationSteps(steps);
-        manifest.AnimationSteps.AddRange(sourceSteps);
-        manifest.AnimationSources.AddRange(AnimationSources(steps)
-            .DistinctBy(source => source.ObjectPath + "|" + source.Name));
+        var sourceSteps = manifest.AnimationSteps;
         var psas = sourceSteps
             .SelectMany(s => new[] { s.SourcePsa, s.UpperPsa, s.GunPsa }.Concat(s.SequencePsas))
             .Where(p => !string.IsNullOrEmpty(p))
@@ -177,58 +168,6 @@ public static class UnrealSceneExport
         if (dot >= 0) name = name[..dot];
         var lod = System.Text.RegularExpressions.Regex.Match(name, @"_LOD\d+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         return lod.Success ? name[..lod.Index] : name;
-    }
-
-    // The scene's animation steps, in application order, with their mode and additive flag. The FBX clips are the
-    // composed result; this list keeps the source composition traceable in the manifest.
-    private static List<ExportManifest.ManifestAnimationStep> AnimationSteps(IReadOnlyList<object> steps)
-    {
-        var result = new List<ExportManifest.ManifestAnimationStep>();
-        try
-        {
-            foreach (var step in JArray.FromObject(steps))
-            {
-                var data = step["Data"];
-                if (data?["Type"]?.ToString() != "Animation") continue;
-                result.Add(new ExportManifest.ManifestAnimationStep
-                {
-                    Name = data["Name"]?.ToString() ?? "",
-                    Target = (step["SceneTarget"] ?? step["Settings"]?["SceneTarget"])?.ToString() ?? "",
-                    Mode = data["Mode"]?.ToString() ?? "Replace",
-                    Additive = data["Additive"]?.Type == JTokenType.Object,
-                    SourcePsa = data["AnimationPath"]?.ToString() ?? "",
-                    UpperPsa = data["UpperAnimationPath"]?.ToString(),
-                    GunPsa = data["GunAnimationPath"]?.ToString(),
-                    SequencePsas = (data["SequencePaths"] as JArray)?.Select(clip => clip.ToString()).ToList() ?? new(),
-                });
-            }
-        }
-        catch (JsonException)
-        {
-            // the manifest still records the action names; source step details are a bonus
-        }
-        return result;
-    }
-
-    // The source properties the app attached to each animation step (notifies, sections, curves, root motion).
-    private static List<ExportManifest.ManifestAnimationSource> AnimationSources(IReadOnlyList<object> steps)
-    {
-        var result = new List<ExportManifest.ManifestAnimationSource>();
-        try
-        {
-            foreach (var step in JArray.FromObject(steps))
-            {
-                var metadata = step["Data"]?["Metadata"];
-                if (metadata is null || metadata.Type == JTokenType.Null) continue;
-                if (metadata.ToObject<List<ExportManifest.ManifestAnimationSource>>() is { } sources)
-                    result.AddRange(sources);
-            }
-        }
-        catch (JsonException)
-        {
-            // the step/clip records remain; source metadata is a bonus
-        }
-        return result;
     }
 
     private static FbxReport? ReadReport(string path)

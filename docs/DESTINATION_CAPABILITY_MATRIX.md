@@ -26,7 +26,7 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | VFX/particles | partial | none | Blender effect proxies/sounds |
 | Audio | full (WAV/Blender VSE) | none | no UE sound adapter |
 | Gameplay data | metadata only | metadata only | serialized properties not yet exported |
-| Fidelity manifest | full | full | `ExportManifest` written for both destinations |
+| Fidelity manifest | full | full | `ExportManifest` for both; scenes share `SceneManifest` (parts, materials, `AnimationSteps`, `AnimationSources`). Blender writes `scene.json` + PSA list; Unreal writes glTF/FBX + clip list. |
 
 ## Confirmed Unreal import result
 

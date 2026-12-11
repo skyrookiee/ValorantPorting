@@ -48,6 +48,7 @@ animation/audio packages.
 - `Export/Unreal/UnrealSceneExport.cs`: agent + gun + animation scene export. It writes the same scene JSON the Blender destination receives, exports the meshes as glTF, runs `unreal/export_scene_fbx.py` in headless Blender and records one animation FBX per armature.
 - `unreal/import_manifest.py`: imports the glTF meshes, then imports each animation FBX with `FBXIT_ANIMATION` onto the skeleton the glTF import created.
 - `Export/AnimationMetadata.cs`: reads the source `UAnimSequence`/`UAnimMontage` and records recoverable properties in the manifest's `AnimationSources`: frames, length, rate, loop, root motion, additive/ref pose, retarget source, notifies, sections, slot segments and curve keys.
+- `Export/SceneManifest.cs`: shared builder for both destinations. Blender scenes now write `Exports/Blender/<scene>/scene.json` plus `<scene>.manifest.json` with parts, materials, `AnimationSteps`, `AnimationSources` and the PSA list; Unreal adds glTF/FBX and per-armature clips.
 - Validated end-to-end: the app scene export produced 5 glTF, 2 animation FBX and 2 AnimSequences (agent + gun reload, 2.9333 s each); UE 5.8 imported with **0 errors / 0 warnings**, and a second import replaced the clips without duplicates.
 - The scene bar has **Send scene to Unreal**; Blender asset exports write the same manifest under `Exports/Blender/<asset>/`.
 - The Unreal button writes the file package **and** still sends the legacy UDP message.

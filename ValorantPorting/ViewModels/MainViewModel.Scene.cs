@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
@@ -525,8 +526,17 @@ public partial class MainViewModel
             }
             else
             {
+                var folder = Path.Combine(App.ExportsFolder.FullName, "Blender", ExportManifest.SafeName(name));
+                Directory.CreateDirectory(folder);
+                var scenePath = Path.Combine(folder, "scene.json");
+                File.WriteAllText(scenePath, BlenderService.SceneMessageJson(name, steps));
+                var manifest = SceneManifest.Build(name, "blender", pieces.Select(piece => piece.Data).ToList(), steps, name);
+                manifest.Files["scene"] = new List<string> { scenePath };
+                manifest.Files["psa"] = SceneManifest.PsaFiles(manifest.AnimationSteps);
+                manifest.Write(folder);
                 BlenderService.SendScene(name, steps);
-                AppLog.Information($"Sent scene {name} ({steps.Count} steps) to BLENDER in {Math.Round(timer.Elapsed.TotalSeconds, 3)}s.");
+                AppLog.Information($"Sent scene {name} ({steps.Count} steps) to BLENDER in {Math.Round(timer.Elapsed.TotalSeconds, 3)}s. " +
+                                   $"Manifest: {manifest.Files["manifest"][0]}");
             }
             if (SceneAgent != null) RegisterSentAsset(BuildAnimationFilterKey(EAssetType.Character, SceneAgent.Item));
             _ = Task.Run(() => MemoryHelper.ReleaseAfterLoading($"After sending a scene"));

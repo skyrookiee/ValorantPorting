@@ -256,8 +256,8 @@ public sealed class ExportManifest
     {
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, SafeName(Name) + ".manifest.json");
-        File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
         Files["manifest"] = new List<string> { path };
+        File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
     }
 
     public static string SafeName(string? name)

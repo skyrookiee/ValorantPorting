@@ -291,6 +291,32 @@ internal static class Program
             return metadata.Count > 0 ? 0 : 1;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("blendmanifest"))
+        {
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "blendmanifest").Skip(1).ToList();
+            var scenePath = terms.FirstOrDefault() ?? Path.Combine(outDir, "matrix", "Agent30_Wushu_fp.json");
+            var scene = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(scenePath));
+            var steps = scene["Data"]!["Steps"]!.ToList();
+            var models = new List<ValorantPorting.Export.ExportData>();
+            foreach (var step in steps.Where(s => s["Data"]?["Type"]?.ToString() != "Animation"))
+                models.Add(step["Data"]!.ToObject<ValorantPorting.Export.ExportData>()!);
+            var sceneName = scene["Data"]!["Name"]!.ToString();
+            var manifest = SceneManifest.Build(sceneName, "blender", models, steps.Cast<object>().ToList(), sceneName);
+            manifest.Files["psa"] = SceneManifest.PsaFiles(manifest.AnimationSteps);
+            var folder = Path.Combine(outDir, "Exports", "Blender", ExportManifest.SafeName(sceneName));
+            Directory.CreateDirectory(folder);
+            var writtenScene = Path.Combine(folder, "scene.json");
+            File.WriteAllText(writtenScene, BlenderService.SceneMessageJson(sceneName, steps.Cast<object>().ToList()));
+            manifest.Files["scene"] = new List<string> { writtenScene };
+            manifest.Write(folder);
+            Console.WriteLine($"BLENDMANIFEST folder={folder} steps={manifest.AnimationSteps.Count} " +
+                              $"sources={manifest.AnimationSources.Count} psas={manifest.Files["psa"].Count} " +
+                              $"notifies={manifest.AnimationSources.Sum(s => s.Notifies.Count)} " +
+                              $"sections={manifest.AnimationSources.Sum(s => s.Sections.Count)} " +
+                              $"manifest={manifest.Files["manifest"][0]}");
+            return manifest.AnimationSteps.Count > 0 && manifest.Files["psa"].Count > 0 ? 0 : 1;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("listexports"))
         {
             var packages = Environment.GetCommandLineArgs().SkipWhile(a => a != "listexports").Skip(1).ToList();

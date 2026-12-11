@@ -80,6 +80,10 @@ The Unreal glTF import also creates native `MaterialInstanceConstant` assets wit
 BaseColor/Normal/Occlusion/MetallicRoughness texture parameters and blend variants; the original Valorant parent
 graph/static switches are still not recovered.
 
+Both destinations now use the shared `SceneManifest` builder. Blender scene sends write `Exports/Blender/<scene>/scene.json`
+plus a manifest with parts/materials/`AnimationSteps`/`AnimationSources` and the PSA list; Unreal adds glTF/FBX and
+per-armature clips. Validated Blender scene manifest: 2 steps, 1 source, 2 PSAs, 2 notifies, 2 sections.
+
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
 (the fixture is mislabeled "Primordium") is the first acceptance fixture, not a special case.  
 Constraints: CUE4Parse stays **read-only** (no parser changes, no branch/commit). Changes belong in the app export
