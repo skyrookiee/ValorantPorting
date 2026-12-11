@@ -864,6 +864,23 @@ internal static class Program
             return invalid == 0 && empty == 0 ? 0 : 1;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("additiveprobe"))
+        {
+            var listPath = Path.Combine(outDir, "additive-invalid.txt");
+            if (!File.Exists(listPath)) { Console.WriteLine("ADDITIVEPROBE missing " + listPath); return 2; }
+            foreach (var file in File.ReadAllLines(listPath))
+            {
+                var package = file.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) ? file[..^".uasset".Length] : file;
+                if (!vm.Provider.TryLoadPackageObject(package, out UObject asset) ||
+                    asset is not CUE4Parse.UE4.Assets.Exports.Animation.UAnimSequence sequence) continue;
+                var refName = sequence.RefPoseSeq?.Name.Text ?? "null";
+                Console.WriteLine($"ADDITIVEPROBE {sequence.Name} type={sequence.AdditiveAnimType} " +
+                                  $"refType={sequence.RefPoseType} ref={refName} frame={sequence.RefFrameIndex} " +
+                                  $"frames={sequence.NumFrames} length={sequence.SequenceLength:0.####} self={refName == sequence.Name}");
+            }
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("charload"))
         {
             var listPath = Path.Combine(outDir, "char-anim-files.txt");
