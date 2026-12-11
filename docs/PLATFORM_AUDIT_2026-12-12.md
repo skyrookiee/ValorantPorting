@@ -200,8 +200,14 @@ Validated closures:
 
 The 3P model closure includes 17 textures, 4 material instances, 3 materials, the skeletal mesh, skeleton, physics
 asset and physical material. The CharSelect montage closure includes the two animation sequences, the montage, 7
-audio events, 7 particle systems and the VFX meshes/materials behind them. The planner is still a diagnostic; the
-app's export buttons do not consume it yet.
+audio events, 7 particle systems and the VFX meshes/materials behind them.
+
+Every export now runs the same closure while writing its manifest and records a `Dependencies` summary (roots,
+packages, assets, edges, missing project/engine packages, back edges, truncation and class counts) in the manifest
+and the fidelity report. Map exports add each visual sublevel as a root, because sublevels are separate packages. A
+3-actor Ascent probe produced 2 roots, 1,608 packages, 2,108 assets, 14,215 edges, 0 missing project packages, 62
+missing engine packages and 11,035 back edges, without truncation. The app's export buttons still do not show the
+planner before export; the summary is provenance written after the fact.
 
 ## 6. Extraction and fidelity status
 
@@ -397,7 +403,8 @@ Severity: **High** = can break trust, safety or a primary workflow; **Medium** =
 - **Dependencies:** `AssetIndex`, catalog normalization, export manifest.
 - **Validation:** inventory/coverage counts match; planner closure for Wushu includes all 849 assets and reports 0
   missing project packages; no cycles cause hangs.
-- **Status:** **foundation added** (`AssetIndex`, `inventory`, `graph`, `plan`), app wiring open.
+- **Status:** **foundation added** (`AssetIndex`, `inventory`, `graph`, `plan`, and a dependency summary in every
+  export manifest); a pre-export UI preflight is still open.
 
 ### F-05 — High — Remaining fidelity gaps are real
 
@@ -555,7 +562,8 @@ Severity: **High** = can break trust, safety or a primary workflow; **Medium** =
 - [ ] Update CUE4Parse-Conversion/ImageSharp and make the advisory check blocking.
 - [ ] Add superseded banners to stale audit docs and refresh README/plan claims.
 - [x] Add a pak-side map fallback (`AssetCatalog.MapWorlds` + `LoadMaps` union).
-- [ ] Wire `AssetIndex` into app catalogs and the export planner.
+- [x] Record the dependency closure in every export manifest and fidelity report.
+- [ ] Add a pre-export dependency preflight in the UI and wire the index into the remaining catalogs.
 
 ### P1 — destination-independent discovery and reconstruction
 

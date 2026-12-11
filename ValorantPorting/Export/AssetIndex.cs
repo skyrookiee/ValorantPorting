@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using CUE4Parse.FileProvider;
 using CUE4Parse.UE4.Assets;
 using Newtonsoft.Json;
@@ -58,6 +59,139 @@ public static class AssetIndex
         public int Failed;
         public List<string> Failures = new();
         public string CachePath;
+    }
+
+    public sealed class PlannedAsset
+    {
+        public string Package = "";
+        public string Name = "";
+        public string ClassName = "";
+    }
+
+    public sealed class PlanResult
+    {
+        public string Root = "";
+        public List<string> Roots = new();
+        public List<string> MissingRoots = new();
+        public bool RootFound;
+        public int MaxDepth;
+        public int MaxPackages;
+        public List<PackageRecord> Packages = new();
+        public List<PlannedAsset> Assets = new();
+        public List<ClassCount> Classes = new();
+        public Dictionary<string, int> Missing = new(StringComparer.OrdinalIgnoreCase);
+        public int BackEdges;
+        public bool Truncated;
+        public int CacheHits;
+        public int CacheMisses;
+        public int Failed;
+        public List<string> Failures = new();
+    }
+
+    public sealed class ClassCount
+    {
+        public string Class = "";
+        public int Count;
+    }
+
+    private static readonly ConditionalWeakTable<IFileProvider, Dictionary<string, string>> KeyMaps = new();
+
+    private static Dictionary<string, string> BuildKeyMap(IFileProvider provider)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in provider.Files.Keys)
+            if (key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) ||
+                key.EndsWith(".umap", StringComparison.OrdinalIgnoreCase))
+                map[NormalizePackagePath(key)] = key;
+        return map;
+    }
+
+    // Walks the dependency closure from one or more package/object roots using the on-demand builder. The provider's
+    // package-key map is cached per provider; the package headers themselves are cached by Builder. Multiple roots
+    // are used for maps, whose sublevels are separate packages and would otherwise be missing from the closure.
+    public static PlanResult Plan(IFileProvider provider, string cachePath, string root,
+        int maxDepth = 12, int maxPackages = 5000, DateTime? gameUpdate = null) =>
+        PlanMany(provider, cachePath, new[] { root }, maxDepth, maxPackages, gameUpdate);
+
+    public static PlanResult PlanMany(IFileProvider provider, string cachePath, IEnumerable<string> roots,
+        int maxDepth = 12, int maxPackages = 5000, DateTime? gameUpdate = null)
+    {
+        var normalizedRoots = roots.Select(NormalizePackagePath)
+            .Where(root => !string.IsNullOrEmpty(root))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var result = new PlanResult
+        {
+            Root = normalizedRoots.FirstOrDefault() ?? "",
+            Roots = normalizedRoots,
+            MaxDepth = Math.Max(0, maxDepth),
+            MaxPackages = Math.Max(0, maxPackages),
+        };
+        var keyByPath = KeyMaps.GetValue(provider, BuildKeyMap);
+        var builder = new Builder(provider, cachePath, gameUpdate);
+        var queue = new Queue<(string Key, int Depth)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in normalizedRoots)
+        {
+            if (!keyByPath.TryGetValue(root, out var rootKey))
+            {
+                result.MissingRoots.Add(root);
+                continue;
+            }
+            result.RootFound = true;
+            seen.Add(root);
+            queue.Enqueue((rootKey, 0));
+        }
+        if (!result.RootFound) return result;
+
+        while (queue.Count > 0)
+        {
+            if (result.MaxPackages > 0 && result.Packages.Count >= result.MaxPackages)
+            {
+                result.Truncated = true;
+                break;
+            }
+
+            var (key, depth) = queue.Dequeue();
+            var record = builder.Ensure(key);
+            if (record == null) continue;
+            result.Packages.Add(record);
+            foreach (var edge in record.Edges)
+            {
+                var target = NormalizePackagePath(edge.Target);
+                if (string.IsNullOrEmpty(target)) continue;
+                if (!keyByPath.TryGetValue(target, out var targetKey))
+                {
+                    result.Missing[target] = result.Missing.GetValueOrDefault(target) + 1;
+                    continue;
+                }
+                if (!seen.Add(target))
+                {
+                    result.BackEdges++;
+                    continue;
+                }
+                if (depth < result.MaxDepth) queue.Enqueue((targetKey, depth + 1));
+            }
+        }
+        builder.Save();
+
+        result.CacheHits = builder.CacheHits;
+        result.CacheMisses = builder.CacheMisses;
+        result.Failed = builder.Failed;
+        result.Failures = builder.Failures;
+        result.Assets = result.Packages
+            .SelectMany(package => package.AssetList.Select(asset => new PlannedAsset
+            {
+                Package = package.Path,
+                Name = asset.Name,
+                ClassName = asset.ClassName,
+            }))
+            .ToList();
+        result.Classes = result.Assets.GroupBy(asset => asset.ClassName)
+            .OrderByDescending(group => group.Count())
+            .Select(group => new ClassCount { Class = group.Key, Count = group.Count() })
+            .ToList();
+        return result;
     }
 
     // On-demand builder for dependency closure/export planning: it loads one package at a time and keeps the same
@@ -281,6 +415,8 @@ public static class AssetIndex
             path = "/" + path;
         if (path.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase))
             path = path[..^".uasset".Length];
+        else if (path.EndsWith(".umap", StringComparison.OrdinalIgnoreCase))
+            path = path[..^".umap".Length];
         var dot = path.LastIndexOf('.');
         if (dot > path.LastIndexOf('/')) path = path[..dot];
         return path.TrimEnd('/');
@@ -304,7 +440,7 @@ public static class AssetIndex
         {
             var folder = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-            var temp = path + ".tmp";
+            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             File.WriteAllText(temp, JsonConvert.SerializeObject(index, Formatting.None));
             File.Move(temp, path, true);
         }

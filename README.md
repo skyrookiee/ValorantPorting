@@ -39,9 +39,9 @@ This is a community-updated fork of [Ka1serM/ValorantPorting](https://github.com
   `UsdStageActor` level, or **Export native map for Unreal** builds a real level of `StaticMeshActor`s, lights and
   native ISM instances from the source actor/component data (with the optional editor plugin; otherwise ISM instances
   are flattened).
-- **Fidelity reports**: each export writes `<name>.fidelity.md` with coverage counts, missing dependencies,
-  unsupported/metadata-only items and known approximations. It can be regenerated with
-  `GoldExport.exe fidelity <manifest>`.
+- **Fidelity reports**: each export writes `<name>.fidelity.md` with coverage counts, a source dependency closure
+  (packages/assets/missing project packages), unsupported/metadata-only items and known approximations. It can be
+  regenerated with `GoldExport.exe fidelity <manifest>`.
 - **Abilities tab**: ability models (Skye's dog, Raze's Boom Bot and grenade, Killjoy's turret, ...) with their in-game
   names, keys and icons. Models made of several parts come in assembled as in game (Chamber's trap), and rigs come with
   what hangs on them (Jett's Blade Storm knives on their bones). Their animations follow the Blender selection in the

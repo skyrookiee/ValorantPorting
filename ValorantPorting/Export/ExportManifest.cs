@@ -43,6 +43,32 @@ public sealed class ExportManifest
     // Native Unreal map reconstruction: placed actors/components, lights, instancing and source level names. The
     // USD scene stays the visual reference; this block is what import_map_native.py rebuilds as native actors.
     public ManifestMap Map;
+    // Source-side dependency closure for provenance. Built from the cached package index when the export is written;
+    // a missing/unknown root leaves it null instead of failing the export.
+    public ManifestDependencies? Dependencies;
+
+    public sealed class ManifestDependencies
+    {
+        public string Root = "";
+        public List<string> Roots = new();
+        public List<string> MissingRoots = new();
+        public int Packages;
+        public int Assets;
+        public int Edges;
+        public int MissingProjectPackages;
+        public int MissingEnginePackages;
+        public int BackEdges;
+        public bool Truncated;
+        public int CacheHits;
+        public int CacheMisses;
+        public List<ManifestClassCount> Classes = new();
+    }
+
+    public sealed class ManifestClassCount
+    {
+        public string Class = "";
+        public int Count;
+    }
 
     public sealed class ManifestPart
     {
@@ -480,8 +506,51 @@ public sealed class ExportManifest
         var report = Path.Combine(folder, SafeName(Name) + ".fidelity.md");
         Files["manifest"] = new List<string> { path };
         Files["report"] = new List<string> { report };
+        BuildDependencies();
         File.WriteAllText(report, BuildReport());
         File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
+    }
+
+    // Best-effort provenance: walk the source package's dependency closure through the cached index. The export is
+    // already complete at this point, so a missing provider/root or a scan error must not fail it.
+    private void BuildDependencies()
+    {
+        if (Dependencies != null || string.IsNullOrWhiteSpace(SourceAsset)) return;
+        var provider = AppVM.CUE4ParseVM?.Provider;
+        if (provider == null) return;
+        try
+        {
+            var roots = new List<string> { SourceAsset };
+            if (Map is { } map)
+                roots.AddRange(map.Levels.Select(level => level.SourcePath)
+                    .Where(path => !string.IsNullOrWhiteSpace(path)));
+            var plan = AssetIndex.PlanMany(provider, Path.Combine(App.DataFolder.FullName, "asset-index.json"),
+                roots, 6, 2000, MapExport.LastGameUpdate());
+            if (!plan.RootFound) return;
+            Dependencies = new ManifestDependencies
+            {
+                Root = plan.Root,
+                Roots = plan.Roots,
+                MissingRoots = plan.MissingRoots,
+                Packages = plan.Packages.Count,
+                Assets = plan.Assets.Count,
+                Edges = plan.Packages.Sum(package => package.Edges.Count),
+                MissingProjectPackages = plan.Missing.Keys.Count(path =>
+                    !path.StartsWith("/Engine", StringComparison.OrdinalIgnoreCase) &&
+                    !path.StartsWith("/Script", StringComparison.OrdinalIgnoreCase)),
+                MissingEnginePackages = plan.Missing.Keys.Count(path =>
+                    path.StartsWith("/Engine", StringComparison.OrdinalIgnoreCase)),
+                BackEdges = plan.BackEdges,
+                Truncated = plan.Truncated,
+                CacheHits = plan.CacheHits,
+                CacheMisses = plan.CacheMisses,
+                Classes = plan.Classes.Select(item => new ManifestClassCount { Class = item.Class, Count = item.Count }).ToList(),
+            };
+        }
+        catch (Exception ex)
+        {
+            Unsupported.Add("dependencies: " + ex.Message);
+        }
     }
 
     // Human-readable coverage/limitations report. Derived only from the manifest so it can also be regenerated for
@@ -530,6 +599,36 @@ public sealed class ExportManifest
             lines.Add("| Complex-collision meshes | " + Parts.Where(part => part.ComplexCollision)
                 .Select(part => part.SourceMeshPath).Where(path => !string.IsNullOrWhiteSpace(path))
                 .Distinct(StringComparer.OrdinalIgnoreCase).Count() + " |");
+        }
+        lines.Add("");
+        lines.Add("## Source dependencies");
+        lines.Add("");
+        if (Dependencies is { } dependencies)
+        {
+            lines.Add("- Root: `" + dependencies.Root + "`");
+            lines.Add("- Roots: " + dependencies.Roots.Count);
+            if (dependencies.MissingRoots.Count > 0)
+                lines.Add("- Missing roots: " + dependencies.MissingRoots.Count + " (`" +
+                          string.Join("`, `", dependencies.MissingRoots.Take(5)) + "`)");
+            lines.Add("- Packages: " + dependencies.Packages);
+            lines.Add("- Assets: " + dependencies.Assets);
+            lines.Add("- Dependency edges: " + dependencies.Edges);
+            lines.Add("- Missing project packages: " + dependencies.MissingProjectPackages);
+            lines.Add("- Missing engine packages: " + dependencies.MissingEnginePackages);
+            lines.Add("- Back edges (cycles/revisits): " + dependencies.BackEdges);
+            if (dependencies.Truncated) lines.Add("- Scan truncated at the export limit; counts are a lower bound.");
+            if (dependencies.Classes.Count > 0)
+            {
+                lines.Add("");
+                lines.Add("| Asset class | Count |");
+                lines.Add("| --- | ---: |");
+                foreach (var item in dependencies.Classes.Take(15))
+                    lines.Add("| " + item.Class + " | " + item.Count + " |");
+            }
+        }
+        else
+        {
+            lines.Add("Not recorded (the source root was not found in the package index).");
         }
         lines.Add("");
         lines.Add("## Files");
@@ -609,6 +708,12 @@ public sealed class ExportManifest
                       "because the native montage uses the composed clip.");
         if (Parts.Any(part => part.LodCount > 1))
             notes.Add("Meshes: higher LODs are imported as a native LOD chain; source LODs omitted by the glTF writer are reported.");
+        if (Dependencies is { Truncated: true })
+            notes.Add("Dependencies: the source closure scan was truncated at the export limit; package/asset counts are a lower bound.");
+        if (Dependencies is { MissingProjectPackages: > 0 } missing)
+            notes.Add("Dependencies: " + missing.MissingProjectPackages + " project package(s) referenced by the source were not found in the pak.");
+        if (Dependencies is { MissingRoots.Count: > 0 } missingRoots)
+            notes.Add("Dependencies: " + missingRoots.MissingRoots.Count + " source root(s) were not found in the pak.");
         return notes.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
