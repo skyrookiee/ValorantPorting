@@ -16,6 +16,7 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | Textures (PNG) | full | full | exported PNGs; UE imports them |
 | Original texture format/mips/colour space | metadata | metadata | manifest records size, mip count, pixel format, sRGB, compression |
 | PSA animations | full | partial | Blender split FBX at 60 fps; UE 5.8 imported agent + gun reload onto their glTF skeletons, 2.9333 s each, 0 errors / 0 warnings |
+| Imported action persistence | full | n/a | fake users keep Idle/Reload/Fire after save/reopen (3/3 in `test_action_persistence.py`) |
 | Animation notifies/curves/root motion | metadata only | metadata only | not yet exported as structured metadata; scene steps keep mode/additive/source PSA in the manifest |
 | Agent + weapon synchronized scene | full | partial | scene manifest + glTF + animation-only FBX; coordinated reload tested, montage/notify semantics not rebuilt |
 | Weapon attachments/sockets | full | partial | glTF hierarchy; UE sockets not reconstructed yet |

@@ -2082,6 +2082,7 @@ def layer_actions(armature, base, layer, name):
     if layer.get("vp_loops") and layer_length < base_length - 0.5:
         repeat_action(layer, math.ceil(base_length / layer_length))
     result = base.copy()
+    result.use_fake_user = True
     if base.get("vp_loops") and base_length < _action_length(layer) - 0.5:
         repeat_action(result, math.ceil(_action_length(layer) / base_length))
     result.name = f"{base.name} + {name}"
@@ -2135,6 +2136,7 @@ def layer_additive(armature, base, rebuilt, info, name):
     if rebuilt.get("vp_loops") and rebuilt_length < _action_length(base) - 0.5:
         repeat_action(rebuilt, math.ceil(_action_length(base) / rebuilt_length))
     result = base.copy()
+    result.use_fake_user = True
     if base.get("vp_loops") and _action_length(base) < _action_length(rebuilt) - 0.5:
         repeat_action(result, math.ceil(_action_length(rebuilt) / _action_length(base)))
     result.name = f"{base.name} + {name}"
@@ -2293,6 +2295,7 @@ def chain_actions(armature, base, clip, name, blend_seconds=CHAIN_BLEND_SECONDS,
     offset = base_end + blend - clip_start
 
     result = base.copy()
+    result.use_fake_user = True
     result.name = f"{base.name} → {name}"
     result["vp_loops"] = False
     armature.animation_data.action = result

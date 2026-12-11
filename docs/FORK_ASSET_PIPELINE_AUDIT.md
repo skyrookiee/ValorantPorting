@@ -71,6 +71,6 @@ animation/audio packages.
 1. Preserve animation notifies/curves/root motion and montage structure in the FBX/manifest route, and record additive flags explicitly.
 2. Add a native UE material pass from the manifest parameters: Material Instances, parent relationships, scalar/vector/texture parameters and blend modes.
 3. Assemble LODs into a single UE LOD chain, reconstruct sockets and attachments, and parent material instances.
-4. Implement the reusable-model workflow: import each agent/gun skeleton once, keep its actions across save/reopen, and add more animations without duplicating the scene.
+4. Complete the reusable-model workflow: imported actions now keep fake users and survive save/reopen (Idle/Reload/Fire validated); still reuse an existing agent/gun armature on re-import instead of creating a second copy.
 5. Add map and VFX/audio destination adapters; document destination capability parity.
 6. Obtain the decision for the 18 self-based additive clips (keep refusing or export raw deltas).

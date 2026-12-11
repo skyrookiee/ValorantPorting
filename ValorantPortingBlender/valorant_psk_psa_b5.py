@@ -1737,6 +1737,9 @@ def psaimport(filepath,
             Name = "(%s) %s" % (gen_name_part, Name)
 
         action = bpy.data.actions.new(name = Name)
+        # Keep every imported clip on save/reopen. Without a fake user, replacing the armature's action leaves the
+        # previous one with zero users and Blender drops it, which made multi-animation imports lose all but the last.
+        action.use_fake_user = True
 
         # force print usefull information to console(due to possible long execution)
         print("Action {0:>3d}/{1:<3d} frames: {2:>4d} {3}".format(
