@@ -20,7 +20,8 @@
 - The Agents/Weapons/Buddies/Flexes detail panel now shows the source package path.
 - Agents and weapons also show a summary of their explicit source animation slots (face/lower body for agents;
   1P/3P upper/lower for weapons), with the full slot list in the tooltip.
-- Agents show role/codename/shipping name; weapon skins show theme and content tier.
+- Agents show role/codename/shipping name; weapon skins show theme and content tier; buddies show level count; flexes
+  show their totem/equippable name.
 - The Animations tab has an "Explicit slots for scene agent + gun" filter. It uses the game's own
   `CharacterAnims*`/`AnimsFace3P`/`AnimsLowerBody3P` maps for the scene's selected agent and gun, not filename
   matching.

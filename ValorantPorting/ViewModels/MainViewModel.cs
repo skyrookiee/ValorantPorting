@@ -52,22 +52,48 @@ public partial class MainViewModel : ObservableObject
         RelationshipSummary = "";
         RelationshipDetails = "";
         SourceMetadata = "";
-        if (value is not AssetSelectorItem tile ||
-            CurrentAssetType is not (EAssetType.Character or EAssetType.Weapon)) return;
+        if (value is not AssetSelectorItem tile) return;
+
+        static string? ShortAssetName(CUE4Parse.UE4.Objects.UObject.FSoftObjectPath path)
+        {
+            var text = path.AssetPathName.Text;
+            if (string.IsNullOrEmpty(text)) return null;
+            var name = text[(text.LastIndexOf('.') + 1)..];
+            foreach (var suffix in new[] { "_PrimaryDataAsset", "_PrimaryAsset", "_C" })
+                if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) name = name[..^suffix.Length];
+            return name.Replace('_', ' ');
+        }
+
+        if (CurrentAssetType is not (EAssetType.Character or EAssetType.Weapon))
+        {
+            try
+            {
+                var main = tile.MainAsset;
+                if (CurrentAssetType == EAssetType.GunBuddy)
+                {
+                    var levels = main.GetOrDefault<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass[]>("Levels");
+                    if (levels is { Length: > 0 }) SourceMetadata = $"Levels {levels.Length}";
+                }
+                else if (CurrentAssetType == EAssetType.Flex)
+                {
+                    var totem = ShortAssetName(main.GetOrDefault<CUE4Parse.UE4.Objects.UObject.FSoftObjectPath>("Totem"));
+                    if (!string.IsNullOrEmpty(totem))
+                    {
+                        totem = totem.Replace("Equippable ", "").Replace(" Totem", "");
+                        SourceMetadata = "Totem " + totem;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                SourceMetadata = "";
+            }
+            return;
+        }
 
         try
         {
             var main = tile.MainAsset;
-            static string? ShortAssetName(CUE4Parse.UE4.Objects.UObject.FSoftObjectPath path)
-            {
-                var text = path.AssetPathName.Text;
-                if (string.IsNullOrEmpty(text)) return null;
-                var name = text[(text.LastIndexOf('.') + 1)..];
-                foreach (var suffix in new[] { "_PrimaryDataAsset", "_PrimaryAsset", "_C" })
-                    if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) name = name[..^suffix.Length];
-                return name.Replace('_', ' ');
-            }
-
             if (CurrentAssetType == EAssetType.Character)
             {
                 var role = ShortAssetName(main.GetOrDefault<CUE4Parse.UE4.Objects.UObject.FSoftObjectPath>("Role"));
