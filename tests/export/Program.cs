@@ -2671,6 +2671,66 @@ internal static class Program
             File.WriteAllText(bundlePath, JsonConvert.SerializeObject(bundle, Formatting.Indented));
             Console.WriteLine("ANIMSET agent=" + agent + " weapon=" + weapon + " skin=" + (string.IsNullOrEmpty(skin) ? "-" : skin) +
                               " actions=" + rows.Count + " psas=" + psaCache.Values.Count(path => path != null) + " wrote=" + bundlePath);
+
+            // A multi-action Blender scene: keep the base scene's agent/weapon model steps and replace its single
+            // animation with one step per synchronized FP/TP action. This is the research prototype for the unified
+            // project workflow; the add-on imports each step as an Action.
+            var baseScenePath = Path.Combine(outDir, "matrix", "Agent30_" + agent + "_anim_fp.json");
+            if (!File.Exists(baseScenePath))
+                baseScenePath = Path.Combine(Path.GetTempPath(), "opencode", "gold-export", "matrix",
+                    "Agent30_" + agent + "_anim_fp.json");
+            if (File.Exists(baseScenePath))
+            {
+                var baseScene = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(baseScenePath));
+                if (baseScene["Data"]?["Steps"] is Newtonsoft.Json.Linq.JArray baseSteps)
+                {
+                    var kept = new Newtonsoft.Json.Linq.JArray();
+                    foreach (var step in baseSteps)
+                    {
+                        var type = step["Data"]?["Type"]?.ToString();
+                        if (type is "Character" or "Weapon") kept.Add(step.DeepClone());
+                    }
+                    foreach (var rowObject in rows)
+                    {
+                        var row = Newtonsoft.Json.Linq.JObject.FromObject(rowObject);
+                        string? Value(string name) => row[name]?.ToString();
+                        void AddStep(string target, string? lower, string? upper, string? gun)
+                        {
+                            if (string.IsNullOrEmpty(lower) && string.IsNullOrEmpty(upper))
+                            {
+                                if (string.IsNullOrEmpty(gun)) return;
+                                target = "gun";
+                                lower = gun;
+                                gun = null;
+                            }
+                            var data = new Newtonsoft.Json.Linq.JObject
+                            {
+                                ["Name"] = Value("Action") + " " + target,
+                                ["Type"] = "Animation",
+                                ["AnimationPath"] = lower ?? upper ?? "",
+                                ["Repeat"] = 1,
+                                ["Mode"] = "Replace",
+                            };
+                            if (!string.IsNullOrEmpty(upper) && !string.IsNullOrEmpty(lower))
+                                data["UpperAnimationPath"] = upper;
+                            if (!string.IsNullOrEmpty(gun)) data["GunAnimationPath"] = gun;
+                            kept.Add(new Newtonsoft.Json.Linq.JObject
+                            {
+                                ["SceneTarget"] = target,
+                                ["Data"] = data,
+                                ["Settings"] = new Newtonsoft.Json.Linq.JObject { ["SceneTarget"] = target },
+                            });
+                        }
+                        AddStep("agent:FP", Value("FPPsa"), null, Value("GunFPPsa"));
+                        AddStep("agent:TP", Value("TPLowerPsa"), Value("TPUpperPsa"), Value("GunTPPsa"));
+                    }
+                    baseScene["Data"]!["Steps"] = kept;
+                    baseScene["Data"]!["Name"] = bundle.Name + " Scene";
+                    var scenePath = Path.Combine(outDir, "animset-" + bundle.Name + "-scene.json");
+                    File.WriteAllText(scenePath, baseScene.ToString(Formatting.Indented));
+                    Console.WriteLine("ANIMSET_SCENE " + scenePath);
+                }
+            }
             return rows.Count > 0 ? 0 : 1;
         }
 

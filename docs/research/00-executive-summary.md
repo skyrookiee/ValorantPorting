@@ -79,6 +79,7 @@ Validated Blender 5.2.2 experiments:
 | Event markers | 2 audio markers + 2 section markers (`VP_EVENT_MARKERS_OK 4`) |
 | Sockets | `SOCKET_CS_WeaponPoint` follows `R_WeaponPoint` (`VP_SOCKET_EMPTY_OK`) |
 | FP scene reuse | 5 armatures reused, no duplicates (`VP_SCENE_REUSE_OK 5`) |
+| Multi-action scene | 4 animation steps -> 5 Actions on 5 armatures; all persisted (`VP_ANIMSET_OK 5`) |
 | Material switches | test scene had 0 switches (`VP_SWITCH_COUNT 0`) |
 
 The FP scene has separate FP agent, TP agent, gun, magazine and sight armatures. Reuse works when the scene is

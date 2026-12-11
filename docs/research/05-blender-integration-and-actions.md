@@ -27,6 +27,7 @@ Environment: Blender 5.2.2 LTS, `--factory-startup`, add-on loaded from the repo
 | Sockets | repository fixture | `SOCKET_CS_WeaponPoint` child-of `R_WeaponPoint` (`VP_SOCKET_EMPTY_OK`) |
 | FP scene reuse | `Agent30_Wushu_anim_fp.json` | 5 armatures before/after; no duplicates (`VP_SCENE_REUSE_OK 5`) |
 | Material switches | Wushu FP scene | 0 switches in that scene (`VP_SWITCH_COUNT 0`) |
+| Multi-action scene | `animset-Wushu_AK_AnimSet-scene.json` | 4 animation steps imported as 5 Actions on 5 armatures; all persisted after save/reopen (`VP_ANIMSET_OK 5`) |
 
 The FP scene's 5 armatures are FP agent, TP agent, gun, magazine and sight. The reuse test confirms the add-on
 reuses existing armatures when `ReuseExistingArmatures` is set; it does not create duplicates.
@@ -54,6 +55,10 @@ it. The authored idle/reload clips do. A gun-only preview therefore looks detach
 The README's "snaps into the right hand" claim needs either an automatic idle pose or a clear note.
 
 ## Action ownership and persistence
+
+The multi-action scene experiment imported a scene with 2 model steps and 4 animation steps (EquipFast and Equip,
+FP and TP) into 5 Actions across 5 armatures; save/reopen preserved all 5 with fake users. This is the first
+end-to-end proof that the add-on can hold multiple reusable actions in one project.
 
 The persistence test shows Actions survive save/reopen with fake users. The add-on uses Blender Actions per
 animation. Current limitations:

@@ -9,6 +9,7 @@
 | C | Are explicit agent animation links covered? | `animstateaudit` | 30 agents, 211 refs, 0 missing | Face/lower maps only; AnimBlueprint state machines not parsed |
 | D | Are explicit weapon slots covered? | `weaponaudit` | 20 families, 561 refs, 2 null, 0 real missing | Base weapon CDO only; skin-specific overrides not fully audited |
 | E | Do Blender Actions persist? | `test_action_persistence.py` FP scene | 3 Actions before/after, OK | One scene/perspective |
+| E2 | Can one scene hold multiple reusable Actions? | `test_animset_scene.py` synchronized scene | 5 Actions on 5 armatures before/after, OK | One agent/weapon pair |
 | F | Do LODs import? | `test_lods.py` | 3 LOD armatures/meshes, OK | Wushu only |
 | G | Do notifies/sections become markers? | `test_event_markers.py` | 4 markers, OK | Fixture scene |
 | H | Do sockets follow bones? | `test_sockets.py` | `SOCKET_CS_WeaponPoint` -> `R_WeaponPoint`, OK | One socket |
@@ -112,8 +113,8 @@ Validation must inspect Blender state. The Blender tests are the current validat
 ## CI recommendations
 
 - Keep the current build + selftest + Python syntax job.
-- Add a Blender job on a self-hosted or scheduled runner: action persistence, LODs, markers, sockets, FP scene
-  reuse.
+- Add a Blender job on a self-hosted or scheduled runner: action persistence, multi-action animset scene, LODs,
+  markers, sockets, FP scene reuse.
 - Add a package-header smoke test for a tiny fixture or a synthetic provider.
 - Add an advisory check that fails on new high-severity direct dependencies (ImageSharp exception documented).
 - Add a cache invalidation test using a synthetic stamp change.
