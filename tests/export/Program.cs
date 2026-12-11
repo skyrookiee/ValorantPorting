@@ -864,6 +864,32 @@ internal static class Program
             return invalid == 0 && empty == 0 ? 0 : 1;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("matdump"))
+        {
+            var materialPath = Environment.GetCommandLineArgs().SkipWhile(a => a != "matdump").Skip(1).FirstOrDefault();
+            if (materialPath is null) { Console.WriteLine("MATDUMP needs an object path"); return 1; }
+            var material = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.Material.UMaterialInstanceConstant>(materialPath);
+            var (textures, scalars, vectors, switches) = ExportHelpers.MaterialParameters(material);
+            Console.WriteLine("MATDUMP " + materialPath + " textures=" + textures.Count + " scalars=" + scalars.Count +
+                              " vectors=" + vectors.Count + " switches=" + switches.Count);
+            foreach (var item in switches) Console.WriteLine("  MATDUMP_SWITCH " + item.Name + " = " + item.Value);
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("matprobe"))
+        {
+            var materialPath = Environment.GetCommandLineArgs().SkipWhile(a => a != "matprobe").Skip(1).FirstOrDefault();
+            if (materialPath is null) { Console.WriteLine("MATPROBE needs an object path"); return 1; }
+            var material = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.Material.UMaterialInterface>(materialPath);
+            Console.WriteLine("MATPROBE " + materialPath + " :: " + material?.ExportType);
+            if (material is CUE4Parse.UE4.Assets.Exports.Material.UMaterialInstance instance)
+            {
+                foreach (var parameter in instance.StaticParameters?.StaticSwitchParameters ?? [])
+                    Console.WriteLine("  SWITCH " + parameter.Name + " = " + parameter.Value + " override=" + parameter.bOverride);
+            }
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("exportpsaraw"))
         {
             var name = Environment.GetCommandLineArgs().SkipWhile(a => a != "exportpsaraw").Skip(1).FirstOrDefault();

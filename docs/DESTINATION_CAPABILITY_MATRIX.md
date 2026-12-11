@@ -13,7 +13,7 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | UV channels | full | partial | glTF writer carries UV sets |
 | Material slots / instances | full | full (native PBR instances) | UE imports native `MaterialInstanceConstant` assets and reparents them to project-owned `M_VP_Opaque/Masked/Translucent/Additive` (+`_DS`) masters; 9 textures / 32 scalars / 20 vectors preserved per instance, 0 missing in the Wushu test |
 | Native material graph | partial | partial (native PBR master) | project-owned material graph wires BaseColor×factor, MRAE R/G/B→Metallic/Roughness/AO, Normal, Emissive×factor×strength, masked/translucent opacity, two-sided `_DS`; original Valorant functions/static switches/permutations not recovered |
-| Material parameter metadata | full | full (round-trip) | manifest records source parent/name/blend/scalars/vectors; all Interchange overrides are copied to the new parent and kept after re-import (`missing=0`) |
+| Material parameter metadata | full (round-trip) | full (round-trip) | manifest records source parent/name/blend/scalars/vectors/switches; all Interchange overrides plus source static switches are copied to the new parent and kept after re-import (`missing=0`) |
 | Textures (PNG) | full | full | exported PNGs; UE imports them |
 | Original texture format/mips/colour space | metadata | metadata | manifest records size, mip count, pixel format, sRGB, compression |
 | PSA animations | full | partial | Blender split FBX at 60 fps; UE 5.8 imported agent + gun reload onto their glTF skeletons, 2.9333 s each, 0 errors / 0 warnings |

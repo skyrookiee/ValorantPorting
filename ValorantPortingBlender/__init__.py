@@ -337,6 +337,22 @@ def import_material(target_slot: bpy.types.MaterialSlot, material_data, mat_type
     for vector in material_data.get("Vectors"):
         vector_parameter(vector)
 
+    # Static switches are not all represented by the shader group's inputs. Keep every source switch/value on the
+    # material as a custom property and set a matching group input when one exists (so the Blender graph can use it).
+    for switch in material_data.get("Switches") or []:
+        if isinstance(switch, dict):
+            name = switch.get("Name") or ""
+            value = bool(switch.get("Value"))
+        else:
+            name, _, raw = switch.partition("=")
+            value = raw.strip().lower() == "true"
+        if not name:
+            continue
+        target_material["vp_switch:" + name] = value
+        socket = MAIN_SHADER.inputs.get(name)
+        if socket is not None and socket.type == "VALUE":
+            socket.default_value = 1.0 if value else 0.0
+
     # link inputs to imported inner group
     if not parent_node_exists:
         for output in group_inputs.outputs:

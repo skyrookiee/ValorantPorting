@@ -87,8 +87,10 @@ duplicate models.
 The Unreal glTF import creates native `MaterialInstanceConstant` assets; `native_materials.py` now reparents them to
 project-owned `M_VP_Opaque/Masked/Translucent/Additive` (+`_DS`) PBR masters. The graph uses BaseColor×factor,
 MRAE R/G/B→Metallic/Roughness/AO, Normal, Emissive×factor×strength and masked/translucent opacity; all 9 textures /
-32 scalars / 20 vectors survive reparenting and re-import (7/7 instances, `missing=0`). The original Valorant
-functions/static switches/permutations are still not recovered.
+32 scalars / 20 vectors survive reparenting and re-import (7/7 instances, `missing=0`). Source static switches are now
+extracted into the manifest and preserved as native `MaterialExpressionStaticSwitchParameter` values (`Enable Second
+Highlight=True` on Wushu hair) and Blender `vp_switch:*` custom properties. The original Valorant
+functions/static-switch branches/permutations are still not recovered.
 
 Skeleton sockets are now extracted into the manifest (TP Wushu: `CS_WeaponPoint`; Vandal: 7 gun sockets). Blender
 creates bone-following empties and the test passes; Unreal adds each socket to both the mesh and skeleton, saves

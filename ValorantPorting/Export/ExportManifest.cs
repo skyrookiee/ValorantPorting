@@ -78,6 +78,7 @@ public sealed class ExportManifest
         public List<ManifestTexture> Textures = new();
         public List<string> Scalars = new();
         public List<string> Vectors = new();
+        public List<string> Switches = new();
     }
 
     public sealed class ManifestTexture
@@ -297,6 +298,7 @@ public sealed class ExportManifest
                     Textures = material.Textures.Select(t => TextureInfo(t)).ToList(),
                     Scalars = material.Scalars.Select(s => s.Name + "=" + s.Value).ToList(),
                     Vectors = material.Vectors.Select(v => v.Name + "=" + v.Value).ToList(),
+                    Switches = material.Switches.Select(s => s.Name + "=" + s.Value).ToList(),
                 };
                 if (string.IsNullOrEmpty(material.MaterialPath)) Missing.Add("material:" + material.MaterialName);
                 foreach (var texture in material.Textures)

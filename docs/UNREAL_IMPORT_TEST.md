@@ -177,17 +177,23 @@ VP_PROP M_VP_Translucent MP_OPACITY MaterialExpressionTextureSampleParameter2D
 VP_USAGE M_VP_Opaque MATUSAGE_STATIC_MESH True / MATUSAGE_SKELETAL_MESH True
 VP_MASTER M_VP_Opaque_DS twoSided True
 VP_MASTER_PARAMS 9 32 20
+VP_SW_MASTER ['Enable Second Highlight']
+VP_SW_INST   ['Enable Second Highlight']
+VP_SW_VALUE  Enable Second Highlight True
 ```
 
 Re-importing the same scene kept the same `M_VP_*` parents and all 9/32/20 parameters (7/7 instances, 0 failed,
 `missing=0`). The reload/DS scene also mapped `TP_Core_Eye_MI` to `M_VP_Translucent` and `Tritium_MI` to
-`M_VP_Opaque_DS`.
+`M_VP_Opaque_DS`. Source static switches are now extracted into `ManifestMaterial.Switches`; the Wushu hair
+`Enable Second Highlight=True` is present on the native master and instance. Blender writes the same value as
+`material["vp_switch:Enable Second Highlight"]` and `tests/blender/test_material_switches.py` passes 1/1.
 
-This is a **portable PBR reconstruction**, not the original Valorant master graph: material functions, static
-switches and shader permutations are not recovered. `AlphaCutoff` is preserved but the masked master uses a fixed
-0.333 clip; texture offset/scale/tiling vectors are preserved but not wired; specular/iridescence/anisotropy values
-are preserved but unused by the graph. Logs: `import_native_materials7.log`, `import_native_materials8.log`,
-`import_native_materials_ds2.log`, `verify_material_graph.log`.
+This is a **portable PBR reconstruction**, not the original Valorant master graph: material functions, static-switch
+branches and shader permutations are not recovered (the values are preserved, but the portable graph does not branch
+on them). `AlphaCutoff` is preserved but the masked master uses a fixed 0.333 clip; texture offset/scale/tiling
+vectors are preserved but not wired; specular/iridescence/anisotropy values are preserved but unused by the graph.
+Logs: `import_native_materials7.log`, `import_native_materials8.log`, `import_native_materials_ds2.log`,
+`verify_material_graph.log`, `import_switch_test.log`, `verify_switch.log`.
 
 ## Shared agent/weapon library
 

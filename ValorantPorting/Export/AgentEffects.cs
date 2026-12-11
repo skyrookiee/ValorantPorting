@@ -494,7 +494,7 @@ public static class AgentEffects
             }
             if (current is UMaterialInstanceConstant instance)
             {
-                var (instanceTextures, instanceScalars, instanceVectors) = ExportHelpers.MaterialParameters(instance);
+                var (instanceTextures, instanceScalars, instanceVectors, _) = ExportHelpers.MaterialParameters(instance);
                 foreach (var t in instanceTextures) textures[t.Name] ??= t.Value;
                 foreach (var s in instanceScalars) scalars[s.Name] ??= s.Value;
                 foreach (var v in instanceVectors) vectors[v.Name] ??= new JArray(v.Value.R, v.Value.G, v.Value.B, v.Value.A);

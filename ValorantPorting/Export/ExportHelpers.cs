@@ -936,10 +936,11 @@ public static class ExportHelpers
         exportMaterial.MaterialPath = material.GetPathName();
         if (material is UMaterialInstanceConstant materialInstance)
         {
-            var (textures, scalars, vectors) = MaterialParameters(materialInstance);
+            var (textures, scalars, vectors, switches) = MaterialParameters(materialInstance);
             exportMaterial.Textures = textures;
             exportMaterial.Scalars = scalars;
             exportMaterial.Vectors = vectors;
+            exportMaterial.Switches = switches;
             if (materialInstance.Parent != null) exportMaterial.ParentName = materialInstance.Parent.Name;
         }
 
@@ -960,17 +961,18 @@ public static class ExportHelpers
         if (blend != null) exportMaterial.BlendMode = blend.SubstringAfterLast("BLEND_");
     }
 
-    public static (List<TextureParameter>, List<ScalarParameter>, List<VectorParameter>) MaterialParameters(UMaterialInstanceConstant materialInstance)
+    public static (List<TextureParameter>, List<ScalarParameter>, List<VectorParameter>, List<SwitchParameter>) MaterialParameters(UMaterialInstanceConstant materialInstance)
     {
         var textures = new List<TextureParameter>();
         var scalars = new List<ScalarParameter>();
         var vectors = new List<VectorParameter>();
+        var switches = new List<SwitchParameter>();
         
-        ParentMaterialInstanceParameters(materialInstance, textures, scalars, vectors);
-        return (textures, scalars, vectors);
+        ParentMaterialInstanceParameters(materialInstance, textures, scalars, vectors, switches);
+        return (textures, scalars, vectors, switches);
     }
 
-    public static void ParentMaterialInstanceParameters(UMaterialInstanceConstant materialInstance, List<TextureParameter> textures, List<ScalarParameter> scalars, List<VectorParameter> vectors)
+    public static void ParentMaterialInstanceParameters(UMaterialInstanceConstant materialInstance, List<TextureParameter> textures, List<ScalarParameter> scalars, List<VectorParameter> vectors, List<SwitchParameter> switches)
     {
         if (materialInstance == null) return;
         foreach (var parameter in materialInstance.TextureParameterValues)
@@ -997,8 +999,15 @@ public static class ExportHelpers
             vectors.Add(new VectorParameter(parameter.ParameterInfo.Name.PlainText, parameter.ParameterValue.Value));
         }
 
+        foreach (var parameter in materialInstance.StaticParameters?.StaticSwitchParameters ?? [])
+        {
+            if (parameter == null) continue;
+            if (switches.Any(x => x.Name.Equals(parameter.Name))) continue;
+            switches.Add(new SwitchParameter(parameter.Name, parameter.Value));
+        }
+
         if (materialInstance.Parent != null && materialInstance.Parent.TryLoad(out var parentExport) && parentExport is UMaterialInstanceConstant parent)
-            ParentMaterialInstanceParameters(parent, textures, scalars, vectors);
+            ParentMaterialInstanceParameters(parent, textures, scalars, vectors, switches);
     }
 
     // Some materials expose no texture parameters: their textures are built into the base shader (e.g. Fade's Seize

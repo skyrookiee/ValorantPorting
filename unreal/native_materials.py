@@ -98,7 +98,7 @@ def _blend_enum(name):
     return getattr(unreal.BlendMode, name)
 
 
-def create_master(blend, two_sided=False):
+def create_master(blend, two_sided=False, switch_names=None):
     """Create/rebuild one master material for a blend family and return it."""
     material_name = _master_name(blend, two_sided)
     blend_enum = BLENDS[blend][1]
@@ -185,6 +185,10 @@ def create_master(blend, two_sided=False):
             continue
         _vector(material, name, (1, 1, 1, 1), -100, y)
         y += 90
+    for name in switch_names or []:
+        _expr(material, unreal.MaterialExpressionStaticSwitchParameter, 100, y,
+              parameter_name=name, default_value=False)
+        y += 70
 
     # Cooking needs the material's usage flags; without them a cooked build can strip the shader.
     for usage_name in ("MATUSAGE_STATIC_MESH", "MATUSAGE_SKELETAL_MESH", "MATUSAGE_PARTICLE_SPRITES",
@@ -201,7 +205,8 @@ def create_master(blend, two_sided=False):
     unreal.log("VP_MATERIAL_MASTER " + material.get_path_name() + " blend=" + blend +
                " twoSided=" + str(bool(two_sided)) +
                " textures=" + str(len(TEXTURES)) + " scalars=" + str(len(SCALARS)) +
-               " vectors=" + str(len(VECTORS)) + " compile_errors=" + str(len(errors or [])) + " saved=" + str(saved))
+               " vectors=" + str(len(VECTORS)) + " switches=" + str(len(switch_names or [])) +
+               " compile_errors=" + str(len(errors or [])) + " saved=" + str(saved))
     return material
 
 
@@ -216,8 +221,25 @@ def _blend_map(manifest):
     return result
 
 
+def _switch_values(manifest):
+    result = {}
+    for part in manifest.get("Parts") or []:
+        for material in part.get("Materials") or []:
+            name = (material.get("MaterialName") or material.get("Name") or "").lower()
+            if not name:
+                continue
+            values = {}
+            for switch in material.get("Switches") or []:
+                key, _, raw = switch.partition("=")
+                if key:
+                    values[key] = raw.strip().lower() == "true"
+            if values:
+                result[name] = values
+    return result
+
+
 def _capture(instance):
-    textures, scalars, vectors = {}, {}, {}
+    textures, scalars, vectors, switches = {}, {}, {}, {}
     try:
         for name in unreal.MaterialEditingLibrary.get_texture_parameter_names(instance):
             try:
@@ -234,16 +256,22 @@ def _capture(instance):
                 vectors[str(name)] = unreal.MaterialEditingLibrary.get_material_instance_vector_parameter_value(instance, name)
             except Exception:
                 pass
+        for name in unreal.MaterialEditingLibrary.get_static_switch_parameter_names(instance):
+            try:
+                switches[str(name)] = unreal.MaterialEditingLibrary.get_material_instance_static_switch_parameter_value(instance, name)
+            except Exception:
+                pass
     except Exception as error:
         unreal.log_warning("VP_MATERIAL_CAPTURE_FAILED " + instance.get_name() + " " + str(error))
     unreal.log("VP_MATERIAL_CAPTURE " + instance.get_name() +
                " textures=" + ",".join(sorted(textures)) +
                " scalars=" + ",".join(sorted(scalars)) +
-               " vectors=" + ",".join(sorted(vectors)))
-    return textures, scalars, vectors
+               " vectors=" + ",".join(sorted(vectors)) +
+               " switches=" + ",".join(sorted(switches)))
+    return textures, scalars, vectors, switches
 
 
-def _apply(instance, textures, scalars, vectors):
+def _apply(instance, textures, scalars, vectors, switches):
     failed = 0
     for name, value in textures.items():
         if value is None:
@@ -262,6 +290,11 @@ def _apply(instance, textures, scalars, vectors):
             unreal.MaterialEditingLibrary.set_material_instance_vector_parameter_value(instance, name, value)
         except Exception:
             failed += 1
+    for name, value in switches.items():
+        try:
+            unreal.MaterialEditingLibrary.set_material_instance_static_switch_parameter_value(instance, name, bool(value))
+        except Exception:
+            failed += 1
     return failed
 
 
@@ -270,6 +303,7 @@ def _parameter_names(asset):
         {str(n) for n in unreal.MaterialEditingLibrary.get_texture_parameter_names(asset)},
         {str(n) for n in unreal.MaterialEditingLibrary.get_scalar_parameter_names(asset)},
         {str(n) for n in unreal.MaterialEditingLibrary.get_vector_parameter_names(asset)},
+        {str(n) for n in unreal.MaterialEditingLibrary.get_static_switch_parameter_names(asset)},
     )
 
 
@@ -277,6 +311,15 @@ def rebuild(manifest, roots):
     """Create the masters and reparent every imported MaterialInstanceConstant that has a source material record."""
     masters = {}
     blend_by_name = _blend_map(manifest)
+    switches_by_name = _switch_values(manifest)
+    switch_names = set()
+    for part in manifest.get("Parts") or []:
+        for material in part.get("Materials") or []:
+            for switch in material.get("Switches") or []:
+                name = switch.partition("=")[0]
+                if name:
+                    switch_names.add(name)
+    switch_names = sorted(switch_names)
     converted, failed = 0, 0
     seen = set()
     for root in roots:
@@ -310,17 +353,18 @@ def rebuild(manifest, roots):
             two_sided = "_DS" in old_name
             key = (blend, two_sided)
             if key not in masters:
-                masters[key] = create_master(blend, two_sided)
+                masters[key] = create_master(blend, two_sided, switch_names)
             master = masters.get(key)
             if master is None:
                 failed += 1
                 continue
-            textures, scalars, vectors = _capture(instance)
-            master_textures, master_scalars, master_vectors = _parameter_names(master)
+            textures, scalars, vectors, switches = _capture(instance)
+            master_textures, master_scalars, master_vectors, master_switches = _parameter_names(master)
             missing_names = (
                 [name for name in textures if name not in master_textures] +
                 [name for name in scalars if name not in master_scalars] +
-                [name for name in vectors if name not in master_vectors]
+                [name for name in vectors if name not in master_vectors] +
+                [name for name in switches if name not in master_switches]
             )
             if missing_names:
                 unreal.log_warning("VP_MATERIAL_MISSING_PARAMS " + instance.get_name() + " " +
@@ -333,7 +377,15 @@ def rebuild(manifest, roots):
                     unreal.log_warning("VP_MATERIAL_PARENT_FAILED " + instance.get_name())
                     failed += 1
                     continue
-                missing = _apply(instance, textures, scalars, vectors)
+                missing = _apply(instance, textures, scalars, vectors, switches)
+                source_switches = switches_by_name.get(instance.get_name().lower(), {})
+                for switch_name, switch_value in source_switches.items():
+                    try:
+                        unreal.MaterialEditingLibrary.set_material_instance_static_switch_parameter_value(
+                            instance, switch_name, bool(switch_value))
+                        switches[switch_name] = bool(switch_value)
+                    except Exception:
+                        missing += 1
                 unreal.MaterialEditingLibrary.update_material_instance(instance)
                 instance.modify()
                 saved = unreal.EditorAssetLibrary.save_asset(instance.get_path_name(), only_if_is_dirty=False)
@@ -341,7 +393,8 @@ def rebuild(manifest, roots):
                 unreal.log("VP_MATERIAL_PARENT " + instance.get_name() + " " +
                            (old_parent.get_name() if old_parent else "null") + " -> " + master.get_name() +
                            " blend=" + blend + " textures=" + str(len(textures)) + " scalars=" + str(len(scalars)) +
-                           " vectors=" + str(len(vectors)) + " missing=" + str(missing) + " saved=" + str(saved))
+                           " vectors=" + str(len(vectors)) + " switches=" + str(len(switches)) +
+                           " missing=" + str(missing) + " saved=" + str(saved))
             except Exception as error:
                 unreal.log_warning("VP_MATERIAL_PARENT_FAILED " + instance.get_name() + " " + str(error))
                 failed += 1

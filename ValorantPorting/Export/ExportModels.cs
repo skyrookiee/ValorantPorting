@@ -49,6 +49,7 @@ public record ExportMaterial
     public string? MaterialNameToSwap;
     public string ParentName;
     public List<ScalarParameter> Scalars = new();
+    public List<SwitchParameter> Switches = new();
     public int SlotIndex;
     public List<TextureParameter> Textures = new();
     public List<VectorParameter> Vectors = new();
@@ -72,5 +73,7 @@ public record ExportSocket(string Name, string Bone, FVector Location, FRotator 
     bool ForceAlwaysAnimated);
 
 public record ScalarParameter(string Name, float Value);
+
+public record SwitchParameter(string Name, bool Value);
 
 public record VectorParameter(string Name, FLinearColor Value);

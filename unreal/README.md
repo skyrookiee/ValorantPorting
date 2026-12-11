@@ -148,15 +148,29 @@ VP_MATERIAL_PARENT TP_Wushu_S0_Hair_MI MI_Default_Opaque -> M_VP_Opaque blend=Op
 The graph wires the source PBR data: BaseColor×BaseColorFactor, MetallicRoughness R/G/B × factors to
 Metallic/Roughness/AmbientOcclusion, NormalTexture to Normal, Emissive×EmissiveFactor×EmissiveStrength to Emissive;
 Masked uses the base alpha as OpacityMask, Translucent/Additive use it as Opacity. Static/skeletal/particle/spline
-material usages are enabled for cooking.
+material usages are enabled for cooking. Source static switches are preserved as native
+`MaterialExpressionStaticSwitchParameter` parameters; the Wushu hair switch `Enable Second Highlight=True` is present
+on the master and on the instance:
 
 A separate reload verified `M_VP_Opaque` / `M_VP_Translucent` / `M_VP_Opaque_DS`, the connected property nodes, the
 two-sided flag, the 9/32/20 parameter counts, and instances pointing at the new masters. Re-importing the same scene
-kept the same parents and all 9 textures / 32 scalars / 20 vectors (no missing overrides).
+kept the same parents and all 9 textures / 32 scalars / 20 vectors (no missing overrides). Static switches are also
+round-tripped:
+
+```text
+VP_SW_MASTER ['Enable Second Highlight']
+VP_SW_INST   ['Enable Second Highlight']
+VP_SW_VALUE  Enable Second Highlight True
+```
+
+Blender writes `material["vp_switch:Enable Second Highlight"] = True` and the dedicated
+`tests/blender/test_material_switches.py` passes; map materials already consumed their `Switches` dictionary in
+`valorant_shaders.py`.
 
 Limits: this is a **portable PBR reconstruction**, not the original Valorant master graph. Material functions,
-static switches and shader permutations are not recovered. `AlphaCutoff` is preserved as a parameter but the masked
-master uses a fixed 0.333 clip value; texture offset/scale/tiling vectors are preserved but not wired to samplers;
+static-switch graph branches and shader permutations are not recovered; the switch values are preserved but the
+portable graph does not branch on them. `AlphaCutoff` is preserved as a parameter but the masked master uses a fixed
+0.333 clip value; texture offset/scale/tiling vectors are preserved but not wired to samplers;
 specular/iridescence/anisotropy values are preserved but not used by the graph; two-sided is inferred from
 Interchange's `_DS` parent.
 
