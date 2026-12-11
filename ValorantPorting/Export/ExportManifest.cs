@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using CUE4Parse.UE4.Assets.Exports.Texture;
 using Newtonsoft.Json;
 
 namespace ValorantPorting.Export;
@@ -37,9 +38,21 @@ public sealed class ExportManifest
         public string SourceMaterialPath;
         public string Parent;
         public string BlendMode;
-        public List<string> Textures = new();
+        public List<ManifestTexture> Textures = new();
         public List<string> Scalars = new();
         public List<string> Vectors = new();
+    }
+
+    public sealed class ManifestTexture
+    {
+        public string Parameter;
+        public string SourcePath;
+        public int Width;
+        public int Height;
+        public int Mips;
+        public string Format;
+        public bool Srgb;
+        public string Compression;
     }
 
     public static ExportManifest From(ExportData data, string destination, string? sourceAsset = null,
@@ -72,7 +85,7 @@ public sealed class ExportManifest
                     SourceMaterialPath = material.MaterialPath,
                     Parent = material.ParentName,
                     BlendMode = material.BlendMode,
-                    Textures = material.Textures.Select(t => t.Name + "=" + t.Value).ToList(),
+                    Textures = material.Textures.Select(t => TextureInfo(t)).ToList(),
                     Scalars = material.Scalars.Select(s => s.Name + "=" + s.Value).ToList(),
                     Vectors = material.Vectors.Select(v => v.Name + "=" + v.Value).ToList(),
                 };
@@ -84,6 +97,29 @@ public sealed class ExportManifest
             manifest.Parts.Add(entry);
         }
         return manifest;
+    }
+
+    private static ManifestTexture TextureInfo(TextureParameter parameter)
+    {
+        var info = new ManifestTexture { Parameter = parameter.Name, SourcePath = parameter.Value };
+        try
+        {
+            if (!string.IsNullOrEmpty(parameter.Value) &&
+                AppVM.CUE4ParseVM.Provider.TryLoadPackageObject(parameter.Value, out UTexture2D texture))
+            {
+                info.Width = texture.PlatformData?.SizeX ?? texture.ImportedSize.X;
+                info.Height = texture.PlatformData?.SizeY ?? texture.ImportedSize.Y;
+                info.Mips = texture.PlatformData?.Mips?.Length ?? 0;
+                info.Format = texture.Format.ToString();
+                info.Srgb = texture.SRGB;
+                info.Compression = texture.CompressionSettings.ToString();
+            }
+        }
+        catch (Exception)
+        {
+            // leave the source path in the manifest even when the texture cannot be read
+        }
+        return info;
     }
 
     public void Write(string folder)

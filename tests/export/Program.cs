@@ -147,10 +147,11 @@ internal static class Program
 
         if (Environment.GetCommandLineArgs().Contains("gltfprobe"))
         {
-            var scenePath = Environment.GetCommandLineArgs().SkipWhile(a => a != "gltfprobe").Skip(1).FirstOrDefault()
-                            ?? Path.Combine(outDir, "matrix", "Agent30_Wushu_fp.json");
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "gltfprobe").Skip(1).ToList();
+            var scenePath = terms.FirstOrDefault() ?? Path.Combine(outDir, "matrix", "Agent30_Wushu_fp.json");
+            var wantedType = terms.Skip(1).FirstOrDefault() ?? "Character";
             var scene = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(scenePath));
-            var step = scene["Data"]!["Steps"]!.First(s => s["Data"]?["Type"]?.ToString() == "Character");
+            var step = scene["Data"]!["Steps"]!.First(s => s["Data"]?["Type"]?.ToString() == wantedType);
             var exportData = step["Data"]!.ToObject<ValorantPorting.Export.ExportData>();
             var result = await ValorantPorting.Export.Unreal.UnrealGltfExport.Export(exportData, scenePath);
             Console.WriteLine("GLTFPROBE folder=" + result.Folder + " meshes=" + result.Meshes.Count +
@@ -864,6 +865,30 @@ internal static class Program
             Directory.CreateDirectory(outDir);
             File.WriteAllLines(Path.Combine(outDir, "skinrefs-failures.txt"), failures);
             return skinFail + levelFail + chromaFail == 0 ? 0 : 1;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("assetclasses"))
+        {
+            var byClass = vm.AssetDataBuffers
+                .Where(a => a?.AssetClass.Text is { Length: > 0 })
+                .GroupBy(a => a.AssetClass.Text)
+                .OrderByDescending(g => g.Count())
+                .Select(g => new { Class = g.Key, Count = g.Count(), Examples = g.Select(a => a.ObjectPath).Take(3).ToList() })
+                .ToList();
+            var byType = vm.AssetDataBuffers
+                .Where(a => a?.TagsAndValues != null)
+                .SelectMany(a => a.TagsAndValues.Where(t => t.Key.PlainText == "PrimaryAssetType").Select(t => t.Value))
+                .GroupBy(t => t).OrderByDescending(g => g.Count())
+                .Select(g => new { Type = g.Key, Count = g.Count() }).ToList();
+            Console.WriteLine("ASSETCLASSES_CLASSES " + byClass.Count + " PRIMARY_TYPES " + byType.Count);
+            foreach (var row in byClass.Take(60))
+                Console.WriteLine("ASSETCLASS " + row.Class + " " + row.Count + " | " + string.Join(" ; ", row.Examples));
+            foreach (var row in byType.Take(60))
+                Console.WriteLine("ASSETTYPE " + row.Type + " " + row.Count);
+            var output = new { Classes = byClass, PrimaryTypes = byType };
+            File.WriteAllText(Path.Combine(outDir, "asset-census.json"), JsonConvert.SerializeObject(output, Formatting.Indented));
+            Console.WriteLine("ASSETCLASSES_WROTE " + Path.Combine(outDir, "asset-census.json"));
+            return 0;
         }
 
         if (Environment.GetCommandLineArgs().Contains("charcount"))

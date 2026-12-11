@@ -24,11 +24,22 @@ Scope: the actual `F:\ValorantPorting` tree, its fork history, Blender path, Unr
 2. **No file-based Unreal package.** The app never writes Unreal-importable meshes, materials, textures or animations.
 3. **No shared fidelity manifest.** Before this change, neither destination wrote source package paths, material parameters or missing-dependency reports next to the export.
 4. **Material fidelity is Blender-shaped.** `ExportMaterial` carries blend mode, parent, scalar/vector/texture parameters, but not static switches, material functions, shader permutations or compiled shader data. Blender rebuilds nodes; Unreal has no equivalent path.
-5. **Texture fidelity is not recorded.** Textures are decoded to PNG; the original format, mip chain, colour space and channel packing are not in the export data.
+5. **Texture fidelity is now recorded in the manifest.** Textures are decoded to PNG; the manifest records source path, width/height, mip count, pixel format, sRGB and compression settings. Channel packing semantics are still not reconstructed.
 6. **Animation structure is reduced.** PSA preserves sampled bone transforms, but notifies, sync markers, curves, additive flags and root-motion metadata are not written into a destination-neutral manifest.
 7. **Discovery is still heuristic.** Registry tags and `/anim`/name patterns are used; unsupported classes are skipped rather than reported. There is no general reverse-dependency traversal for arbitrary assets.
 8. **Map parity is Blender-only.** Maps are USD; no Unreal level reconstruction.
 9. **No destination capability matrix or fidelity report in the UI.** The app logs counts but does not produce a per-export report.
+
+### 2.1 Asset-class census
+
+`assetclasses` reports **49 distinct `AssetClass` values and 101 `PrimaryAssetType` values**. The large counts are
+UI/settings/Bloomline data assets, not extractable art. Examples of classes with no art export path:
+`SettingBoolData` (221), `SettingActionTraitData` (161), `SettingFloatData` (157), `SettingIntData` (128),
+`PlayerCardImageSet_C` (19), `FontStyleDataAsset` (16), `Faction_VisualDataAsset_C` (8), `InboxEntryDataAsset` (8).
+They are now reported instead of being invisible. The art-bearing types the app handles are
+`CharacterDataAsset`, `EquippableSkinDataAsset`, `EquippableSkinChromaDataAsset`, `EquippableSkinLevelDataAsset`,
+`EquippableCharmDataAsset`, `EquippableCharmLevelDataAsset`, `AbilityDataAsset`, `TotemDataAsset`, `Map`, and
+animation/audio packages.
 
 ## 3. Implemented first increment
 

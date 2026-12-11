@@ -14,7 +14,7 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | Material slots / instances | full | partial | UE creates imported materials; manifest preserves names/parents/parameters |
 | Native material graph | partial | none | Blender rebuilds nodes; UE graph/static switches/functions not reconstructed |
 | Textures (PNG) | full | full | exported PNGs; UE imports them |
-| Original texture format/mips/colour space | metadata only | metadata only | not yet in manifest |
+| Original texture format/mips/colour space | metadata | metadata | manifest records size, mip count, pixel format, sRGB, compression |
 | PSA animations | full | none | no UE animation importer yet |
 | Animation notifies/curves/root motion | metadata only | metadata only | not yet exported as structured metadata |
 | Agent + weapon synchronized scene | full | none | UE importer currently mesh-only |
