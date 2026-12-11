@@ -66,6 +66,7 @@ _ASSET_CACHE = {}
 _MATERIAL_CACHE = {}
 _OVERRIDE_ASSETS = {}
 _TEXTURE_CACHE = {}
+_MATERIAL_INDEX = {}
 
 
 def find_asset(destination, name, cls):
@@ -98,19 +99,20 @@ def material_for(override_path, root):
     key = (root, override_path)
     if key in _MATERIAL_CACHE:
         return _MATERIAL_CACHE[key]
+    index = _MATERIAL_INDEX.get(root)
+    if index is None:
+        index = {}
+        for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True):
+            asset = unreal.EditorAssetLibrary.load_asset(path)
+            if isinstance(asset, unreal.MaterialInstanceConstant):
+                index.setdefault(asset.get_name(), asset)
+        _MATERIAL_INDEX[root] = index
     name = override_path.rsplit(".", 1)[-1]
-    candidates = []
-    for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True):
-        asset = unreal.EditorAssetLibrary.load_asset(path)
-        if not isinstance(asset, unreal.MaterialInstanceConstant):
-            continue
-        if asset.get_name() == name:
-            _MATERIAL_CACHE[key] = asset
-            return asset
-        candidates.append(asset)
+    if name in index:
+        _MATERIAL_CACHE[key] = index[name]
+        return index[name]
     # Match the shortened name Interchange writes for long source names: same head and tail.
-    for asset in candidates:
-        candidate = asset.get_name()
+    for candidate, asset in index.items():
         head = min(12, len(name), len(candidate))
         tail = min(8, len(name), len(candidate))
         if candidate[:head] == name[:head] and candidate[-tail:] == name[-tail:]:
@@ -310,7 +312,9 @@ def spawn_instanced(component_data, root, meshes, counters, folder, actor_name):
         return None
     instances = component_data.get("InstanceWorldTransforms") or []
     if not instances:
-        instances = [component_data.get("Transform")]
+        # An empty ISM component draws nothing; do not invent a placement at the component transform.
+        counters["instanced"] += 1
+        return None
     # UE 5.8's Python API can create an InstancedStaticMeshComponent on an actor, but the component is not
     # serialized into the saved level (a reload leaves the container actor with no ISM). Spawn one StaticMeshActor
     # per source instance instead: every source transform is preserved, only the runtime instancing is dropped.
@@ -534,6 +538,9 @@ def main():
     imported = im.import_gltf_meshes(manifest, root)
     lods = import_lods(manifest, root)
     mesh_roots = list(dict.fromkeys(manifest.get("GltfDestinations", {}).values())) or [root]
+    if len(mesh_roots) > 50:
+        # One recursive scan of the map root is cheaper than 1,000+ per-destination scans on a full map.
+        mesh_roots = [root]
     materials = native_materials.rebuild(manifest, mesh_roots)
     override_instances = create_override_instances(manifest, root)
 

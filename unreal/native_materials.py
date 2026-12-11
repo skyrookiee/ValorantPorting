@@ -110,8 +110,12 @@ def _blend_enum(name):
     return getattr(unreal.BlendMode, name)
 
 
-def create_master(blend, two_sided=False, switch_names=None):
+def create_master(blend, two_sided=False, switch_names=None, extra_textures=None, extra_scalars=None,
+                  extra_vectors=None):
     """Create/rebuild one master material for a blend family and return it."""
+    extra_textures = sorted(set(extra_textures or []))
+    extra_scalars = sorted(set(extra_scalars or []))
+    extra_vectors = sorted(set(extra_vectors or []))
     material_name = _master_name(blend, two_sided)
     blend_enum = BLENDS[blend][1]
     path = ROOT + "/" + material_name
@@ -195,6 +199,15 @@ def create_master(blend, two_sided=False, switch_names=None):
     for name in VECTORS:
         if name in used_vectors:
             continue
+        _vector(material, name, (1, 1, 1, 1), -100, y)
+        y += 90
+    for name in extra_textures:
+        _texture(material, name, -700, y, unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        y += 180
+    for name in extra_scalars:
+        _scalar(material, name, 0.0, -400, y)
+        y += 70
+    for name in extra_vectors:
         _vector(material, name, (1, 1, 1, 1), -100, y)
         y += 90
     for name in switch_names or []:
@@ -340,6 +353,8 @@ def rebuild(manifest, roots):
     # master must declare them too, otherwise every map instance would keep its Interchange parent because those
     # overrides are "missing" from the master.
     seen_switch_assets = set()
+    extra_textures, extra_scalars, extra_vectors = set(), set(), set()
+    fixed_textures, fixed_scalars, fixed_vectors = set(TEXTURES), set(SCALARS), set(VECTORS)
     for root in roots:
         for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True):
             if path in seen_switch_assets:
@@ -349,6 +364,19 @@ def rebuild(manifest, roots):
             if isinstance(asset, unreal.MaterialInstanceConstant):
                 for name in unreal.MaterialEditingLibrary.get_static_switch_parameter_names(asset):
                     switch_names.add(str(name))
+                for name in unreal.MaterialEditingLibrary.get_texture_parameter_names(asset):
+                    if str(name) not in fixed_textures:
+                        extra_textures.add(str(name))
+                for name in unreal.MaterialEditingLibrary.get_scalar_parameter_names(asset):
+                    if str(name) not in fixed_scalars:
+                        extra_scalars.add(str(name))
+                for name in unreal.MaterialEditingLibrary.get_vector_parameter_names(asset):
+                    if str(name) not in fixed_vectors:
+                        extra_vectors.add(str(name))
+    # A name can only be one parameter type on a material.
+    extra_scalars -= extra_textures
+    extra_vectors -= extra_textures
+    extra_vectors -= extra_scalars
     switch_names = sorted(switch_names)
     converted, failed = 0, 0
     seen = set()
@@ -382,7 +410,8 @@ def rebuild(manifest, roots):
             two_sided = "_DS" in old_name
             key = (blend, two_sided)
             if key not in masters:
-                masters[key] = create_master(blend, two_sided, switch_names)
+                masters[key] = create_master(blend, two_sided, switch_names, extra_textures, extra_scalars,
+                                             extra_vectors)
             master = masters.get(key)
             if master is None:
                 failed += 1

@@ -411,6 +411,13 @@ Lighting validation (`Ascent_Lighting` + `Ascent_LightingBlockers`): 147 source 
 light actors and the source intensities/radii shown above; color, temperature, cone angles and intensity units are
 applied where exposed.
 
+Full-map validation (`mapnative` with no level filter): 32 visual sublevels, 3,987 renderable actors, 2,203 static
+components, 1,613 ISM components / 6,136 instances, 148 lights, 1,189 unique meshes, 885 textures, 307 override
+materials, 0 missing dependencies and 200 source LODs omitted by the glTF writer; 10,249 files / 0.92 GB. The native
+import produced 8,339 `StaticMeshActor`s + 2 `SkeletalMeshActor`s + 148 light actors (8,489 total), 1,598 materials
+converted (0 failed), 2,212 override assignments (0 missing), 1,188 box-collision meshes and 13 LODs; 0 errors. A
+separate reload found exactly 8,489 actors with the same class split and saved level (~1.01 GB of UE content).
+
 Limits: ISM is flattened because Python-created `InstancedStaticMeshComponent`s are not serialized into the saved
 level; collision is box-only; landscapes, shapes/brushes, foliage actors, gameplay actors and native level streaming
 are metadata-only; source LODs omitted by the glTF writer are reported rather than fabricated.

@@ -298,6 +298,13 @@ The lighting sub-level exported 147 lights (102 point, 23 spot, 20 rect, 2 direc
 all 147 light actors with their source intensities and attenuation radii; light color, temperature, cone angles,
 source size and intensity units are copied where the source exposes them.
 
+A full-map Ascent native export (all 32 visual sublevels) found 3,987 renderable actors: 2,203 static components,
+1,613 ISM components with 6,136 instances, 148 lights, 1,189 unique meshes, 885 textures and 307 override materials
+(0 missing; 200 source LODs omitted by the glTF writer are listed in `Unsupported`). It wrote 10,249 files / 0.92 GB.
+Importing it produced 8,339 `StaticMeshActor`s + 2 `SkeletalMeshActor`s + 148 light actors (8,489 total), converted
+1,598 materials (0 failed), assigned 2,212 overrides (0 missing) and added box collision to 1,188 meshes; a separate
+reload kept all 8,489 actors. UE content is ~1.01 GB.
+
 Current native map limits:
 
 - **ISM is flattened.** UE 5.8's Python API can create an `InstancedStaticMeshComponent` on an actor, but the
