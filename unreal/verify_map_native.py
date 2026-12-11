@@ -31,6 +31,20 @@ def simple_collision_count(mesh):
         return 0
 
 
+def is_complex_as_simple(mesh):
+    library = getattr(unreal, "ValorantPortingEditorLibrary", None)
+    if library is not None:
+        try:
+            return bool(library.is_using_complex_as_simple(mesh))
+        except Exception:
+            pass
+    try:
+        return unreal.EditorStaticMeshLibrary.get_collision_complexity(mesh) == \
+            unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE
+    except Exception:
+        return False
+
+
 def main():
     level_path = command_line_value("Level") or "/Game/ValorantPorting/Maps/Ascent_Native"
     summary_only = (command_line_value("SummaryOnly") or "").lower() in ("1", "true", "yes")
@@ -82,6 +96,7 @@ def main():
     collision_meshes = 0
     collision_shapes = 0
     collision_missing = 0
+    complex_collision_meshes = 0
     collision_examples = {}
     for path, mesh in mesh_assets.items():
         shape_count = simple_collision_count(mesh)
@@ -90,6 +105,9 @@ def main():
             collision_shapes += shape_count
             if len(collision_examples) < 12:
                 collision_examples[mesh.get_name()] = shape_count
+        elif is_complex_as_simple(mesh):
+            collision_meshes += 1
+            complex_collision_meshes += 1
         else:
             collision_missing += 1
 
@@ -103,6 +121,7 @@ def main():
         "lights": lights,
         "collisionMeshes": collision_meshes,
         "collisionShapes": collision_shapes,
+        "complexCollisionMeshes": complex_collision_meshes,
         "collisionMissing": collision_missing,
         "collisionExamples": collision_examples,
     }))

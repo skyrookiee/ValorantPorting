@@ -534,6 +534,20 @@ def simple_collision_count(mesh):
         return 0
 
 
+def is_complex_as_simple(mesh):
+    library = getattr(unreal, "ValorantPortingEditorLibrary", None)
+    if library is not None:
+        try:
+            return bool(library.is_using_complex_as_simple(mesh))
+        except Exception:
+            pass
+    try:
+        return unreal.EditorStaticMeshLibrary.get_collision_complexity(mesh) == \
+            unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE
+    except Exception:
+        return False
+
+
 def add_box_collision(root):
     count = 0
     for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True):
@@ -541,7 +555,7 @@ def add_box_collision(root):
         if not isinstance(asset, unreal.StaticMesh):
             continue
         try:
-            if simple_collision_count(asset) > 0:
+            if simple_collision_count(asset) > 0 or is_complex_as_simple(asset):
                 continue
             # The editor count is unreliable after a reload (-1); clear first so the fallback has exactly one box.
             try:
@@ -562,8 +576,11 @@ def source_collision_summary(manifest, applied=None):
     applied = applied or {}
     meshes = 0
     elements = 0
+    complex_meshes = 0
     kinds = {}
     for part in manifest.get("Parts", []):
+        if part.get("ComplexCollision"):
+            complex_meshes += 1
         shapes = part.get("Collision") or []
         if not shapes:
             continue
@@ -573,20 +590,22 @@ def source_collision_summary(manifest, applied=None):
             kind = shape.get("Kind") or "unknown"
             kinds[kind] = kinds.get(kind, 0) + 1
     return {"meshes": meshes, "elements": elements, "kinds": kinds,
+            "complexMeshes": complex_meshes,
             "appliedMeshes": applied.get("appliedMeshes", 0),
             "appliedElements": applied.get("appliedElements", 0),
+            "complexApplied": applied.get("complexMeshes", 0),
             "failedMeshes": applied.get("failedMeshes", 0),
             "plugin": applied.get("plugin", False)}
 
 
 def apply_source_collision(manifest, mesh_root):
-    """Add each preserved source hull to its imported StaticMesh through the editor C++ bridge.
+    """Apply source hulls or cooked-complex fallback to the imported StaticMeshes through the editor C++ bridge.
 
     UE 5.8 Python has no add-convex-collision call, so a small editor plugin exposes FKConvexElem insertion.
-    The hull vertices are already tessellated in the manifest (mesh-local space), which keeps this step fast and
-    independent of the GLB evidence files.
+    Meshes whose source BodySetup only has cooked collision (PhysXPC) use the render mesh as complex-as-simple
+    collision; the cooked trimesh itself is not decoded.
     """
-    applied = {"plugin": False, "appliedMeshes": 0, "appliedElements": 0, "failedMeshes": 0}
+    applied = {"plugin": False, "appliedMeshes": 0, "appliedElements": 0, "complexMeshes": 0, "failedMeshes": 0}
     library = getattr(unreal, "ValorantPortingEditorLibrary", None)
     if library is None:
         unreal.log_warning("VP_MAP_COLLISION_PLUGIN_MISSING: keeping box collision")
@@ -594,7 +613,8 @@ def apply_source_collision(manifest, mesh_root):
     applied["plugin"] = True
     for part in manifest.get("Parts", []):
         shapes = part.get("Collision") or []
-        if not shapes:
+        complex_collision = bool(part.get("ComplexCollision"))
+        if not shapes and not complex_collision:
             continue
         hint = im.mesh_hint(part.get("MeshName", ""))
         mesh = find_asset(mesh_root + "/" + im.safe_name(hint), hint, unreal.StaticMesh)
@@ -602,30 +622,43 @@ def apply_source_collision(manifest, mesh_root):
             unreal.log_warning("VP_MAP_COLLISION_NO_MESH " + hint)
             applied["failedMeshes"] += 1
             continue
-        added_count = 0
-        for index, shape in enumerate(shapes):
-            vertices = shape.get("HullVertices") or []
-            indices = shape.get("HullIndices") or []
-            if len(vertices) < 12 or len(indices) < 12:
-                continue
-            points = [unreal.Vector(vertices[offset], vertices[offset + 1], vertices[offset + 2])
-                      for offset in range(0, len(vertices), 3)]
+        if shapes:
+            added_count = 0
+            for index, shape in enumerate(shapes):
+                vertices = shape.get("HullVertices") or []
+                indices = shape.get("HullIndices") or []
+                if len(vertices) < 12 or len(indices) < 12:
+                    continue
+                points = [unreal.Vector(vertices[offset], vertices[offset + 1], vertices[offset + 2])
+                          for offset in range(0, len(vertices), 3)]
+                try:
+                    added = library.add_convex_collision(mesh, points, indices, added_count == 0)
+                    added_count += int(added or 0)
+                except Exception as error:
+                    unreal.log_warning("VP_MAP_COLLISION_ADD_FAILED " + hint + " #" + str(index) + " " + str(error))
+            if added_count:
+                try:
+                    mesh.modify()
+                    unreal.EditorAssetLibrary.save_asset(mesh.get_path_name(), only_if_is_dirty=False)
+                except Exception as error:
+                    unreal.log_warning("VP_MAP_COLLISION_SAVE_FAILED " + hint + " " + str(error))
+                applied["appliedMeshes"] += 1
+                applied["appliedElements"] += added_count
+                unreal.log("VP_MAP_COLLISION_SOURCE_APPLIED " + hint + " elements=" + str(added_count))
+            else:
+                applied["failedMeshes"] += 1
+        elif complex_collision:
             try:
-                added = library.add_convex_collision(mesh, points, indices, added_count == 0)
-                added_count += int(added or 0)
+                if library.set_use_complex_as_simple(mesh):
+                    mesh.modify()
+                    unreal.EditorAssetLibrary.save_asset(mesh.get_path_name(), only_if_is_dirty=False)
+                    applied["complexMeshes"] += 1
+                    unreal.log("VP_MAP_COLLISION_COMPLEX_APPLIED " + hint)
+                else:
+                    applied["failedMeshes"] += 1
             except Exception as error:
-                unreal.log_warning("VP_MAP_COLLISION_ADD_FAILED " + hint + " #" + str(index) + " " + str(error))
-        if added_count:
-            try:
-                mesh.modify()
-                unreal.EditorAssetLibrary.save_asset(mesh.get_path_name(), only_if_is_dirty=False)
-            except Exception as error:
-                unreal.log_warning("VP_MAP_COLLISION_SAVE_FAILED " + hint + " " + str(error))
-            applied["appliedMeshes"] += 1
-            applied["appliedElements"] += added_count
-            unreal.log("VP_MAP_COLLISION_SOURCE_APPLIED " + hint + " elements=" + str(added_count))
-        else:
-            applied["failedMeshes"] += 1
+                unreal.log_warning("VP_MAP_COLLISION_COMPLEX_FAILED " + hint + " " + str(error))
+                applied["failedMeshes"] += 1
     return applied
 
 
@@ -698,7 +731,7 @@ def main():
 
     source_collision = source_collision_summary(manifest, source_collision_applied)
     collision = add_box_collision(mesh_root)
-    collision_mode = "source-hulls+box-fallback" if source_collision["plugin"] else "box"
+    collision_mode = "source-hulls+complex+box-fallback" if source_collision["plugin"] else "box"
     unreal.log("VP_MAP_COLLISION_SOURCE " + json.dumps(source_collision))
     saved = level_editor.save_current_level()
     unreal.log("VP_MAP_NATIVE_SUMMARY " + json.dumps({
@@ -721,6 +754,7 @@ def main():
         "missing": counters["missing"],
         "failed": counters["failed"],
         "boxCollisionMeshes": collision,
+        "complexCollisionMeshes": source_collision_applied.get("complexMeshes", 0),
         "collisionMode": collision_mode,
         "sourceCollision": source_collision,
         "saved": saved,

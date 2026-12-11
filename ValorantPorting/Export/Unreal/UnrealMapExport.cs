@@ -47,6 +47,7 @@ public static class UnrealMapExport
         public List<string> Textures = new();
         public List<ExportManifest.ManifestCollisionElement> Collision = new();
         public List<string> CollisionFiles = new();
+        public bool ComplexCollision;
     }
 
     public static async Task<string?> ExportNative(MapItem map, int maxActors = 0, string levelFilter = null)
@@ -164,6 +165,7 @@ public static class UnrealMapExport
                     record.LodCount = Math.Max(1, staticMesh.RenderData?.LODs?.Length ?? 1);
                     record.Materials = Materials(staticMesh.Materials);
                     record.Collision = Collision(staticMesh);
+                    record.ComplexCollision = record.Collision.Count == 0 && HasCookedCollision(staticMesh);
                     break;
                 case USkeletalMesh skeletalMesh:
                     record.LodCount = Math.Max(1, skeletalMesh.LODModels?.Count(lod => !lod.SkipLod && lod.NumVertices > 0) ?? 1);
@@ -481,6 +483,7 @@ public static class UnrealMapExport
                     Switches = item.Switches.Select(switchItem => switchItem.Name + "=" + switchItem.Value).ToList(),
                 }).ToList(),
                 Collision = record.Collision,
+                ComplexCollision = record.ComplexCollision,
             });
         }
     }
@@ -574,6 +577,20 @@ public static class UnrealMapExport
             AppLog.Warning($"Collision data for {mesh.Name} could not be read: {ex.Message}");
         }
         return result;
+    }
+
+    private static bool HasCookedCollision(UStaticMesh mesh)
+    {
+        try
+        {
+            return !mesh.BodySetup.IsNull &&
+                   mesh.BodySetup.TryLoad<UBodySetup>(out var body) &&
+                   body.CookedFormatData is { Formats.Count: > 0 };
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private static void WriteCollisionHulls(MeshRecord record, string folder, ExportManifest manifest)

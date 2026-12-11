@@ -9,6 +9,8 @@ of the mesh itself, but no `add_convex_collision` / `BodySetup.AggGeom` access. 
   vertices and triangle indices.
 - `apply_collision_from_hull_mesh(mesh, hull_mesh, clear_existing)` — copy a hull StaticMesh's render vertices.
 - `get_simple_collision_count(mesh)` — current simple-collision shape count.
+- `set_use_complex_as_simple(mesh)` / `is_using_complex_as_simple(mesh)` — switch a mesh whose source only has
+  cooked collision to render-mesh complex-as-simple collision. The cooked PhysX trimesh is not decoded.
 - `create_instanced_mesh_actor(world, mesh, transforms, label, folder, visible, cast_shadow)` — spawn an actor with
   a native `UInstancedStaticMeshComponent` registered through `AddInstanceComponent`, so the component survives a
   level save/reload. Python-created ISM components do not.

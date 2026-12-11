@@ -311,10 +311,11 @@ including 552 collision-hull GLBs.
 Importing it with the optional editor plugin produced 2,203 `StaticMeshActor`s + **1,612 native ISM actors**
 (6,136 instances; the source has 1,613 ISM components, one empty) + 2 `SkeletalMeshActor`s + 148 light actors =
 **3,965 actors**, down from the 8,489-actor flattened fallback. It converted 1,598 materials (0 failed), assigned
-1,228 overrides (0 missing), applied source collision to 514 meshes / 552 hulls (0 failures) and saved the level.
-A separate reload kept 3,965 actors, 1,612 ISM components / 6,136 instances, 1,188 collision meshes / 1,226 shapes
-and 0 missing collision. The 674 meshes without source `AggGeom` keep the box approximation. Without the plugin the
-importer still falls back to flattened `StaticMeshActor`s and box collision. UE content is ~1.01 GB.
+1,228 overrides (0 missing), applied source collision to 514 meshes / 552 hulls plus complex-as-simple collision to
+663 meshes (0 failures) and saved the level. A separate reload kept 3,965 actors, 1,612 ISM components / 6,136
+instances, 1,188 collision meshes / 563 simple shapes / 663 complex-collision meshes and 0 missing collision. The
+remaining 11 meshes use box collision. Without the plugin the importer still falls back to flattened
+`StaticMeshActor`s and box collision. UE content is ~1.01 GB.
 
 ### Source collision plugin
 
@@ -338,11 +339,12 @@ Current native map limits:
   survived save/reload, and the full map imports 1,613 source ISM components as 1,612 native actors (one empty)
   with 6,136 instances and `flattenedInstances=0`. Without the plugin the importer falls back to one
   `StaticMeshActor` per instance. Source ISM grouping remains in the manifest.
-- **Collision is source-based where the cooked asset kept simple geometry.** 514 of the 1,188 Ascent meshes carry
-  source `AggGeom`: 51 boxes, 2 capsules and 469 convex meshes (499 hulls, 11,715 vertices). The optional
-  [`ValorantPortingEditor`](ValorantPortingEditor/README.md) C++ plugin applies those hulls to the mesh `BodySetup`;
-  without the plugin the importer keeps one box per mesh. Meshes without `AggGeom` rely on cooked complex collision,
-  which is not decoded, and keep the box approximation. All placed components use `BlockAll`.
+- **Collision uses source hulls, then a cooked-complex proxy, then a box.** 514 of the 1,188 Ascent meshes carry
+  source `AggGeom`: 51 boxes, 2 capsules and 469 convex meshes (499 hulls, 11,715 vertices). 663 meshes without
+  `AggGeom` have cooked `PhysXPC` collision data and use the render mesh as complex-as-simple collision; the cooked
+  trimesh itself is not decoded. The remaining 11 meshes use one box. The optional
+  [`ValorantPortingEditor`](ValorantPortingEditor/README.md) C++ plugin applies the hulls and the complex-as-simple
+  flag; without the plugin the importer keeps one box per mesh. All placed components use `BlockAll`.
 - **Override material variants.** `Map.OverrideMaterials` keeps every per-component override; the importer creates
   native instances for those not already imported (35 in the Art_Def test) and imported their decoded textures. All
   362 override assignments resolved (`materialOverridesMissing=0`). Materials whose source parameters exceed the

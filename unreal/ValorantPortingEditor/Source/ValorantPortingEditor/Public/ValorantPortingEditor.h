@@ -35,6 +35,13 @@ public:
     UFUNCTION(BlueprintCallable, Category = "ValorantPorting")
     static int32 GetSimpleCollisionCount(UStaticMesh* Mesh);
 
+    /** Use the render mesh as complex-as-simple collision (cooked trimesh is not decoded). */
+    UFUNCTION(BlueprintCallable, Category = "ValorantPorting")
+    static bool SetUseComplexAsSimple(UStaticMesh* Mesh);
+
+    UFUNCTION(BlueprintCallable, Category = "ValorantPorting")
+    static bool IsUsingComplexAsSimple(UStaticMesh* Mesh);
+
     /**
      * Spawn an actor with a native InstancedStaticMeshComponent and add the source world transforms. The component
      * is registered as an instance component so it survives a level save/reload (unlike a Python-created ISM).

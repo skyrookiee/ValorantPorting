@@ -55,8 +55,11 @@ public sealed class ExportManifest
         public List<ManifestSocket> Sockets = new();
         public List<ManifestMaterial> Materials = new();
         // Source simple-collision shapes from the mesh BodySetup. Empty when the cooked asset has no AggGeom; the
-        // Unreal importer then keeps its explicit box approximation.
+        // Unreal importer then uses cooked complex collision (render-mesh proxy) or its box approximation.
         public List<ManifestCollisionElement> Collision = new();
+        // True when the source BodySetup has cooked collision data but no simple AggGeom. The importer can use the
+        // render mesh as complex-as-simple collision; the cooked PhysX trimesh itself is not decoded.
+        public bool ComplexCollision;
     }
 
     // One source simple-collision shape. Convex elements keep their source vertices/indices plus the element
@@ -522,6 +525,7 @@ public sealed class ExportManifest
             lines.Add("| Override materials | " + map.OverrideMaterials.Count + " |");
             lines.Add("| Source collision meshes | " + Parts.Count(part => part.Collision.Count > 0) + " |");
             lines.Add("| Source collision elements | " + Parts.Sum(part => part.Collision.Count) + " |");
+            lines.Add("| Complex-collision meshes | " + Parts.Count(part => part.ComplexCollision) + " |");
         }
         lines.Add("");
         lines.Add("## Files");
@@ -567,15 +571,19 @@ public sealed class ExportManifest
                           "because Python-created ISM components are not serialized by UE 5.8.");
             var collisionMeshes = Parts.Count(part => part.Collision.Count > 0);
             var collisionElements = Parts.Sum(part => part.Collision.Count);
-            if (collisionMeshes > 0)
+            var complexMeshes = Parts.Count(part => part.ComplexCollision);
+            var boxMeshes = Parts.Count(part => part.Collision.Count == 0 && !part.ComplexCollision);
+            if (collisionMeshes > 0 || complexMeshes > 0)
                 notes.Add("Map collision: source simple-collision AggGeom is preserved for " + collisionMeshes +
                           " meshes (" + collisionElements + " elements) and exported as GLB hulls. " +
                           "import_map_native.py applies them through the optional ValorantPortingEditor C++ " +
-                          "plugin; without that plugin the native level falls back to box simple collision. " +
-                          "Meshes without AggGeom rely on cooked complex collision, which is not decoded.");
+                          "plugin. " + complexMeshes + " meshes without AggGeom have cooked collision and use the " +
+                          "render mesh as complex-as-simple collision; the cooked PhysX trimesh itself is not " +
+                          "decoded. The remaining " + boxMeshes + " meshes use box simple collision. Without the " +
+                          "plugin the native level falls back to boxes.");
             else
                 notes.Add("Map collision: box simple collision per unique mesh; no source simple-collision AggGeom " +
-                          "was available, so this is an approximation.");
+                          "or cooked collision data was available, so this is an approximation.");
             if (Unsupported.Any(item => item.StartsWith("mesh:", StringComparison.OrdinalIgnoreCase)))
                 notes.Add("Map LODs: source LODs that the glTF writer did not emit are listed in Unsupported rather than fabricated.");
             if (map.OverrideMaterials.Count > 0)

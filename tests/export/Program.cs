@@ -522,6 +522,62 @@ internal static class Program
             return manifest.Parts.Count > 0 && manifest.Parts.Sum(p => p.Sockets.Count) > 0 ? 0 : 1;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("collisionflags"))
+        {
+            var manifestPath = Environment.GetCommandLineArgs().SkipWhile(a => a != "collisionflags").Skip(1).FirstOrDefault();
+            if (manifestPath is null || !File.Exists(manifestPath))
+            {
+                Console.WriteLine("COLLISIONFLAGS needs an existing manifest.json");
+                return 1;
+            }
+            var manifest = JsonConvert.DeserializeObject<ExportManifest>(File.ReadAllText(manifestPath));
+            if (manifest is null)
+            {
+                Console.WriteLine("COLLISIONFLAGS could not parse " + manifestPath);
+                return 1;
+            }
+            int simple = 0, complex = 0, none = 0;
+            foreach (var part in manifest.Parts)
+            {
+                part.ComplexCollision = false;
+                if (part.Collision.Count > 0)
+                {
+                    simple++;
+                    continue;
+                }
+                if (string.IsNullOrWhiteSpace(part.SourceMeshPath))
+                {
+                    none++;
+                    continue;
+                }
+                try
+                {
+                    var mesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.StaticMesh.UStaticMesh>(part.SourceMeshPath);
+                    if (mesh is not null && !mesh.BodySetup.IsNull &&
+                        mesh.BodySetup.TryLoad<CUE4Parse.UE4.Objects.PhysicsEngine.UBodySetup>(out var body) &&
+                        body.CookedFormatData is { Formats.Count: > 0 })
+                    {
+                        part.ComplexCollision = true;
+                        complex++;
+                    }
+                    else
+                    {
+                        none++;
+                    }
+                }
+                catch (Exception)
+                {
+                    none++;
+                }
+            }
+            File.WriteAllText(manifestPath, JsonConvert.SerializeObject(manifest, Formatting.Indented));
+            var reportPath = Path.Combine(Path.GetDirectoryName(manifestPath)!,
+                ExportManifest.SafeName(manifest.Name) + ".fidelity.md");
+            File.WriteAllText(reportPath, manifest.BuildReport());
+            Console.WriteLine($"COLLISIONFLAGS simple={simple} complex={complex} none={none} report={reportPath}");
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("collisionprobe"))
         {
             var objectPath = Environment.GetCommandLineArgs().SkipWhile(a => a != "collisionprobe").Skip(1).FirstOrDefault();
@@ -533,6 +589,9 @@ internal static class Program
                 var paths = manifest.Parts.Select(part => part.SourceMeshPath)
                     .Where(path => !string.IsNullOrWhiteSpace(path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 int loaded = 0, aggMeshes = 0, boxes = 0, spheres = 0, capsules = 0, convexMeshes = 0, convexElems = 0, convexVerts = 0;
+                int complexMeshes = 0;
+                long complexBytes = 0;
+                var complexKeys = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 var examples = new List<string>();
                 foreach (var meshPath in paths)
                 {
@@ -541,8 +600,18 @@ internal static class Program
                     catch (Exception e) { Console.WriteLine("COLLISIONPROBE_LOAD_FAIL " + meshPath + " " + e.Message); }
                     if (sourceMesh is null) continue;
                     loaded++;
-                    if (!sourceMesh.BodySetup.TryLoad<CUE4Parse.UE4.Objects.PhysicsEngine.UBodySetup>(out var setup) ||
-                        setup.AggGeom is not { } geom) continue;
+                    if (!sourceMesh.BodySetup.TryLoad<CUE4Parse.UE4.Objects.PhysicsEngine.UBodySetup>(out var setup)) continue;
+                    if (setup.CookedFormatData is { Formats.Count: > 0 } formats)
+                    {
+                        complexMeshes++;
+                        foreach (var format in formats.Formats)
+                        {
+                            var key = format.Key.ToString();
+                            complexKeys[key] = complexKeys.GetValueOrDefault(key) + 1;
+                            complexBytes += format.Value.Header.SizeOnDisk;
+                        }
+                    }
+                    if (setup.AggGeom is not { } geom) continue;
                     var count = geom.BoxElems.Length + geom.SphereElems.Length + geom.SphylElems.Length +
                                 geom.ConvexElems.Length + geom.TaperedCapsuleElems.Length;
                     if (count == 0) continue;
@@ -560,7 +629,8 @@ internal static class Program
                 }
                 Console.WriteLine($"COLLISIONPROBE_MANIFEST meshes={paths.Count} loaded={loaded} withAgg={aggMeshes} " +
                                   $"boxes={boxes} spheres={spheres} capsules={capsules} convexMeshes={convexMeshes} " +
-                                  $"convexElems={convexElems} convexVerts={convexVerts}");
+                                  $"convexElems={convexElems} convexVerts={convexVerts} complexMeshes={complexMeshes} " +
+                                  $"complexBytes={complexBytes} complexFormats={string.Join(",", complexKeys.Select(pair => pair.Key + ":" + pair.Value))}");
                 foreach (var example in examples) Console.WriteLine("COLLISIONPROBE_EXAMPLE " + example);
                 return 0;
             }

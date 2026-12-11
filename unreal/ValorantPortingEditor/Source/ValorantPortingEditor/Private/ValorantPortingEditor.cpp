@@ -117,6 +117,41 @@ int32 UValorantPortingEditorLibrary::GetSimpleCollisionCount(UStaticMesh* Mesh)
     return Mesh->GetBodySetup()->AggGeom.GetElementCount();
 }
 
+bool UValorantPortingEditorLibrary::SetUseComplexAsSimple(UStaticMesh* Mesh)
+{
+    if (Mesh == nullptr)
+    {
+        return false;
+    }
+
+    Mesh->Modify();
+    if (Mesh->GetBodySetup() == nullptr)
+    {
+        Mesh->CreateBodySetup();
+    }
+    UBodySetup* Body = Mesh->GetBodySetup();
+    if (Body == nullptr)
+    {
+        return false;
+    }
+
+    Body->Modify();
+    Body->AggGeom.EmptyElements();
+    Body->CollisionTraceFlag = CTF_UseComplexAsSimple;
+    Body->InvalidatePhysicsData();
+    Body->bHasCookedCollisionData = false;
+    Body->MarkPackageDirty();
+    Mesh->PostEditChange();
+    Mesh->MarkPackageDirty();
+    return true;
+}
+
+bool UValorantPortingEditorLibrary::IsUsingComplexAsSimple(UStaticMesh* Mesh)
+{
+    return Mesh != nullptr && Mesh->GetBodySetup() != nullptr &&
+           Mesh->GetBodySetup()->CollisionTraceFlag == CTF_UseComplexAsSimple;
+}
+
 AActor* UValorantPortingEditorLibrary::CreateInstancedMeshActor(UWorld* World, UStaticMesh* Mesh,
     const TArray<FTransform>& WorldTransforms, const FString& Label, const FString& Folder, bool bVisible,
     bool bCastShadow)

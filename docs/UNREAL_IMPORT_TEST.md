@@ -423,15 +423,17 @@ components, 1,613 ISM components / 6,136 instances, 148 lights, 1,189 unique mes
 materials, 0 missing dependencies and 200 source LODs omitted by the glTF writer; 10,805 files / 0.94 GB (552
 collision-hull GLBs). The native import with the editor plugin produced 2,203 `StaticMeshActor`s + 1,612 native ISM
 actors (6,136 instances) + 2 `SkeletalMeshActor`s + 148 light actors = **3,965 actors**, 1,598 materials converted
-(0 failed), 1,228 override assignments (0 missing), source collision on 514 meshes / 552 hulls (0 failures), 1,188
-collision meshes and 13 LODs; 0 errors, saved. A separate reload found exactly 3,965 actors, 1,612 ISM components /
-6,136 instances, 1,188 collision meshes / 1,226 collision shapes / 0 missing, and the same saved level (~1.01 GB of
-UE content). Without the plugin the importer falls back to the previous 8,489-actor flattened path.
+(0 failed), 1,228 override assignments (0 missing), source collision on 514 meshes / 552 hulls plus complex-as-simple
+collision on 663 meshes (0 failures), 1,188 collision meshes and 13 LODs; 0 errors, saved. A separate reload found
+exactly 3,965 actors, 1,612 ISM components / 6,136 instances, 1,188 collision meshes / 563 simple shapes / 663
+complex-collision meshes / 0 missing, and the same saved level (~1.01 GB of UE content). Without the plugin the
+importer falls back to the previous 8,489-actor flattened path.
 
 Limits: Python-created `InstancedStaticMeshComponent`s are not serialized, so native ISM requires the editor plugin;
-cooked complex collision is not decoded, so meshes without source `AggGeom` keep a box approximation; landscapes,
-shapes/brushes, foliage actors, gameplay actors and native level streaming are metadata-only; source LODs omitted by
-the glTF writer are reported rather than fabricated.
+the cooked PhysX trimesh is not decoded, so meshes without source `AggGeom` use the render mesh as complex-as-simple
+collision and the remaining 11 use a box approximation; landscapes, shapes/brushes, foliage actors, gameplay actors
+and native level streaming are metadata-only; source LODs omitted by the glTF writer are reported rather than
+fabricated.
 
 ### Source collision
 
@@ -444,13 +446,14 @@ primitive corners, for 12,319 hull vertices in total. A box-collision-only impor
 box with one convex element, returned 1, and `save_asset` succeeded (`get_simple_collision_count=1`). The full-map
 retrofit is applied with `unreal/apply_map_collision.py -Manifest=<manifest>` to the existing level's mesh assets,
 so no actors are respawned. The full Ascent retrofit reported `appliedMeshes=514`, `appliedElements=552`,
-`failedMeshes=0`; the remaining 674 meshes keep one box each. Note: after a reload,
+`failedMeshes=0`, and complex-as-simple collision to 663 meshes (`complexMeshes=663`, 0 failures); the remaining 11
+meshes keep one box each. Note: after a reload,
 `EditorStaticMeshLibrary.get_simple_collision_count` returns `-1` even when `AggGeom` exists; the plugin's
 `GetSimpleCollisionCount` reads `AggGeom.GetElementCount()` directly and returns the real count (verified on the
 saved cube and map meshes), so `verify_map_native.py` uses the plugin count when the module is loaded. Reload
-verification of the full Ascent level: 8,489 actors (8,339 static + 2 skeletal + 148 lights), 1,188 meshes with
-simple collision, **1,226 collision shapes**, `collisionMissing=0`; 514 source meshes contribute 552 hulls and the
-other 674 use one box each.
+verification of the full Ascent level: 3,965 actors (2,203 static + 1,612 ISM + 2 skeletal + 148 lights), 1,188
+collision meshes, **563 simple shapes + 663 complex-as-simple meshes**, `collisionMissing=0`; 514 source meshes
+contribute 552 hulls, 663 meshes use complex-as-simple collision and the remaining 11 use one box each.
 
 ### Native instancing
 
@@ -463,7 +466,7 @@ The full Ascent re-import with the plugin reported 2,203 static components, 1,61
 ISM actors; one empty component was skipped), 6,136 instances, `flattenedInstances=0`, 2 skeletal actors and 148
 lights; 1,598 materials converted (0 failed), 1,228 material overrides applied (0 missing), source collision 514
 meshes / 552 hulls (0 failures), `saved=true`. A separate reload found 3,965 actors, 1,612 ISM components, 6,136
-instances, 1,188 collision meshes / 1,226 shapes / 0 missing.
+instances, 1,188 collision meshes / 563 simple shapes / 663 complex-as-simple meshes / 0 missing.
 
 ### Fidelity reports
 
