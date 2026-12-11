@@ -414,16 +414,17 @@ applied where exposed.
 Full-map validation (`mapnative` with no level filter): 32 visual sublevels, 3,987 renderable actors, 2,203 static
 components, 1,613 ISM components / 6,136 instances, 148 lights, 1,189 unique meshes, 885 textures, 307 override
 materials, 0 missing dependencies and 200 source LODs omitted by the glTF writer; 10,805 files / 0.94 GB (552
-collision-hull GLBs). The native import produced 8,339 `StaticMeshActor`s + 2 `SkeletalMeshActor`s + 148 light actors
-(8,489 total), 1,598 materials converted (0 failed), 2,212 override assignments (0 missing), 1,188 collision meshes
-and 13 LODs; 0 errors. A
-separate reload found exactly 8,489 actors with the same class split and saved level (~1.01 GB of UE content), and
-1,188 collision meshes / 1,226 collision shapes / 0 missing after the source-collision retrofit (see below).
+collision-hull GLBs). The native import with the editor plugin produced 2,203 `StaticMeshActor`s + 1,612 native ISM
+actors (6,136 instances) + 2 `SkeletalMeshActor`s + 148 light actors = **3,965 actors**, 1,598 materials converted
+(0 failed), 1,228 override assignments (0 missing), source collision on 514 meshes / 552 hulls (0 failures), 1,188
+collision meshes and 13 LODs; 0 errors, saved. A separate reload found exactly 3,965 actors, 1,612 ISM components /
+6,136 instances, 1,188 collision meshes / 1,226 collision shapes / 0 missing, and the same saved level (~1.01 GB of
+UE content). Without the plugin the importer falls back to the previous 8,489-actor flattened path.
 
-Limits: ISM is flattened because Python-created `InstancedStaticMeshComponent`s are not serialized into the saved
-level; cooked complex collision is not decoded, so meshes without source `AggGeom` keep a box approximation;
-landscapes, shapes/brushes, foliage actors, gameplay actors and native level streaming are metadata-only; source LODs
-omitted by the glTF writer are reported rather than fabricated.
+Limits: Python-created `InstancedStaticMeshComponent`s are not serialized, so native ISM requires the editor plugin;
+cooked complex collision is not decoded, so meshes without source `AggGeom` keep a box approximation; landscapes,
+shapes/brushes, foliage actors, gameplay actors and native level streaming are metadata-only; source LODs omitted by
+the glTF writer are reported rather than fabricated.
 
 ### Source collision
 
@@ -443,6 +444,19 @@ saved cube and map meshes), so `verify_map_native.py` uses the plugin count when
 verification of the full Ascent level: 8,489 actors (8,339 static + 2 skeletal + 148 lights), 1,188 meshes with
 simple collision, **1,226 collision shapes**, `collisionMissing=0`; 514 source meshes contribute 552 hulls and the
 other 674 use one box each.
+
+### Native instancing
+
+The editor plugin also exposes `create_instanced_mesh_actor`. It creates a `UInstancedStaticMeshComponent` with
+`AddInstanceComponent` + `RegisterComponent`, which is the part the Python path misses. A 3-instance cube test
+reported `get_instance_count=3`, and after `save_current_level` + `load_level` the same actor/component still had
+3 instances.
+
+The full Ascent re-import with the plugin reported 2,203 static components, 1,613 source ISM components (1,612 native
+ISM actors; one empty component was skipped), 6,136 instances, `flattenedInstances=0`, 2 skeletal actors and 148
+lights; 1,598 materials converted (0 failed), 1,228 material overrides applied (0 missing), source collision 514
+meshes / 552 hulls (0 failures), `saved=true`. A separate reload found 3,965 actors, 1,612 ISM components, 6,136
+instances, 1,188 collision meshes / 1,226 shapes / 0 missing.
 
 ### Fidelity reports
 

@@ -9,9 +9,17 @@ of the mesh itself, but no `add_convex_collision` / `BodySetup.AggGeom` access. 
   vertices and triangle indices.
 - `apply_collision_from_hull_mesh(mesh, hull_mesh, clear_existing)` — copy a hull StaticMesh's render vertices.
 - `get_simple_collision_count(mesh)` — current simple-collision shape count.
+- `create_instanced_mesh_actor(world, mesh, transforms, label, folder, visible, cast_shadow)` — spawn an actor with
+  a native `UInstancedStaticMeshComponent` registered through `AddInstanceComponent`, so the component survives a
+  level save/reload. Python-created ISM components do not.
 
 `unreal/import_map_native.py` detects the plugin and applies every `Parts[].Collision[]` entry from the manifest.
 When the plugin is absent it logs `VP_MAP_COLLISION_PLUGIN_MISSING` and keeps the explicit box approximation.
+
+The same module restores native instancing. A 3-instance test actor created with `create_instanced_mesh_actor`
+reported `get_instance_count=3`, and after `save_current_level` + `load_level` the same actor/component still had
+3 instances. The importer uses this path when the plugin is loaded and only flattens to `StaticMeshActor`s when it
+is absent.
 
 ## Build
 

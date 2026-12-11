@@ -318,12 +318,34 @@ def spawn_instanced(component_data, root, meshes, counters, folder, actor_name):
         # An empty ISM component draws nothing; do not invent a placement at the component transform.
         counters["instanced"] += 1
         return None
-    # UE 5.8's Python API can create an InstancedStaticMeshComponent on an actor, but the component is not
-    # serialized into the saved level (a reload leaves the container actor with no ISM). Spawn one StaticMeshActor
-    # per source instance instead: every source transform is preserved, only the runtime instancing is dropped.
     label = "ISM " + actor_name
     if component_data.get("Name") and component_data.get("Name") != actor_name:
         label += " / " + component_data.get("Name")
+    # Python-created ISM components are not serialized by UE 5.8. The editor plugin creates the component through
+    # AddInstanceComponent + RegisterComponent, which does survive a level save/reload. Fall back to flattened
+    # StaticMeshActors when the plugin is absent or the native creation fails.
+    library = getattr(unreal, "ValorantPortingEditorLibrary", None)
+    if library is not None:
+        try:
+            world = unreal.EditorLevelLibrary.get_editor_world()
+            transforms = [to_transform(item) for item in instances]
+            actor = library.create_instanced_mesh_actor(
+                world, mesh, transforms, label, folder,
+                bool(component_data.get("Visible", True)),
+                bool(component_data.get("CastShadow", True)))
+            if actor is not None:
+                ism = actor.get_component_by_class(unreal.InstancedStaticMeshComponent)
+                if ism is not None:
+                    set_collision(ism)
+                    applied, missing = apply_materials(ism, component_data, root)
+                    counters["materials"] += applied
+                    counters["material_missing"] += missing
+                counters["instanced"] += 1
+                counters["instances"] += len(instances)
+                meshes.add(mesh.get_path_name())
+                return actor
+        except Exception as error:
+            unreal.log_warning("VP_MAP_ISM_FAILED " + label + " " + str(error))
     for index, transform in enumerate(instances):
         data = dict(component_data)
         data["Transform"] = transform
@@ -698,8 +720,8 @@ def main():
         "materialOverridesMissing": counters["material_missing"],
         "missing": counters["missing"],
         "failed": counters["failed"],
-        "collisionMeshes": collision,
-        "collisionMode": "box",
+        "boxCollisionMeshes": collision,
+        "collisionMode": collision_mode,
         "sourceCollision": source_collision,
         "saved": saved,
         "unsupported": manifest.get("Unsupported", []),

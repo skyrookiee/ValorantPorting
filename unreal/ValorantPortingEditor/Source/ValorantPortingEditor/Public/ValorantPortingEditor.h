@@ -4,7 +4,9 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "ValorantPortingEditor.generated.h"
 
+class AActor;
 class UStaticMesh;
+class UWorld;
 
 /**
  * Editor-only bridge for data the UE 5.8 Python API cannot write: source simple-collision hulls.
@@ -31,4 +33,13 @@ public:
     /** Number of simple-collision shapes currently on the mesh. */
     UFUNCTION(BlueprintCallable, Category = "ValorantPorting")
     static int32 GetSimpleCollisionCount(UStaticMesh* Mesh);
+
+    /**
+     * Spawn an actor with a native InstancedStaticMeshComponent and add the source world transforms. The component
+     * is registered as an instance component so it survives a level save/reload (unlike a Python-created ISM).
+     */
+    UFUNCTION(BlueprintCallable, Category = "ValorantPorting")
+    static AActor* CreateInstancedMeshActor(UWorld* World, UStaticMesh* Mesh,
+        const TArray<FTransform>& WorldTransforms, const FString& Label, const FString& Folder,
+        bool bVisible, bool bCastShadow);
 };

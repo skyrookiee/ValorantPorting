@@ -302,11 +302,13 @@ A full-map Ascent native export (all 32 visual sublevels) found 3,987 renderable
 1,613 ISM components with 6,136 instances, 148 lights, 1,189 unique meshes, 885 textures and 307 override materials
 (0 missing; 200 source LODs omitted by the glTF writer are listed in `Unsupported`). It wrote 10,805 files / 0.94 GB,
 including 552 collision-hull GLBs.
-Importing it produced 8,339 `StaticMeshActor`s + 2 `SkeletalMeshActor`s + 148 light actors (8,489 total), converted
-1,598 materials (0 failed), assigned 2,212 overrides (0 missing) and added simple collision to 1,188 meshes; a separate
-reload kept all 8,489 actors. 514 meshes carry source `AggGeom`; the `apply_map_collision.py` retrofit replaced their
-box collision with 552 source hulls when the optional plugin is built, and the other 674 keep the box approximation.
-UE content is ~1.01 GB.
+Importing it with the optional editor plugin produced 2,203 `StaticMeshActor`s + **1,612 native ISM actors**
+(6,136 instances; the source has 1,613 ISM components, one empty) + 2 `SkeletalMeshActor`s + 148 light actors =
+**3,965 actors**, down from the 8,489-actor flattened fallback. It converted 1,598 materials (0 failed), assigned
+1,228 overrides (0 missing), applied source collision to 514 meshes / 552 hulls (0 failures) and saved the level.
+A separate reload kept 3,965 actors, 1,612 ISM components / 6,136 instances, 1,188 collision meshes / 1,226 shapes
+and 0 missing collision. The 674 meshes without source `AggGeom` keep the box approximation. Without the plugin the
+importer still falls back to flattened `StaticMeshActor`s and box collision. UE content is ~1.01 GB.
 
 ### Source collision plugin
 
@@ -324,10 +326,12 @@ alongside the same 8,489 actors.
 
 Current native map limits:
 
-- **ISM is flattened.** UE 5.8's Python API can create an `InstancedStaticMeshComponent` on an actor, but the
-  component is not serialized into the saved level (a reload leaves the container actor with no ISM). The importer
-  spawns one `StaticMeshActor` per source instance using the exact `InstanceWorldTransforms`, so placement is preserved
-  but runtime instancing is lost. The source ISM grouping remains in the manifest.
+- **ISM is native when the editor plugin is built.** UE 5.8's Python API can create an
+  `InstancedStaticMeshComponent` on an actor, but the component is not serialized into the saved level. The
+  `ValorantPortingEditor` plugin creates it with `AddInstanceComponent` + `RegisterComponent`; a 3-instance test
+  survived save/reload, and the full map imports 1,613 source ISM components as 1,612 native actors (one empty)
+  with 6,136 instances and `flattenedInstances=0`. Without the plugin the importer falls back to one
+  `StaticMeshActor` per instance. Source ISM grouping remains in the manifest.
 - **Collision is source-based where the cooked asset kept simple geometry.** 514 of the 1,188 Ascent meshes carry
   source `AggGeom`: 51 boxes, 2 capsules and 469 convex meshes (499 hulls, 11,715 vertices). The optional
   [`ValorantPortingEditor`](ValorantPortingEditor/README.md) C++ plugin applies those hulls to the mesh `BodySetup`;

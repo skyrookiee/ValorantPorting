@@ -562,7 +562,9 @@ public sealed class ExportManifest
         if (Map is { } map)
         {
             if (map.InstancedComponents > 0)
-                notes.Add("Map ISM: instances are flattened to StaticMeshActors because Python-created ISM components are not serialized by UE 5.8.");
+                notes.Add("Map ISM: source instances are preserved; import_map_native uses native ISM components when " +
+                          "the ValorantPortingEditor plugin is built, otherwise it flattens them to StaticMeshActors " +
+                          "because Python-created ISM components are not serialized by UE 5.8.");
             var collisionMeshes = Parts.Count(part => part.Collision.Count > 0);
             var collisionElements = Parts.Sum(part => part.Collision.Count);
             if (collisionMeshes > 0)

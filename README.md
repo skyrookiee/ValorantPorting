@@ -37,7 +37,8 @@ This is a community-updated fork of [Ka1serM/ValorantPorting](https://github.com
 - **Maps tab** (experimental): exports a whole map as USD for Blender (environment shaders rebuilt: two-layer
   blends, tints, painted vertex colors, sun and sky light). For Unreal, the same USD world imports as a native
   `UsdStageActor` level, or **Export native map for Unreal** builds a real level of `StaticMeshActor`s, lights and
-  flattened ISM instances from the source actor/component data.
+  native ISM instances from the source actor/component data (with the optional editor plugin; otherwise ISM instances
+  are flattened).
 - **Fidelity reports**: each export writes `<name>.fidelity.md` with coverage counts, missing dependencies,
   unsupported/metadata-only items and known approximations. It can be regenerated with
   `GoldExport.exe fidelity <manifest>`.

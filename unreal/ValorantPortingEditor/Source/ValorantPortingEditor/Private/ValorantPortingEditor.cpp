@@ -1,6 +1,11 @@
 #include "ValorantPortingEditor.h"
 
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SceneComponent.h"
+#include "Engine/CollisionProfile.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
 #include "Modules/ModuleManager.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "PhysicsEngine/ConvexElem.h"
@@ -108,6 +113,61 @@ int32 UValorantPortingEditorLibrary::GetSimpleCollisionCount(UStaticMesh* Mesh)
         return 0;
     }
     return Mesh->GetBodySetup()->AggGeom.GetElementCount();
+}
+
+AActor* UValorantPortingEditorLibrary::CreateInstancedMeshActor(UWorld* World, UStaticMesh* Mesh,
+    const TArray<FTransform>& WorldTransforms, const FString& Label, const FString& Folder, bool bVisible,
+    bool bCastShadow)
+{
+    if (World == nullptr || Mesh == nullptr || WorldTransforms.Num() == 0)
+    {
+        return nullptr;
+    }
+
+    AActor* Actor = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity);
+    if (Actor == nullptr)
+    {
+        return nullptr;
+    }
+
+    USceneComponent* Root = NewObject<USceneComponent>(Actor, TEXT("Root"));
+    if (Root == nullptr)
+    {
+        Actor->Destroy();
+        return nullptr;
+    }
+    Actor->SetRootComponent(Root);
+    Root->RegisterComponent();
+
+    UInstancedStaticMeshComponent* Instances = NewObject<UInstancedStaticMeshComponent>(Actor);
+    if (Instances == nullptr)
+    {
+        Actor->Destroy();
+        return nullptr;
+    }
+    Instances->SetMobility(EComponentMobility::Static);
+    Instances->SetStaticMesh(Mesh);
+    Instances->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
+    Instances->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    Instances->SetCanEverAffectNavigation(false);
+    Instances->SetVisibility(bVisible);
+    Instances->SetCastShadow(bCastShadow);
+
+    // AddInstanceComponent is the key difference from the Python path: it registers the component as part of the
+    // actor's serialized instance-component list, so a level save/reload keeps the ISM.
+    Actor->AddInstanceComponent(Instances);
+    Instances->RegisterComponent();
+    Instances->AttachToComponent(Root, FAttachmentTransformRules::KeepRelativeTransform);
+    for (const FTransform& Transform : WorldTransforms)
+    {
+        Instances->AddInstance(Transform, /*bWorldSpace=*/true);
+    }
+
+    Actor->SetActorLabel(Label);
+    Actor->SetFolderPath(FName(*Folder));
+    Instances->MarkPackageDirty();
+    Actor->MarkPackageDirty();
+    return Actor;
 }
 
 IMPLEMENT_MODULE(FDefaultModuleImpl, ValorantPortingEditor);

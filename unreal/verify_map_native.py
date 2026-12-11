@@ -54,9 +54,6 @@ def main():
             if mesh is not None:
                 static_meshes[mesh.get_name()] = static_meshes.get(mesh.get_name(), 0) + 1
                 mesh_assets[mesh.get_path_name()] = mesh
-            for ism in actor.get_components_by_class(unreal.InstancedStaticMeshComponent):
-                instanced.append((actor.get_actor_label(), ism.get_instance_count(),
-                                  ism.static_mesh.get_name() if ism.static_mesh else None))
             if mesh is not None and not summary_only:
                 materials = [m.get_name() if m else None for m in component.get_materials()]
                 transform = actor.get_actor_transform()
@@ -75,6 +72,12 @@ def main():
                     print("VP_MAP_LIGHT " + actor.get_actor_label() + " class=" + type(actor).__name__ +
                           " intensity=" + str(round(component.intensity, 2)) +
                           " color=" + str(component.light_color))
+        for ism in actor.get_components_by_class(unreal.InstancedStaticMeshComponent):
+            mesh = ism.static_mesh
+            instanced.append((actor.get_actor_label(), ism.get_instance_count(),
+                              mesh.get_name() if mesh else None))
+            if mesh is not None:
+                mesh_assets[mesh.get_path_name()] = mesh
 
     collision_meshes = 0
     collision_shapes = 0

@@ -126,15 +126,16 @@ level of native actors. Art_Def validation: 693 source actors → 354 static + 1
 instances, 362 override assignments (0 missing), 344 box-collision meshes, 0 errors. Full Ascent discovery/import found 32
 visual sublevels, 3,987 actors, 2,203 static + 6,136 ISM instances, 148 lights, 1,189 meshes, 885 textures, 307
 override materials and 0 missing dependencies (0.94 GB export, 1.01 GB UE content; 200 source LODs omitted by the
-glTF writer are reported). The native level reloaded with 8,339 `StaticMeshActor`s + 2 `SkeletalMeshActor`s + 148
-lights (8,489 total), 1,598 materials converted (0 failed), 2,212 overrides (0 missing) and 1,188 collision meshes.
-Source simple collision was preserved for 514 meshes (51 boxes, 2 capsules, 469 convex / 499 hulls, 11,715 source
-vertices; 552 GLB hulls) and the optional `unreal/ValorantPortingEditor` C++ module applied all 552 elements to the
-existing level (`appliedMeshes=514`, `failedMeshes=0`); the other 674 meshes keep one box each. A separate reload
-found 8,489 actors, 1,188 collision meshes / 1,226 collision shapes / 0 missing. Every export also
-writes a `<name>.fidelity.md` coverage/limitations report (regenerable with `GoldExport.exe fidelity <manifest>`).
-Limits: ISM flattened (Python-created ISM components do not persist), cooked complex collision not decoded (box
-fallback), landscapes/gameplay actors/level streaming metadata-only.
+glTF writer are reported). The native level reloaded with 2,203 `StaticMeshActor`s + 1,612 native ISM actors
+(6,136 instances; 1,613 source ISM components, one empty) + 2 `SkeletalMeshActor`s + 148 lights = **3,965 actors**,
+1,598 materials converted (0 failed), 1,228 overrides (0 missing) and 1,188 collision meshes / 1,226 shapes / 0
+missing. Source simple collision was preserved for 514 meshes (51 boxes, 2 capsules, 469 convex / 499 hulls, 11,715
+source vertices; 552 GLB hulls) and the optional `unreal/ValorantPortingEditor` C++ module applied all 552 elements
+(`appliedMeshes=514`, `failedMeshes=0`); the other 674 meshes keep one box each. Without the plugin the importer
+falls back to 8,489 flattened actors and box collision. Every export also writes a `<name>.fidelity.md`
+coverage/limitations report (regenerable with `GoldExport.exe fidelity <manifest>`). Limits: native ISM requires the
+editor plugin (Python-created ISM components do not persist), cooked complex collision not decoded (box fallback),
+landscapes/gameplay actors/level streaming metadata-only.
 
 Both destinations now use the shared `SceneManifest` builder. Blender scene sends write `Exports/Blender/<scene>/scene.json`
 plus a manifest with parts/materials/`AnimationSteps`/`AnimationSources` and the PSA list; Unreal adds glTF/FBX and
