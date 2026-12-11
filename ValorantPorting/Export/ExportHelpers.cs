@@ -1047,6 +1047,58 @@ public static class ExportHelpers
     // and two writers on one file fail with "being used by another process"
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task> Saving = new();
 
+    // Writes the source mip chain next to basePath: the first available mip keeps the base name when includeTop is
+    // true, the remaining levels become <stem>_MIP<n>.png. Callers that already wrote the top mip (the glTF writer,
+    // MaterialTextures.EnsurePng) pass includeTop:false to backfill only the lower levels.
+    public static List<string> SaveTextureMips(UTexture2D texture, string basePath, bool includeTop = true)
+    {
+        var written = new List<string>();
+        var mips = texture.PlatformData?.Mips;
+        var first = texture.GetFirstMipIndex();
+        if (mips is not { Length: > 0 })
+        {
+            if (includeTop) WriteTopMip(texture, basePath, written);
+            return written;
+        }
+
+        for (var mip = includeTop ? first : first + 1; mip < mips.Length; mip++)
+        {
+            var path = mip == first ? basePath : MipPath(basePath, mip);
+            if (File.Exists(path)) continue;
+            Directory.CreateDirectory(path.Replace('\\', '/').SubstringBeforeLast('/'));
+            if (!mips[mip].EnsureValidBulkData(texture.MipDataProvider, mip))
+            {
+                AppLog.Warning($"Texture {texture.GetPathName()} mip {mip} has no valid bulk data; skipped.");
+                continue;
+            }
+            var decoded = texture.DecodeMip(mip, ExportOptions);
+            if (decoded is null)
+            {
+                AppLog.Warning($"Texture {texture.GetPathName()} mip {mip} could not be decoded; skipped.");
+                continue;
+            }
+            File.WriteAllBytes(path, TextureEncoder.Encode(decoded, ExportOptions, out _, default));
+            written.Add(path);
+        }
+        return written;
+    }
+
+    private static void WriteTopMip(UTexture2D texture, string path, List<string> written)
+    {
+        if (File.Exists(path)) return;
+        Directory.CreateDirectory(path.Replace('\\', '/').SubstringBeforeLast('/'));
+        var decoded = TextureDecoder.Decode(texture, ExportOptions, default);
+        if (decoded is null) return;
+        File.WriteAllBytes(path, TextureEncoder.Encode(decoded, ExportOptions, out _, default));
+        written.Add(path);
+    }
+
+    private static string MipPath(string basePath, int mip)
+    {
+        var stem = Path.GetFileNameWithoutExtension(basePath);
+        return Path.Combine(Path.GetDirectoryName(basePath)!, stem + $"_MIP{mip}.png");
+    }
+
     public static void Save(UObject obj)
     {
         if (!WriteFiles) return;
@@ -1075,14 +1127,7 @@ public static class ExportHelpers
                     }
                     case UTexture2D texture:
                     {
-                        var path = GetExportPath(obj, "png");
-                        if (File.Exists(path)) return;
-                        Directory.CreateDirectory(path.Replace('\\', '/').SubstringBeforeLast('/'));
-
-                        var decoded = TextureDecoder.Decode(texture, ExportOptions, default);
-                        if (decoded is null) return;
-                        var data = TextureEncoder.Encode(decoded, ExportOptions, out _, default);
-                        File.WriteAllBytes(path, data);
+                        SaveTextureMips(texture, GetExportPath(obj, "png"));
                         break;
                     }
                 }

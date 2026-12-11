@@ -864,6 +864,28 @@ internal static class Program
             return invalid == 0 && empty == 0 ? 0 : 1;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("texprobe"))
+        {
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "texprobe").Skip(1).ToList();
+            var texturePath = terms.FirstOrDefault() ??
+                              "ShooterGame/Content/Characters/Wushu/S0/3P/Materials/TP_Wushu_S0_DF.TP_Wushu_S0_DF";
+            var texture = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.Texture.UTexture2D>(texturePath);
+            if (texture is null)
+            {
+                Console.WriteLine("TEXPROBE_MISSING " + texturePath);
+                return 1;
+            }
+            var folder = Path.Combine(outDir, "texprobe");
+            Directory.CreateDirectory(folder);
+            var top = Path.Combine(folder, texture.Name + ".png");
+            var written = ExportHelpers.SaveTextureMips(texture, top);
+            Console.WriteLine("TEXPROBE " + texturePath + " mips=" + (texture.PlatformData?.Mips?.Length ?? 0) +
+                              " first=" + texture.GetFirstMipIndex() + " files=" + written.Count);
+            foreach (var file in written)
+                Console.WriteLine("TEXPROBE_MIP " + Path.GetFileName(file) + " " + new FileInfo(file).Length);
+            return written.Count > 0 ? 0 : 1;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("matdump"))
         {
             var materialPath = Environment.GetCommandLineArgs().SkipWhile(a => a != "matdump").Skip(1).FirstOrDefault();

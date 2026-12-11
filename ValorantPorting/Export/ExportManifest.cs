@@ -88,6 +88,7 @@ public sealed class ExportManifest
         public int Width;
         public int Height;
         public int Mips;
+        public int FirstMip;
         public string Format;
         public bool Srgb;
         public string Compression;
@@ -320,6 +321,7 @@ public sealed class ExportManifest
                 info.Width = texture.PlatformData?.SizeX ?? texture.ImportedSize.X;
                 info.Height = texture.PlatformData?.SizeY ?? texture.ImportedSize.Y;
                 info.Mips = texture.PlatformData?.Mips?.Length ?? 0;
+                info.FirstMip = texture.GetFirstMipIndex();
                 info.Format = texture.Format.ToString();
                 info.Srgb = texture.SRGB;
                 info.Compression = texture.CompressionSettings.ToString();

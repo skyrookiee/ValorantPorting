@@ -148,6 +148,27 @@ the Python API does not expose `CompositeSections`, so the native montage keeps 
 layout remains in the manifest and is logged by `VP_SECTIONS_METADATA`. Logs:
 `import_montage_rebuild2.log`, `verify_montage_rebuild3.log`.
 
+## Textures and mips
+
+The texture saver now decodes every source mip, not only the top one. The top mip keeps its original PNG name; the
+remaining levels are written as `<name>_MIP<n>.png`:
+
+```text
+RedDot_Hellfire_DF.png       195,872 bytes
+RedDot_Hellfire_DF_MIP1.png   66,052 bytes
+...
+RedDot_Hellfire_DF_MIP9.png       86 bytes  (1x1)
+```
+
+UE/Blender still import the top mip; the extra files preserve the source chain. Scene/glTF exports back-fill the same
+mip files next to their glTF textures (observed `TP_Wushu_S0_DF_MIP1..11` beside the 2048² top mip), while
+`Files["textures"]` stays top-only so Unreal imports one texture per source texture. The original compressed BC/DDS
+bytes are not produced (CUE4Parse's decoder exposes decoded pixels); `ManifestTexture` keeps the format, mip count,
+`FirstMip` and sRGB state. Validation: `GoldExport.exe texprobe` reports `mips=12 first=0 files=12` for
+`TP_Wushu_S0_DF`; the scene export wrote `_MIP1..11` next to the glTF top mip while `Files["textures"]` stayed 29
+top-only entries; re-importing the scene into UE 5.8 kept 7/7 materials and `Enable Second Highlight=True` with
+0 errors.
+
 ## Native material instances
 
 The glTF import creates native `MaterialInstanceConstant` assets with the source material names. `native_materials.py`

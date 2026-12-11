@@ -126,6 +126,24 @@ second import:  same Shared meshes/skeletons, FP/GN fire added
 final:          4 meshes, 4 skeletons, 4 AnimSequences   0 errors / 0 warnings
 ```
 
+## Textures and mips
+
+Every available source mip is written next to the top mip, both in the shared asset folder and in the `Meshes`
+folders of scene/glTF exports:
+
+```text
+RedDot_Hellfire_DF.png        mip 0
+RedDot_Hellfire_DF_MIP1.png   mip 1
+...
+RedDot_Hellfire_DF_MIP9.png   mip 9 (1x1 tail)
+```
+
+The top mip keeps its existing name and is what Blender/glTF/Unreal import. Scene exports back-fill the lower mips
+next to the glTF textures, but `Files["textures"]` still lists only the top mips so Unreal imports one texture per
+source texture. Extra mips are source-preservation files (the original BC/DDS compressed bytes are not available from
+CUE4Parse's decoder; the manifest records `Mips`, `FirstMip`, format and sRGB). Exports skip mip files that already
+exist, so a repeat export only fills gaps.
+
 ## Native materials
 
 `unreal/native_materials.py` turns the glTF/Interchange material instances into project-owned PBR instances. It builds

@@ -25,6 +25,16 @@ public static class UnrealGltfExport
         exportMaterials: true,
         exportMorphTargets: true);
 
+    private static string TextureRelativePath(string objectPath)
+    {
+        var package = objectPath;
+        var dot = package.LastIndexOf('.');
+        if (dot > package.LastIndexOf('/')) package = package[..dot];
+        if (package.StartsWith("/")) package = package[1..];
+        if (package.StartsWith("Game/")) package = "ShooterGame/Content/" + package["Game/".Length..];
+        return package + ".png";
+    }
+
     public sealed record Result(string Folder, string Manifest, List<string> Meshes, List<string> Textures,
         List<string> Failures);
 
@@ -82,8 +92,21 @@ public static class UnrealGltfExport
                 });
                 if (partGlb is null) failures.Add(part.MeshName + ": no glTF file written for its LOD");
                 else meshes.Add(partGlb);
-                textures.AddRange(files.Where(p => p.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
-                                                    p.EndsWith(".tga", StringComparison.OrdinalIgnoreCase)));
+                var partTextures = files.Where(p => p.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                                                     p.EndsWith(".tga", StringComparison.OrdinalIgnoreCase)).ToList();
+                textures.AddRange(partTextures);
+
+                // The glTF writer decodes only the top mip. Keep the rest of the source chain next to it so scene
+                // exports preserve mips exactly like direct asset exports do; the manifest still lists only top mips
+                // so Unreal imports one texture per source texture.
+                foreach (var material in part.Materials.Concat(part.OverrideMaterials).Concat(part.StyleMaterials))
+                foreach (var parameter in material.Textures)
+                {
+                    var topMip = Path.Combine(meshesFolder, TextureRelativePath(parameter.Value));
+                    if (!File.Exists(topMip)) continue;
+                    if (!AppVM.CUE4ParseVM.Provider.TryLoadPackageObject(parameter.Value, out UTexture2D texture)) continue;
+                    ExportHelpers.SaveTextureMips(texture, topMip, includeTop: false);
+                }
             }
         }
         finally

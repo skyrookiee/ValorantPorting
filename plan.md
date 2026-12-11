@@ -92,6 +92,11 @@ extracted into the manifest and preserved as native `MaterialExpressionStaticSwi
 Highlight=True` on Wushu hair) and Blender `vp_switch:*` custom properties. The original Valorant
 functions/static-switch branches/permutations are still not recovered.
 
+Texture export now keeps every available source mip as `<name>_MIP<n>.png` next to the top `<name>.png` (e.g.
+RedDot Hellfire DF mips 0–9, Wushu TP DF mips 1–11 beside the 2048² top mip). Direct asset export and scene/glTF
+export both preserve the chain; destinations import the top mip. Original BC/DDS bytes are not produced, only decoded
+PNG mips; `ManifestTexture` records `Mips` and `FirstMip`.
+
 Skeleton sockets are now extracted into the manifest (TP Wushu: `CS_WeaponPoint`; Vandal: 7 gun sockets). Blender
 creates bone-following empties and the test passes; Unreal adds each socket to both the mesh and skeleton, saves
 both, and `CS_WeaponPoint` persists after reload (`num_sockets=2`). The exporter now writes every non-empty LOD: TP Wushu's 3 LODs (14,627 / 9,667 /

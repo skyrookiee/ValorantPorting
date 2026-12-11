@@ -46,15 +46,27 @@ public static class MaterialTextures
         if (package.StartsWith("/Game/")) package = "ShooterGame/Content/" + package["/Game/".Length..];
         var relative = package.TrimStart('/') + ".png";
         var file = Path.Combine(assetsRoot, relative);
-        if (File.Exists(file)) return relative;
 
         try
         {
-            var options = new ExportOptions(texturePlatform: ETexturePlatform.DesktopMobile, textureFormat: ETextureFormat.Png);
-            var decoded = TextureDecoder.Decode(texture, options, default);
-            if (decoded is null) return null;
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllBytes(file, TextureEncoder.Encode(decoded, options, out _, default));
+            if (!File.Exists(file))
+            {
+                var options = new ExportOptions(texturePlatform: ETexturePlatform.DesktopMobile, textureFormat: ETextureFormat.Png);
+                var decoded = TextureDecoder.Decode(texture, options, default);
+                if (decoded is null) return null;
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllBytes(file, TextureEncoder.Encode(decoded, options, out _, default));
+            }
+            try
+            {
+                // Fill in (or refresh) the source mip chain next to the top mip. Existing files are skipped inside;
+                // a mip failure must not turn a usable top mip into a missing material texture.
+                ExportHelpers.SaveTextureMips(texture, file, includeTop: false);
+            }
+            catch (Exception)
+            {
+                // keep the top mip; the manifest still records the source mip count
+            }
             return relative;
         }
         catch (Exception)
