@@ -125,7 +125,7 @@ level of native actors. Art_Def validation: 693 source actors → 354 static + 1
 `StaticMeshActor`s after a separate reload; 339 mesh assets, 7 LODs, 401 materials converted (0 failed), 35 override
 instances, 362 override assignments (0 missing), 344 box-collision meshes, 0 errors. Full Ascent discovery/import found 32
 visual sublevels, 3,987 actors, 2,203 static + 6,136 ISM instances, 148 lights, 1,189 meshes, 885 textures, 307
-override materials and 0 missing dependencies (0.92 GB export, 1.01 GB UE content; 200 source LODs omitted by the
+override materials and 0 missing dependencies (0.94 GB export, 1.01 GB UE content; 200 source LODs omitted by the
 glTF writer are reported). The native level reloaded with 8,339 `StaticMeshActor`s + 2 `SkeletalMeshActor`s + 148
 lights (8,489 total), 1,598 materials converted (0 failed), 2,212 overrides (0 missing) and 1,188 collision meshes.
 Source simple collision was preserved for 514 meshes (51 boxes, 2 capsules, 469 convex / 499 hulls, 11,715 source

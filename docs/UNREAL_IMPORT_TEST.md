@@ -413,9 +413,10 @@ applied where exposed.
 
 Full-map validation (`mapnative` with no level filter): 32 visual sublevels, 3,987 renderable actors, 2,203 static
 components, 1,613 ISM components / 6,136 instances, 148 lights, 1,189 unique meshes, 885 textures, 307 override
-materials, 0 missing dependencies and 200 source LODs omitted by the glTF writer; 10,249 files / 0.92 GB. The native
-import produced 8,339 `StaticMeshActor`s + 2 `SkeletalMeshActor`s + 148 light actors (8,489 total), 1,598 materials
-converted (0 failed), 2,212 override assignments (0 missing), 1,188 collision meshes and 13 LODs; 0 errors. A
+materials, 0 missing dependencies and 200 source LODs omitted by the glTF writer; 10,805 files / 0.94 GB (552
+collision-hull GLBs). The native import produced 8,339 `StaticMeshActor`s + 2 `SkeletalMeshActor`s + 148 light actors
+(8,489 total), 1,598 materials converted (0 failed), 2,212 override assignments (0 missing), 1,188 collision meshes
+and 13 LODs; 0 errors. A
 separate reload found exactly 8,489 actors with the same class split and saved level (~1.01 GB of UE content), and
 1,188 collision meshes / 1,226 collision shapes / 0 missing after the source-collision retrofit (see below).
 
