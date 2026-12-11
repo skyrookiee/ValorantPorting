@@ -11,8 +11,12 @@ imported onto the skeletons those glTF imports created, using the manifest's Ske
 import json
 import os
 import re
+import sys
 
 import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import native_materials
 
 
 def command_line_value(name):
@@ -638,7 +642,6 @@ def main():
     lods = assemble_lods(manifest, root)
     sockets = create_sockets(manifest, root)
     audio = import_audio(manifest, root)
-    materials = log_materials(list(dict.fromkeys(list(destinations.values()) + [root])))
     animations, failures = import_animations(manifest, root)
     for path in animations:
         asset = unreal.EditorAssetLibrary.load_asset(path)
@@ -649,6 +652,9 @@ def main():
         unreal.log_error("VP_ANIMATION_FAILED " + failure)
     metadata = rebuild_animation_metadata(manifest, animations, root)
     effects = log_effects(manifest)
+    material_roots = list(dict.fromkeys(list(destinations.values()) + [root]))
+    native = native_materials.rebuild(manifest, material_roots)
+    materials = log_materials(material_roots)
 
     unreal.log("VP_IMPORT_SUMMARY " + json.dumps({
         "manifest": manifest_path,
@@ -663,6 +669,7 @@ def main():
         "animation_failures": failures,
         "animation_metadata": metadata,
         "effects": effects,
+        "native_materials": native,
         "missing": manifest.get("Missing", []),
         "unsupported": manifest.get("Unsupported", []),
     }))

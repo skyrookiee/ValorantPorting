@@ -11,9 +11,9 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | LODs | full (LOD0/1/2 as separate objects) | full (native chain on the LOD0 mesh + separate LOD meshes) | TP Wushu 3 LODs (14,627 / 9,667 / 4,398 vertices); Blender 3/3 objects; UE imports 3 separate meshes and builds the native chain on the LOD0 mesh, which survives a separate reload (`lod_count=3`) |
 | Vertex colors | full | partial | glTF writer carries vertex data when present |
 | UV channels | full | partial | glTF writer carries UV sets |
-| Material slots / instances | full | partial | UE glTF import creates native `MaterialInstanceConstant` with BaseColor/MetallicRoughness/Normal/Occlusion/Specular/Emissive/Iridescence/Anisotropy texture parameters; parent is Interchange `MI_Default_*` |
-| Native material graph | partial | none | original Valorant parent graph/functions/static switches not recovered; UE parent is Interchange `MI_Default_Opaque`/`_Blend`/`_DS` |
-| Material parameter metadata | full | metadata | manifest records source parent/name/blend/scalars/vectors; importer logs native parameter names |
+| Material slots / instances | full | full (native PBR instances) | UE imports native `MaterialInstanceConstant` assets and reparents them to project-owned `M_VP_Opaque/Masked/Translucent/Additive` (+`_DS`) masters; 9 textures / 32 scalars / 20 vectors preserved per instance, 0 missing in the Wushu test |
+| Native material graph | partial | partial (native PBR master) | project-owned material graph wires BaseColor×factor, MRAE R/G/B→Metallic/Roughness/AO, Normal, Emissive×factor×strength, masked/translucent opacity, two-sided `_DS`; original Valorant functions/static switches/permutations not recovered |
+| Material parameter metadata | full | full (round-trip) | manifest records source parent/name/blend/scalars/vectors; all Interchange overrides are copied to the new parent and kept after re-import (`missing=0`) |
 | Textures (PNG) | full | full | exported PNGs; UE imports them |
 | Original texture format/mips/colour space | metadata | metadata | manifest records size, mip count, pixel format, sRGB, compression |
 | PSA animations | full | partial | Blender split FBX at 60 fps; UE 5.8 imported agent + gun reload onto their glTF skeletons, 2.9333 s each, 0 errors / 0 warnings |

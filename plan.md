@@ -60,9 +60,9 @@ Unreal** runs the same coordinated scene through headless Blender at 60 fps and 
 armature; `unreal/import_manifest.py` imports the meshes and binds the FBX clips to the skeletons the glTF import
 created. Wushu FP + Standard Vandal agent/gun reload produced 2 AnimSequences at 2.9333 s each with 0 errors / 0
 warnings, and re-import is idempotent. Instanced meshes now carry all LODs, a persistent native LOD chain, mesh+
-skeleton sockets, audio and rebuilt montages/notifies. Remaining Unreal work: native material graphs, native montage
-sections/segments (Python API limitation), map/VFX/audio cue adapters and bulk UI selection. Details:
-`docs/DESTINATION_CAPABILITY_MATRIX.md`, `docs/UNREAL_IMPORT_TEST.md`, `unreal/README.md`.
+skeleton sockets, audio and rebuilt montages/notifies. Remaining Unreal work: original material functions/static
+switches, native montage sections/segments (Python API limitation), map/VFX/audio cue adapters and bulk UI selection.
+Details: `docs/DESTINATION_CAPABILITY_MATRIX.md`, `docs/UNREAL_IMPORT_TEST.md`, `unreal/README.md`.
 
 Blender scene sends now reuse the existing agent/gun armature (the scene bar's **Reuse models**, on by default) and
 imported actions keep fake users, so Idle/Reload/Fire survive save/reopen. Sending the same scene twice kept
@@ -83,9 +83,11 @@ Unreal scene imports now share `/Game/ValorantPorting/Shared/<mesh>` and `/Share
 Vandal reload scene and then the fire scene left **4 meshes / 4 skeletons / 4 AnimSequences** with 0 errors and no
 duplicate models.
 
-The Unreal glTF import also creates native `MaterialInstanceConstant` assets with the source material names,
-BaseColor/Normal/Occlusion/MetallicRoughness texture parameters and blend variants; the original Valorant parent
-graph/static switches are still not recovered.
+The Unreal glTF import creates native `MaterialInstanceConstant` assets; `native_materials.py` now reparents them to
+project-owned `M_VP_Opaque/Masked/Translucent/Additive` (+`_DS`) PBR masters. The graph uses BaseColor×factor,
+MRAE R/G/B→Metallic/Roughness/AO, Normal, Emissive×factor×strength and masked/translucent opacity; all 9 textures /
+32 scalars / 20 vectors survive reparenting and re-import (7/7 instances, `missing=0`). The original Valorant
+functions/static switches/permutations are still not recovered.
 
 Skeleton sockets are now extracted into the manifest (TP Wushu: `CS_WeaponPoint`; Vandal: 7 gun sockets). Blender
 creates bone-following empties and the test passes; Unreal adds each socket to both the mesh and skeleton, saves

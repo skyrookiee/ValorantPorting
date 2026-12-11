@@ -150,30 +150,44 @@ layout remains in the manifest and is logged by `VP_SECTIONS_METADATA`. Logs:
 
 ## Native material instances
 
-The glTF import creates native `MaterialInstanceConstant` assets with the source material names. Their overrides and
-the inherited glTF PBR parameter set were inspected on the shared Wushu/Vandal assets:
+The glTF import creates native `MaterialInstanceConstant` assets with the source material names. `native_materials.py`
+then builds project-owned PBR masters and reparents every imported instance:
 
 ```text
-OverlayMaterialInstance_FP_Wushu_S0_MI  parent=MI_Default_Opaque
-  overrides: NormalTexture, OcclusionTexture, BaseColorTexture, MetallicRoughnessTexture
-  interface: BaseColor/MetallicRoughness/Normal/Occlusion/Specular/Emissive/
-             Iridescence/IridescenceThickness/Anisotropy textures + rotation/texcoord/factor scalars
-AK_S0_MI                                parent=MI_Default_Opaque
-  overrides: NormalTexture, BaseColorTexture, MetallicFactor
-Reddot_S0_MI                            parent=MI_Default_Opaque
-  overrides: NormalTexture, BaseColorTexture, MetallicFactor
-Tritium_MI                              parent=MI_Default_Opaque_DS
-  overrides: MetallicFactor, BaseColorFactor (1.0, 0.1337, 0.0, 1.0)
-TP_Core_Eye_MI                          parent=MI_Default_Blend
-  overrides: BaseColorTexture, MetallicFactor
-TP_Wushu_S0_Hair_MI / TP_Wushu_S0_TattooMI
-  overrides: NormalTexture, OcclusionTexture, BaseColorTexture, MetallicRoughnessTexture
+M_VP_Opaque / M_VP_Masked / M_VP_Translucent / M_VP_Additive (+ M_VP_*_DS for two-sided sources)
+VP_MATERIAL_MASTER .../M_VP_Opaque blend=Opaque twoSided=False textures=9 scalars=32 vectors=20 compile_errors=0
+VP_MATERIAL_PARENT TP_Wushu_S0_Hair_MI MI_Default_Opaque -> M_VP_Opaque
+                   textures=9 scalars=32 vectors=20 missing=0 saved=True
 ```
 
-This is a **partial native material reconstruction**: native material instances, texture parameters and blend
-variants exist, but the original Valorant master material, material functions and static switches are not
-recovered. The manifest keeps the source parent, blend mode, scalars and vectors for a later graph pass. Log:
-`import_material_report3.log` (8 `VP_MATERIAL` entries; the AK gun and magazine share `AK_S0_MI`).
+The graph wires BaseColor×BaseColorFactor; MRAE R/G/B × factors to Metallic/Roughness/AmbientOcclusion; Normal;
+Emissive×factor×strength; masked/translucent/additive opacity; and two-sided `_DS`. All 9 textures, 32 scalars and
+20 vectors from the Interchange instance are copied, so no source override is dropped.
+
+A separate reload verified:
+
+```text
+VP_PROP M_VP_Opaque MP_BASE_COLOR MaterialExpressionMultiply
+VP_PROP M_VP_Opaque MP_METALLIC MaterialExpressionMultiply
+VP_PROP M_VP_Opaque MP_ROUGHNESS MaterialExpressionMultiply
+VP_PROP M_VP_Opaque MP_NORMAL MaterialExpressionTextureSampleParameter2D
+VP_PROP M_VP_Opaque MP_AMBIENT_OCCLUSION MaterialExpressionMultiply
+VP_PROP M_VP_Opaque MP_EMISSIVE_COLOR MaterialExpressionMultiply
+VP_PROP M_VP_Translucent MP_OPACITY MaterialExpressionTextureSampleParameter2D
+VP_USAGE M_VP_Opaque MATUSAGE_STATIC_MESH True / MATUSAGE_SKELETAL_MESH True
+VP_MASTER M_VP_Opaque_DS twoSided True
+VP_MASTER_PARAMS 9 32 20
+```
+
+Re-importing the same scene kept the same `M_VP_*` parents and all 9/32/20 parameters (7/7 instances, 0 failed,
+`missing=0`). The reload/DS scene also mapped `TP_Core_Eye_MI` to `M_VP_Translucent` and `Tritium_MI` to
+`M_VP_Opaque_DS`.
+
+This is a **portable PBR reconstruction**, not the original Valorant master graph: material functions, static
+switches and shader permutations are not recovered. `AlphaCutoff` is preserved but the masked master uses a fixed
+0.333 clip; texture offset/scale/tiling vectors are preserved but not wired; specular/iridescence/anisotropy values
+are preserved but unused by the graph. Logs: `import_native_materials7.log`, `import_native_materials8.log`,
+`import_native_materials_ds2.log`, `verify_material_graph.log`.
 
 ## Shared agent/weapon library
 

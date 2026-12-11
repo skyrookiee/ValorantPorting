@@ -128,23 +128,37 @@ final:          4 meshes, 4 skeletons, 4 AnimSequences   0 errors / 0 warnings
 
 ## Native materials
 
-The glTF importer already creates native `MaterialInstanceConstant` assets. The importer logs their parent and
-parameter names:
+`unreal/native_materials.py` turns the glTF/Interchange material instances into project-owned PBR instances. It builds
+native masters under `/Game/ValorantPorting/Materials`:
 
 ```text
-VP_MATERIAL .../OverlayMaterialInstance_FP_Wushu_S0_MI  parent=MI_Default_Opaque
-  textures=BaseColorTexture,MetallicRoughnessTexture,NormalTexture,OcclusionTexture,
-           SpecularTexture,EmissiveTexture,IridescenceTexture,...
-VP_MATERIAL .../AK_S0_MI  parent=MI_Default_Opaque
-  textures=BaseColorTexture,MetallicRoughnessTexture,NormalTexture,OcclusionTexture,
-           SpecularTexture,EmissiveTexture,...  scalars=MetallicFactor,RoughnessFactor,...
-VP_MATERIAL .../Tritium_MI  parent=MI_Default_Opaque_DS
-  scalars=MetallicFactor,RoughnessFactor,...  vectors=BaseColorFactor
+M_VP_Opaque, M_VP_Masked, M_VP_Translucent, M_VP_Additive
+M_VP_*_DS                                      (two-sided variant, used for Interchange *_DS sources)
 ```
 
-This preserves texture parameters and blend variants natively. The original Valorant master material, material
-functions and static switches are **not** recovered; the parent is Interchange's `MI_Default_*`. The source
-parent/name/blend/scalar/vector parameters remain in the manifest for a later graph pass.
+Each master keeps 9 texture parameters, 32 scalar parameters and 20 vector parameters — the full Interchange
+parameter set — so reparenting preserves every source override:
+
+```text
+VP_MATERIAL_MASTER .../M_VP_Opaque blend=Opaque twoSided=False textures=9 scalars=32 vectors=20 compile_errors=0 saved=True
+VP_MATERIAL_PARENT TP_Wushu_S0_Hair_MI MI_Default_Opaque -> M_VP_Opaque blend=Opaque
+                   textures=9 scalars=32 vectors=20 missing=0 saved=True
+```
+
+The graph wires the source PBR data: BaseColor×BaseColorFactor, MetallicRoughness R/G/B × factors to
+Metallic/Roughness/AmbientOcclusion, NormalTexture to Normal, Emissive×EmissiveFactor×EmissiveStrength to Emissive;
+Masked uses the base alpha as OpacityMask, Translucent/Additive use it as Opacity. Static/skeletal/particle/spline
+material usages are enabled for cooking.
+
+A separate reload verified `M_VP_Opaque` / `M_VP_Translucent` / `M_VP_Opaque_DS`, the connected property nodes, the
+two-sided flag, the 9/32/20 parameter counts, and instances pointing at the new masters. Re-importing the same scene
+kept the same parents and all 9 textures / 32 scalars / 20 vectors (no missing overrides).
+
+Limits: this is a **portable PBR reconstruction**, not the original Valorant master graph. Material functions,
+static switches and shader permutations are not recovered. `AlphaCutoff` is preserved as a parameter but the masked
+master uses a fixed 0.333 clip value; texture offset/scale/tiling vectors are preserved but not wired to samplers;
+specular/iridescence/anisotropy values are preserved but not used by the graph; two-sided is inferred from
+Interchange's `_DS` parent.
 
 ## Sockets
 
