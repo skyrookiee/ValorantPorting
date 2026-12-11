@@ -123,3 +123,25 @@ FP_Core_AK_S0_Reload  AnimSequence  length=2.9333 s  frames=177  rate=1  loop=Fa
 The same metadata was written into a scene manifest (`AnimationSources`: 2 notifies, 2 sections, 1 slot) and the
 scene still exported 5 glTF + 2 FBX with 0 failures. This preserves the source structure as structured metadata;
 native UE notifies/montages are not rebuilt yet.
+
+## Shared agent/weapon library
+
+Two scene manifests were imported into the same UE project:
+
+1. Wushu FP + Standard Vandal with the reload clips
+2. the same agent/gun with the fire clips
+
+Both manifests map their glTF files to `/Game/ValorantPorting/Shared/<mesh>` and animations to
+`/Game/ValorantPorting/Shared/Animations`. The second import replaced the same mesh/skeleton assets and added only
+the fire clips:
+
+```text
+VP_SHARED_COUNTS meshes 4 skeletons 4 anims 4
+FP_Core_AK_S0_Reload_baked  2.9333 s  FP_Wushu_S0_Skelmesh_Skeleton
+FP_Core_AK_S0_Fire_baked    0.3000 s  FP_Wushu_S0_Skelmesh_Skeleton
+GN_Core_AK_S0_Reload_baked  2.9333 s  GN_AK_S0_Skelmesh_Skeleton
+GN_Core_AK_S0_Fire_baked    0.3167 s  GN_AK_S0_Skelmesh_Skeleton
+Success - 0 error(s), 0 warning(s)  (both imports)
+```
+
+Logs: `E:\ValorantPortingUE\import_shared_reload.log`, `import_shared_fire.log`, `list_shared.log`.

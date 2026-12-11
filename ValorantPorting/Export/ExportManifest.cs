@@ -29,6 +29,10 @@ public sealed class ExportManifest
     public List<string> Missing = new();
     public List<string> Unsupported = new();
     public Dictionary<string, List<string>> Files = new();
+    // Destination-neutral folder hints for the Unreal importer. GltfDestinations maps each .glb to the content
+    // folder it belongs in (scenes use a stable Shared/<mesh> path so later scenes reuse the same skeleton).
+    public Dictionary<string, string> GltfDestinations = new();
+    public string AnimationDestination;
 
     public sealed class ManifestPart
     {

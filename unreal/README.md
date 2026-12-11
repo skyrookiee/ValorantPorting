@@ -73,6 +73,26 @@ AnimSequences (no duplicates) and both runs reported 0 errors / 0 warnings.
 
 Logs: `E:\ValorantPortingUE\import_scene_manifest2.log`, `import_scene_ue2_a.log`, `import_scene_ue2_b.log`.
 
+## Shared agent/weapon library
+
+Scene manifests map every glb to a stable content folder:
+
+```text
+/Game/ValorantPorting/Shared/<mesh name>
+/Game/ValorantPorting/Shared/Animations
+```
+
+Importing a second scene that uses the same agent/gun replaces those mesh/skeleton assets in place and only adds
+its new animation clips. Scene-specific manifests and FBX files stay in their own export folder.
+
+Validated with the Wushu FP + Standard Vandal reload scene, then the fire scene:
+
+```text
+first import:   Shared meshes/skeletons, FP/GN reload AnimSequences
+second import:  same Shared meshes/skeletons, FP/GN fire added
+final:          4 meshes, 4 skeletons, 4 AnimSequences   0 errors / 0 warnings
+```
+
 ## Current limits
 
 - glTF carries geometry, skin weights, skeleton and material slots. It does **not** carry the original Unreal
@@ -81,6 +101,7 @@ Logs: `E:\ValorantPortingUE\import_scene_manifest2.log`, `import_scene_ue2_a.log
   flags and montage structure are **not** reconstructed yet; additive clips use the Blender-side composition only.
 - The FBX contains the scene's final composed action, not one file per source PSA. The manifest keeps each source PSA
   path for traceability.
-- Re-importing the same manifest replaces its clips in place. Different scenes that use the same agent/gun still
-  write their own mesh copies; a shared agent/weapon asset library is the next step for full reuse.
+- Re-importing the same manifest replaces its clips in place. Scene imports share the stable
+  `/Game/ValorantPorting/Shared` mesh/skeleton library; the single-asset "Send to Unreal" button still uses its own
+  asset folder.
 - Maps, VFX, audio and gameplay data have no Unreal adapter yet.

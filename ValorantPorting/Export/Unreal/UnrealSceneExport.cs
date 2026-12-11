@@ -117,6 +117,14 @@ public static class UnrealSceneExport
         manifest.Files["textures"] = textures;
         manifest.Files["fbx"] = fbx;
         manifest.Files["scene"] = new List<string> { sceneJson };
+        // Stable library destinations: every scene that uses the same mesh imports/replaces the same assets, so the
+        // glTF skeleton is reused and only new animations are added. Mesh file names include the agent/skin.
+        foreach (var file in gltf)
+        {
+            var mesh = Path.GetFileNameWithoutExtension(file);
+            manifest.GltfDestinations[file] = "/Game/ValorantPorting/Shared/" + ExportManifest.SafeName(mesh);
+        }
+        manifest.AnimationDestination = "/Game/ValorantPorting/Shared/Animations";
         manifest.Animations.AddRange(animations);
         manifest.Missing.AddRange(failures.Select(f => "export:" + f));
         manifest.Unsupported.AddRange(unsupported);
@@ -143,7 +151,7 @@ public static class UnrealSceneExport
                 Name = action,
                 Armature = rig.Armature,
                 SkeletonHint = hint,
-                DestinationPath = "/Game/ValorantPorting/" + ExportManifest.SafeName(name) + "/" + ExportManifest.SafeName(hint),
+                DestinationPath = "/Game/ValorantPorting/Shared/" + ExportManifest.SafeName(hint),
                 SourcePsa = psa ?? "",
                 Fbx = rig.Fbx,
                 FrameStart = rig.FrameStart,

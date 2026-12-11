@@ -72,6 +72,6 @@ animation/audio packages.
 1. Preserve animation notifies/curves/root motion and montage structure in the FBX/manifest route, and record additive flags explicitly.
 2. Add a native UE material pass from the manifest parameters: Material Instances, parent relationships, scalar/vector/texture parameters and blend modes.
 3. Assemble LODs into a single UE LOD chain, reconstruct sockets and attachments, and parent material instances.
-4. Reusable-model library: Blender scene sends now reuse an existing agent/gun armature (5 armatures before/after, actions persist); Unreal scenes still write their own mesh copies, so a shared agent/weapon asset library is the next step.
+4. Reusable-model library: Blender scene sends reuse armatures (5/5, actions persist); Unreal scenes write shared meshes/skeletons under `/Game/ValorantPorting/Shared` and add new AnimSequences (reload then fire: 4 meshes / 4 skeletons / 4 clips). Remaining: LOD chains, sockets and material reuse in Shared.
 5. Add map and VFX/audio destination adapters; document destination capability parity.
 6. Obtain the decision for the 18 self-based additive clips (keep refusing or export raw deltas).

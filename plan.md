@@ -72,6 +72,10 @@ Animation metadata extraction now records source frames, rate, loop, root motion
 notifies, sections, slot segments and curve keys in the manifest's `AnimationSources`. The Wushu char-select montage
 yielded 2 notifies, 2 sections, 1 slot and 2 segments; the Vandal reload yielded 177 frames / 2.9333 s.
 
+Unreal scene imports now share `/Game/ValorantPorting/Shared/<mesh>` and `/Shared/Animations`; importing the Wushu +
+Vandal reload scene and then the fire scene left **4 meshes / 4 skeletons / 4 AnimSequences** with 0 errors and no
+duplicate models.
+
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
 (the fixture is mislabeled "Primordium") is the first acceptance fixture, not a special case.  
 Constraints: CUE4Parse stays **read-only** (no parser changes, no branch/commit). Changes belong in the app export

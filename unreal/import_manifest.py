@@ -27,29 +27,45 @@ def safe_name(value):
     return re.sub(r"[^A-Za-z0-9_]+", "_", value or "Export")
 
 
-def find_skeleton(root, hint, armature):
+def find_skeleton(root, hint, armature, destination=None):
     """The glTF importer names its skeleton <mesh>_Skeleton; the FBX armature is the same mesh plus a LOD suffix."""
+    search_roots = []
+    if destination:
+        search_roots.append(destination)
+        parent = destination.rsplit("/", 1)[0]
+        if parent not in search_roots:
+            search_roots.append(parent)
+    for candidate in (root, "/Game/ValorantPorting/Shared"):
+        if candidate and candidate not in search_roots:
+            search_roots.append(candidate)
+
     best = None
-    for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True):
-        asset = unreal.EditorAssetLibrary.load_asset(path)
-        if not isinstance(asset, unreal.Skeleton):
-            continue
-        name = asset.get_name()
-        score = 0
-        if hint and name == hint + "_Skeleton":
-            score = 3
-        elif hint and (name.startswith(hint) or hint.startswith(name.replace("_Skeleton", ""))):
-            score = 2
-        elif armature and name.replace("_Skeleton", "") in armature:
-            score = 1
-        if score and (best is None or score > best[0]):
-            best = (score, asset)
+    seen = set()
+    for search in search_roots:
+        for path in unreal.EditorAssetLibrary.list_assets(search, recursive=True):
+            if path in seen:
+                continue
+            seen.add(path)
+            asset = unreal.EditorAssetLibrary.load_asset(path)
+            if not isinstance(asset, unreal.Skeleton):
+                continue
+            name = asset.get_name()
+            score = 0
+            if hint and name == hint + "_Skeleton":
+                score = 3
+            elif hint and (name.startswith(hint) or hint.startswith(name.replace("_Skeleton", ""))):
+                score = 2
+            elif armature and name.replace("_Skeleton", "") in armature:
+                score = 1
+            if score and (best is None or score > best[0]):
+                best = (score, asset)
     return best[1] if best else None
 
 
 def import_animations(manifest, root):
     animations = []
     failures = []
+    animation_root = manifest.get("AnimationDestination") or (root + "/Animations")
     clips_by_fbx = {}
     for clip in manifest.get("AnimationClips", []):
         fbx = clip.get("Fbx")
@@ -59,13 +75,14 @@ def import_animations(manifest, root):
         if not os.path.exists(fbx):
             failures.append("missing FBX: " + fbx)
             continue
-        skeleton = find_skeleton(root, clips[0].get("SkeletonHint", ""), clips[0].get("Armature", ""))
+        skeleton = find_skeleton(root, clips[0].get("SkeletonHint", ""), clips[0].get("Armature", ""),
+                                 clips[0].get("DestinationPath"))
         if skeleton is None:
             failures.append("no skeleton under " + root + " for " + str(clips[0].get("SkeletonHint")))
             continue
         task = unreal.AssetImportTask()
         task.filename = fbx
-        task.destination_path = root + "/Animations"
+        task.destination_path = animation_root
         task.automated = True
         task.replace_existing = True
         task.save = True
@@ -87,7 +104,7 @@ def import_animations(manifest, root):
         targets = []
         for clip in clips:
             name = clip.get("Name") or prefix
-            targets.append(root + "/Animations/" + safe_name(name))
+            targets.append(animation_root + "/" + safe_name(name))
         for target in targets:
             if unreal.EditorAssetLibrary.does_asset_exist(target):
                 if not unreal.EditorAssetLibrary.delete_asset(target):
@@ -109,7 +126,7 @@ def import_animations(manifest, root):
                 if name.startswith(prefix):
                     name = name[len(prefix):]
             target_name = safe_name(name or asset.get_name())
-            target = root + "/Animations/" + target_name
+            target = animation_root + "/" + target_name
             if not path.rsplit(".", 1)[0].endswith("/" + target_name):
                 try:
                     if unreal.EditorAssetLibrary.rename_asset(path, target):
@@ -129,15 +146,17 @@ def main():
         manifest = json.load(file)
 
     root = "/Game/ValorantPorting/" + safe_name(manifest.get("Name"))
+    destinations = manifest.get("GltfDestinations", {})
     imported = []
     for glb in manifest.get("Files", {}).get("gltf", []):
         if not os.path.exists(glb):
             unreal.log_error("VP_MISSING_GLTF " + glb)
             continue
         mesh_name = safe_name(os.path.splitext(os.path.basename(glb))[0])
+        destination = destinations.get(glb) or (root + "/" + mesh_name)
         task = unreal.AssetImportTask()
         task.filename = glb
-        task.destination_path = root + "/" + mesh_name
+        task.destination_path = destination
         task.automated = True
         task.replace_existing = True
         task.save = True
