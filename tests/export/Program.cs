@@ -864,6 +864,24 @@ internal static class Program
             return invalid == 0 && empty == 0 ? 0 : 1;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("exportpsaraw"))
+        {
+            var name = Environment.GetCommandLineArgs().SkipWhile(a => a != "exportpsaraw").Skip(1).FirstOrDefault();
+            if (name is null) { Console.WriteLine("EXPORTPSARAW needs a name"); return 1; }
+            var item = ValorantPorting.Export.AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers)
+                .FirstOrDefault(i => i.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (item is null) { Console.WriteLine("EXPORTPSARAW_MISSING " + name); return 2; }
+            var animation = await vm.Provider.LoadPackageObjectAsync<CUE4Parse.UE4.Assets.Exports.Animation.UAnimationAsset>(item.ObjectPath);
+            var session = new CUE4Parse_Conversion.ExportSession { MaxDegreeOfParallelism = 1 };
+            session.Add(new CUE4Parse_Conversion.Exporters.AnimationExporter(animation));
+            var results = await session.RunAsync(outDir, new CUE4Parse_Conversion.Options.ExportOptions(
+                meshFormat: CUE4Parse_Conversion.Options.EMeshFormat.ActorX, exportMaterials: false));
+            foreach (var result in results)
+                Console.WriteLine("EXPORTPSARAW " + name + " " + (result.Success ? "ok" : "fail " + result.Error) + " " +
+                                  string.Join(",", result.DiskFilePaths ?? []));
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("additiveprobe"))
         {
             var listPath = Path.Combine(outDir, "additive-invalid.txt");

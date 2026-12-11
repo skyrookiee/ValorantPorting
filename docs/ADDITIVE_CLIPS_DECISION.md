@@ -55,5 +55,31 @@ Use option 3, gated by a verification pass:
 - If CUE4Parse's ACL decode composes against the skeleton reference instead of frame 0, add a dedicated compose pass
   (decode the raw tracks, subtract frame 0, re-add frame 0) rather than exporting an unlabelled delta.
 
-Until that verification is done, the current refusal stays, but the 18 clips should be written to the scene manifest
-as `Unsupported` with the reason `additive-self-base-not-yet-verified` instead of being silently absent.
+## Implementation (experimental)
+
+`AnimationExport.ExportPsa` now treats a self-base clip as `ABPT_LocalAnimFrame` for the converter. CUE4Parse's
+`ABPT_LocalAnimFrame` path loads the sequence's own frame 0 as the reference and writes a **composed** animation; the
+source `RefPoseType` is restored afterwards so the manifest keeps the original additive metadata. `ConfirmAdditive`
+knows these clips are already composed and sends them as normal/Replace animations.
+
+Validation so far:
+
+```text
+FP_Cashew_S0_4_Run (37 source frames, self-base)
+  raw PSA      197,512 bytes  frame 0/10/30 all-bone hashes 4715b1e6 / 08d13dff / c454396d
+  composed PSA 197,512 bytes  frame 0/10/30 all-bone hashes 89afa9da / cd2025e4 / f1be6f6c
+  composed frame 0 R_Hand local X = 0.2743 (raw 0.0)
+
+Blender: psaimport accepted the composed PSA; the action drives the 117-bone Cashew armature.
+Unreal: scene FBX carried FP_Cashew_S0_4_Run_baked at 0.600 s / 0–36 frames; UE 5.8 imported it as a
+        normal AnimSequence with 0 errors / 0 warnings (36 frames).
+```
+
+The composed clip has a real base offset and different motion samples, so the conversion is doing work. This is not yet
+proven against an in-game reference: the next step is a side-by-side Blender render and an Unreal AnimSequence reload,
+then either keep it as the default or fall back to the explicit `Unsupported` record. Until then the 18 clips are
+marked **experimental** in the capability matrix.
+
+The original 18 clips remain listed in `additive-invalid.txt`; they are now exportable through the composed path rather
+than being refused. If the verification fails, revert to the refusal and add them to `Unsupported` with
+`additive-self-base-not-yet-verified`.

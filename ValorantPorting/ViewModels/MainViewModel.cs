@@ -1198,6 +1198,21 @@ public partial class MainViewModel : ObservableObject
     private bool ConfirmAdditive(AnimationItem item)
     {
         if (!item.IsAdditive || AppSettings.Current.AnimationMode == "Layer") return true;
+        // Self-base additives (ABPT_AnimFrame with the sequence as its own reference, frame 0) are exported composed,
+        // so they are full animations at this point and can be sent with "Replace".
+        try
+        {
+            if (AppVM.CUE4ParseVM.Provider.TryLoadPackageObject(item.ObjectPath, out CUE4Parse.UE4.Assets.Exports.Animation.UAnimSequence sequence) &&
+                AnimationExport.IsSelfBaseAdditive(sequence))
+            {
+                AppLog.Information($"{item.Title} is a self-base additive; exporting it composed against frame 0.");
+                return true;
+            }
+        }
+        catch (Exception)
+        {
+            // fall back to the normal additive warning
+        }
         var answer = MessageBox.Show(
             $"\"{item.Title}\" is an additive animation: it only adds movement on top of another animation, so on its own " +
             "the model will look broken.\n\nApply a normal animation to the model first (a run, an idle...), then send this one " +

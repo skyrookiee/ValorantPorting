@@ -75,4 +75,4 @@ animation/audio packages.
 3. Keep the persistent UE LOD chain (per-LOD `reimport_all_custom_lods` + save) and mesh+skeleton sockets, then parent material instances.
 4. Reusable-model library: Blender scene sends reuse armatures (5/5, actions persist); Unreal scenes write shared meshes/skeletons under `/Game/ValorantPorting/Shared` and add new AnimSequences (reload then fire: 4 meshes / 4 skeletons / 4 clips). Remaining: material reuse in Shared.
 5. Maps now export a USD world + manifest and import as a native UE USD Stage level (USDImporter); remaining map work is static-mesh/collision/gameplay conversion. VFX spawn/module data is preserved in the manifest but has no Niagara adapter. Audio imports native `SoundWave` + source-radius `SoundAttenuation`; sound cues/playback still pending.
-6. Obtain the decision for the 18 self-based additive clips (keep refusing or export raw deltas).
+6. Validate the experimental self-base additive composition (18 clips, `ABPT_AnimFrame` self/frame 0) against a visual/in-game reference; keep it only if the composed PSA matches, otherwise record them as `Unsupported`.

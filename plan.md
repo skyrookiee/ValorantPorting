@@ -44,7 +44,8 @@ pak scene match the Kingdom Archives GLBs to millimetres. The remaining visual d
 Hellfire instead of the default Vandal and the gun material/lighting pass; the preview camera and the FP
 `HiddenOutline` shells are fixed. The FP + GN animation composition is implemented and measured.
 
-Remaining work: only the user decision on the 18 self-based additive clips (no stored base pose). Phase 6
+Remaining work: validate the experimental self-base additive composition against a visual/in-game reference and then
+finalize the 18 clips. Phase 6
 regressions, 40/40 family idles, 60/60 agent idles, 1,443/1,443 skins (7,186 level/chroma exports) and 30/30 agents
 pass; the app and installed Blender add-on build hashes match.
 Phase 2's trigger criterion is resolved by the actual finger-surface/trigger-surface measurement (11.8–29.8 mm);
@@ -526,8 +527,9 @@ phases to execute now, one at a time.
   - Sequence: `CS_Wushu_S0_CharSelect_Montage` joins Intro 123.205 + Idle 210.403 into **333.608 frames**,
     slot `OBTP_Wushu_S0_Skelmesh_LOD0.ao`, 1230 curves.
   - Additive: `TP_Core_Idle_UB` -> Local base `TP_Core_IdlePose_UB`. `additiveaudit`: **4,023 / 4,041 valid**;
-    the 18 self-based clips (e.g. `FP_Core_Rifle_Idle_Additive`, a few ability poses) store no base frame and cannot
-    be rebuilt from the pak. The app refuses them with a warning instead of exporting a broken delta.
+    the 18 self-based clips (e.g. `FP_Core_Rifle_Idle_Additive`, a few ability poses) are `ABPT_AnimFrame` with
+    `RefPoseSeq=self` and frame 0; the exporter now composes them experimentally via the `ABPT_LocalAnimFrame`
+    path. Raw vs composed PSAs differ at frames 0/10/30; a visual/in-game reference check is still pending.
   - Character list: 10,727 packages, 10,128 animation assets, **8,847 visible, 0 sequences missing**; per-agent
     filter includes all `Characters/_Core` clips. Full evidence: `docs/CHARACTER_ANIMATION_COVERAGE.md`.
   - Pak-wide skin references: **1,443 unique skins / 2,746 levels / 2,997 chromas** all resolve; 8 null levels and

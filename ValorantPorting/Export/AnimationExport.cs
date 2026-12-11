@@ -38,15 +38,44 @@ public static class AnimationExport
 
         // additive animations (an upper body's run over its idle pose, 1st person walks and aims) only store the change
         // from a base pose; the export adds them to that base (named in the animation), giving the animation as made.
-        // Those measured against their own first frame can't be rebuilt: that frame isn't stored
-        if (animation is UAnimSequence { AdditiveAnimType: not EAdditiveAnimationType.AAT_None } additive && !additive.IsValidAdditive())
+        // Those measured against their own first frame can't be rebuilt: that frame isn't stored. A self-base clip
+        // (RefPoseSeq == itself, ABPT_AnimFrame) does store its base at frame 0; treat it as ABPT_LocalAnimFrame for
+        // the converter, which composes the clip against its own frame 0.
+        var selfBase = animation is UAnimSequence selfSequence && IsSelfBaseAdditive(selfSequence);
+        if (animation is UAnimSequence { AdditiveAnimType: not EAdditiveAnimationType.AAT_None } additive &&
+            !additive.IsValidAdditive() && !selfBase)
         {
             AppLog.Warning($"{item.Name} is an additive animation measured against its own first pose, which the game " +
                            "files don't keep, so it can't be rebuilt on its own and was not sent.");
             return null;
         }
 
+        if (selfBase && animation is UAnimSequence sequence)
+        {
+            // ABPT_AnimFrame + RefPoseSeq == self with RefFrameIndex 0 is equivalent to a local frame base: the
+            // converter's ABPT_LocalAnimFrame path loads the sequence's own frame 0 as the reference pose and writes
+            // the composed animation. Restore the source type afterwards so the manifest keeps the original value.
+            sequence.RefPoseType = EAdditiveBasePoseType.ABPT_LocalAnimFrame;
+            try
+            {
+                return await WritePsa(animation, item.Name);
+            }
+            finally
+            {
+                sequence.RefPoseType = EAdditiveBasePoseType.ABPT_AnimFrame;
+            }
+        }
+
         return await WritePsa(animation, item.Name);
+    }
+
+    // ABPT_AnimFrame with the sequence as its own reference is a self-base additive: frame 0 is the base pose.
+    public static bool IsSelfBaseAdditive(UAnimSequence sequence)
+    {
+        return sequence.AdditiveAnimType != EAdditiveAnimationType.AAT_None &&
+               sequence.RefPoseType == EAdditiveBasePoseType.ABPT_AnimFrame &&
+               sequence.RefPoseSeq?.Name.Text == sequence.Name &&
+               sequence.RefFrameIndex >= 0;
     }
 
     // An additive animation's base pose, for putting just its change on top of another animation (the "Add on top"
