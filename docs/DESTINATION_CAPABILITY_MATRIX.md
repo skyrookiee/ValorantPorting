@@ -1,0 +1,43 @@
+# Destination capability matrix (2026-12-11)
+
+Status vocabulary: **full** = reconstructed and validated; **partial** = reconstructed with documented loss;
+**metadata** = source data preserved but not rebuilt; **none** = not implemented.
+
+| Asset / capability | Blender | Unreal 5.8 | Evidence / limitation |
+|---|---|---|---|
+| Static mesh geometry | full | partial | Blender PSK; Unreal binary glTF via Interchange |
+| Skeletal mesh + skeleton | full | partial | UE import created SkeletalMesh, Skeleton, PhysicsAsset |
+| Skin weights / bind pose | full | partial | carried by PSK / glTF skin |
+| LODs | full (per LOD PSK) | partial (per glTF LOD) | not yet assembled into a single UE LOD chain |
+| Vertex colors | full | partial | glTF writer carries vertex data when present |
+| UV channels | full | partial | glTF writer carries UV sets |
+| Material slots / instances | full | partial | UE creates imported materials; manifest preserves names/parents/parameters |
+| Native material graph | partial | none | Blender rebuilds nodes; UE graph/static switches/functions not reconstructed |
+| Textures (PNG) | full | full | exported PNGs; UE imports them |
+| Original texture format/mips/colour space | metadata only | metadata only | not yet in manifest |
+| PSA animations | full | none | no UE animation importer yet |
+| Animation notifies/curves/root motion | metadata only | metadata only | not yet exported as structured metadata |
+| Agent + weapon synchronized scene | full | none | UE importer currently mesh-only |
+| Weapon attachments/sockets | full | partial | glTF hierarchy; UE sockets not reconstructed yet |
+| Maps | partial | none | Blender USD path only |
+| VFX/particles | partial | none | Blender effect proxies/sounds |
+| Audio | full (WAV/Blender VSE) | none | no UE sound adapter |
+| Gameplay data | metadata only | metadata only | serialized properties not yet exported |
+| Fidelity manifest | full | full | `ExportManifest` written for both destinations |
+
+## Confirmed Unreal import result
+
+UE 5.8 Interchange imported the Wushu FP mesh from the generated manifest with **0 errors, 0 warnings**:
+
+```text
+/Game/ValorantPorting/Test/FP_Wushu_S0_Skelmesh/SkeletalMeshes/FP_Wushu_S0_Skelmesh
+/Game/ValorantPorting/Test/FP_Wushu_S0_Skelmesh/SkeletalMeshes/FP_Wushu_S0_Skelmesh_Skeleton
+/Game/ValorantPorting/Test/FP_Wushu_S0_Skelmesh/SkeletalMeshes/FP_Wushu_S0_Skelmesh_PhysicsAsset
+/Game/ValorantPorting/Test/FP_Wushu_S0_Skelmesh/Materials/OverlayMaterialInstance_FP_Wushu_S0_MI
+/Game/ValorantPorting/Test/FP_Wushu_S0_Skelmesh/Textures/FP_Wushu_S0_DF
+/Game/ValorantPorting/Test/FP_Wushu_S0_Skelmesh/Textures/FP_Wushu_S0_MRAE
+/Game/ValorantPorting/Test/FP_Wushu_S0_Skelmesh/Textures/FP_Wushu_S0_NM
+```
+
+This is a **partial** Unreal reconstruction: geometry/skeleton/material slots/textures are native assets, but the
+Valorant material graph and animations are not yet reconstructed natively.

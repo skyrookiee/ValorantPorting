@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -683,6 +684,8 @@ public partial class MainViewModel : ObservableObject
         }
 
         data.Name = currentAsset.DisplayName + ExportNameSuffix();
+        ExportManifest.From(data, "blender", currentAsset.PackagePath)
+            .Write(Path.Combine(App.ExportsFolder.FullName, "Blender", ExportManifest.SafeName(data.Name)));
         var filterKey = BuildAnimationFilterKey(CurrentAssetType, currentAsset);
         var reorient = CurrentAssetType != EAssetType.Weapon;
         BlenderService.Send(data, new BlenderExportSettings
@@ -1172,6 +1175,9 @@ public partial class MainViewModel : ObservableObject
         loadTimez.Start();
         var data = await ExportData.Create(CurrentAsset.Asset, CurrentAssetType, GetSelectedStyles(), GetExportChoices());
         data.Name = currentAsset.DisplayName + ExportNameSuffix();
+        var unreal = await ValorantPorting.Export.Unreal.UnrealGltfExport.Export(data, currentAsset.PackagePath);
+        AppLog.Information($"Unreal files: {unreal.Meshes.Count} glTF, {unreal.Textures.Count} texture(s), " +
+                           $"{unreal.Failures.Count} failure(s). Manifest: {unreal.Manifest}");
         UnrealService.Send(data);
         loadTimez.Stop();
         AppLog.Information(

@@ -1,0 +1,62 @@
+# Fork asset-pipeline audit (Phase 1)
+
+Date: 2026-12-11  
+Scope: the actual `F:\ValorantPorting` tree, its fork history, Blender path, Unreal path, discovery, extraction, tests and known limits.
+
+## 1. What the fork actually contains
+
+| Area | Current implementation | Evidence |
+|---|---|---|
+| Pak parsing | CUE4Parse NuGet `1.2.2.202612` + `CUE4Parse-Conversion`; CUE4Parse submodule untouched by this fork | `ValorantPorting.csproj`, `CUE4Parse/` |
+| Blender | First-class PSK/PSA + JSON scene importer; cameras, materials, actions, NLA/action-slot handling | `ValorantPortingBlender/`, 58/78/60-scene regressions |
+| Unreal | **Sender only**: JSON over UDP to `localhost:24284`; no `.uplugin` or `.uproject` in the repository | `Services/Export/UnrealService.cs`, `Export/Unreal/UnrealExport.cs` |
+| Unreal file output | None before this change; `UnrealExport.Settings` is never assigned | `UnrealService.Send` |
+| Shared representation | `ExportData` with `ExportPart` / `ExportMaterial` / textures / attachments / glow / effects | `Export/ExportModels.cs`, `ExportData.cs` |
+| Discovery | Asset-registry `PrimaryAssetType` + path scans; no general recursive dependency graph | `AssetCatalog.cs`, `AnimationCatalog.cs`, `AssetHandlerViewModel.cs` |
+| Maps | USD world export + Blender USD import | `MapExport.cs`, `BlenderService.SendMap` |
+| Textures | CUE4Parse PNG export; material parameter extraction; original mips/compression/colour-space metadata not preserved | `ExportHelpers.DescribeMaterial`, `MaterialTextures.cs` |
+| Animations | PSA export; montage classification; additive base resolution; no notify/curve/root-motion manifest | `AnimationExport.cs`, `AnimationMontages.cs` |
+| Tests | Blender headless + export audits; no Unreal test | `tests/blender/`, `tests/calibration/` |
+
+## 2. Confirmed gaps
+
+1. **Unreal is not a first-class destination.** The repository has no Unreal plugin, module, Python script or `.uproject`. The button sends a JSON message that no repository component receives. `UnrealExport.Settings` is null.
+2. **No file-based Unreal package.** The app never writes Unreal-importable meshes, materials, textures or animations.
+3. **No shared fidelity manifest.** Before this change, neither destination wrote source package paths, material parameters or missing-dependency reports next to the export.
+4. **Material fidelity is Blender-shaped.** `ExportMaterial` carries blend mode, parent, scalar/vector/texture parameters, but not static switches, material functions, shader permutations or compiled shader data. Blender rebuilds nodes; Unreal has no equivalent path.
+5. **Texture fidelity is not recorded.** Textures are decoded to PNG; the original format, mip chain, colour space and channel packing are not in the export data.
+6. **Animation structure is reduced.** PSA preserves sampled bone transforms, but notifies, sync markers, curves, additive flags and root-motion metadata are not written into a destination-neutral manifest.
+7. **Discovery is still heuristic.** Registry tags and `/anim`/name patterns are used; unsupported classes are skipped rather than reported. There is no general reverse-dependency traversal for arbitrary assets.
+8. **Map parity is Blender-only.** Maps are USD; no Unreal level reconstruction.
+9. **No destination capability matrix or fidelity report in the UI.** The app logs counts but does not produce a per-export report.
+
+## 3. Implemented first increment
+
+- `Export/ExportManifest.cs`: destination-neutral schema (`valorantporting.export/1`) recording source mesh paths, material paths/parents/blend modes, texture/scalar/vector parameters, attachments, missing dependencies and destination files.
+- `Export/Unreal/UnrealGltfExport.cs`: binary glTF 2.0 mesh export with materials and PNG textures, plus the manifest, written under `Exports/Unreal/<asset>/`.
+- Blender asset exports now write the same manifest under `Exports/Blender/<asset>/`.
+- The Unreal button writes the file package **and** still sends the legacy UDP message.
+
+## 4. First Unreal validation
+
+- UE 5.8 is installed at `C:\Users\WH04M1\Epic Games\UE_5.8`.
+- Test project: `E:\ValorantPortingUE` (UE 5.8, Python/Interchange enabled).
+- Export probe: Wushu FP+TP meshes → 2 `.glb`, 13 textures, 0 failures, manifest written.
+- UE 5.8 Interchange import succeeded with **0 errors, 0 warnings**:
+  - `/Game/ValorantPorting/Test/FP_Wushu_S0_Skelmesh/SkeletalMeshes/FP_Wushu_S0_Skelmesh`
+  - `.../SkeletalMeshes/FP_Wushu_S0_Skelmesh_Skeleton`
+  - `.../SkeletalMeshes/FP_Wushu_S0_Skelmesh_PhysicsAsset`
+  - `.../Materials/OverlayMaterialInstance_FP_Wushu_S0_MI`
+  - `.../Textures/FP_Wushu_S0_DF`, `_MRAE`, `_NM`
+- Repo importer: `unreal/import_manifest.py`; usage: `unreal/README.md`.
+- The repo importer was run on the manifest: `EXIT=0`, **0 errors, 0 warnings**, 15 native assets created
+  (FP/TP SkeletalMesh, Skeleton, PhysicsAsset, materials and textures). Full evidence: `docs/UNREAL_IMPORT_TEST.md`.
+
+## 5. Next work
+
+1. Complete the UE import test and record the created asset paths.
+2. Add a proper UE importer (Python/Editor Utility or C++ plugin) for the manifest: skeletal meshes, materials, textures, sockets, LODs.
+3. Add animation reconstruction: glTF has no animation in this exporter; use UEFormat/FBX conversion or an importer plugin, and preserve notifies/curves/root motion.
+4. Add a discovery census that classifies every asset class and reports unsupported classes instead of silently dropping them.
+5. Extend the manifest to textures (format/mips/colour space) and animations (duration/rate/curves/notifies/root motion).
+6. Add map and VFX/audio destination adapters; document destination capability parity.

@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json;
+
+namespace ValorantPorting.Export;
+
+// Destination-neutral record of what an export contains and where it came from. Both the Blender and Unreal
+// destinations write this next to their files; it is the basis for fidelity reports and dependency checks.
+public sealed class ExportManifest
+{
+    public string Schema = "valorantporting.export/1";
+    public string GeneratedUtc = DateTime.UtcNow.ToString("O");
+    public string Destination;
+    public string Name;
+    public string AssetType;
+    public string SourceAsset;
+    public List<ManifestPart> Parts = new();
+    public List<string> Animations = new();
+    public List<string> Missing = new();
+    public List<string> Unsupported = new();
+    public Dictionary<string, List<string>> Files = new();
+
+    public sealed class ManifestPart
+    {
+        public string MeshName;
+        public string SourceMeshPath;
+        public string Part;
+        public List<string> Attachments = new();
+        public List<ManifestMaterial> Materials = new();
+    }
+
+    public sealed class ManifestMaterial
+    {
+        public string Name;
+        public string SourceMaterialPath;
+        public string Parent;
+        public string BlendMode;
+        public List<string> Textures = new();
+        public List<string> Scalars = new();
+        public List<string> Vectors = new();
+    }
+
+    public static ExportManifest From(ExportData data, string destination, string? sourceAsset = null,
+        IEnumerable<string>? animations = null)
+    {
+        var manifest = new ExportManifest
+        {
+            Destination = destination,
+            Name = data.Name,
+            AssetType = data.Type,
+            SourceAsset = sourceAsset ?? "",
+        };
+        if (animations is not null) manifest.Animations.AddRange(animations);
+
+        foreach (var part in data.Parts)
+        {
+            var entry = new ManifestPart
+            {
+                MeshName = part.MeshName,
+                SourceMeshPath = part.MeshPath,
+                Part = part.Part,
+                Attachments = part.Attatchments.Select(a => a.AttatchmentName).ToList(),
+            };
+            if (string.IsNullOrEmpty(part.MeshPath)) manifest.Missing.Add("mesh:" + part.MeshName);
+            foreach (var material in part.Materials.Concat(part.OverrideMaterials).Concat(part.StyleMaterials))
+            {
+                var item = new ManifestMaterial
+                {
+                    Name = material.MaterialName,
+                    SourceMaterialPath = material.MaterialPath,
+                    Parent = material.ParentName,
+                    BlendMode = material.BlendMode,
+                    Textures = material.Textures.Select(t => t.Name + "=" + t.Value).ToList(),
+                    Scalars = material.Scalars.Select(s => s.Name + "=" + s.Value).ToList(),
+                    Vectors = material.Vectors.Select(v => v.Name + "=" + v.Value).ToList(),
+                };
+                if (string.IsNullOrEmpty(material.MaterialPath)) manifest.Missing.Add("material:" + material.MaterialName);
+                foreach (var texture in material.Textures)
+                    if (string.IsNullOrEmpty(texture.Value)) manifest.Missing.Add("texture:" + texture.Name);
+                entry.Materials.Add(item);
+            }
+            manifest.Parts.Add(entry);
+        }
+        return manifest;
+    }
+
+    public void Write(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, SafeName(Name) + ".manifest.json");
+        File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
+        Files["manifest"] = new List<string> { path };
+    }
+
+    public static string SafeName(string? name)
+    {
+        var value = string.IsNullOrWhiteSpace(name) ? "export" : name;
+        foreach (var c in Path.GetInvalidFileNameChars()) value = value.Replace(c, '_');
+        return value;
+    }
+}

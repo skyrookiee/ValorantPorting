@@ -145,6 +145,21 @@ internal static class Program
             return 0;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("gltfprobe"))
+        {
+            var scenePath = Environment.GetCommandLineArgs().SkipWhile(a => a != "gltfprobe").Skip(1).FirstOrDefault()
+                            ?? Path.Combine(outDir, "matrix", "Agent30_Wushu_fp.json");
+            var scene = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(scenePath));
+            var step = scene["Data"]!["Steps"]!.First(s => s["Data"]?["Type"]?.ToString() == "Character");
+            var exportData = step["Data"]!.ToObject<ValorantPorting.Export.ExportData>();
+            var result = await ValorantPorting.Export.Unreal.UnrealGltfExport.Export(exportData, scenePath);
+            Console.WriteLine("GLTFPROBE folder=" + result.Folder + " meshes=" + result.Meshes.Count +
+                              " textures=" + result.Textures.Count + " failures=" + result.Failures.Count);
+            foreach (var mesh in result.Meshes) Console.WriteLine("GLTFPROBE_MESH " + mesh);
+            foreach (var failure in result.Failures) Console.WriteLine("GLTFPROBE_FAIL " + failure);
+            return result.Failures.Count == 0 && result.Meshes.Count > 0 ? 0 : 1;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("listexports"))
         {
             var packages = Environment.GetCommandLineArgs().SkipWhile(a => a != "listexports").Skip(1).ToList();
