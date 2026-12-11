@@ -211,6 +211,21 @@ A separate process reload confirms `AttenuationSettings=VP_Attenuation_1250`, `f
 event only exposes the maximum radius. Events with radius 0 stay unattenuated. Blender places the same WAVs in its
 sequencer. Native sound cues (`SoundCue`) and animation-triggered playback are not rebuilt yet.
 
+## VFX metadata
+
+Source ability/agent particle spawns are carried into the manifest's `Effects`: effect control name, Cascade system,
+bone/socket, offset/rotation, delay, first-person/held/timed flags and every emitter module table (spawn rate, bursts,
+lifetime, size, colour, materials). Blender rebuilds these as particle proxies; Unreal has no Niagara/Cascade adapter
+yet, so it logs and preserves them:
+
+```text
+VP_EFFECT_METADATA Face: idle system=ps_Idle_faceExpression_02 socket=Head emitters=1 firstPerson=True held=False timed=False
+VP_EFFECT_METADATA ... (16 spawns for Grenadier FP)
+VP_EFFECTS_UNSUPPORTED count=16 (source spawn/module data kept in the manifest; no Niagara adapter yet)
+```
+
+This is metadata-only on the Unreal side, not a particle reconstruction.
+
 ## Current limits
 
 - glTF carries geometry, skin weights, skeleton and material slots. It does **not** carry the original Unreal

@@ -438,6 +438,24 @@ def create_attenuation(radius, destination):
         return None
 
 
+def log_effects(manifest):
+    """Record source VFX spawns. Unreal has no Niagara/Cascade adapter yet, so this is metadata, not a rebuild."""
+    effects = manifest.get("Effects") or []
+    for effect in effects:
+        system = effect.get("System") or ""
+        socket = effect.get("Socket") or ""
+        emitters = len(effect.get("Emitters") or [])
+        unreal.log("VP_EFFECT_METADATA " + str(effect.get("Effect") or "") + " system=" + system +
+                   " socket=" + socket + " emitters=" + str(emitters) +
+                   " firstPerson=" + str(bool(effect.get("FirstPerson"))) +
+                   " held=" + str(bool(effect.get("Held"))) +
+                   " timed=" + str(bool(effect.get("Timed"))))
+    if effects:
+        unreal.log_warning("VP_EFFECTS_UNSUPPORTED count=" + str(len(effects)) +
+                           " (source spawn/module data kept in the manifest; no Niagara adapter yet)")
+    return len(effects)
+
+
 def import_audio(manifest, root):
     """Import the scene's WAV cues as native SoundWave assets (Blender places the same files in its sequencer)."""
     files = manifest.get("Files", {}).get("audio", [])
@@ -630,6 +648,7 @@ def main():
     for failure in failures:
         unreal.log_error("VP_ANIMATION_FAILED " + failure)
     metadata = rebuild_animation_metadata(manifest, animations, root)
+    effects = log_effects(manifest)
 
     unreal.log("VP_IMPORT_SUMMARY " + json.dumps({
         "manifest": manifest_path,
@@ -643,6 +662,7 @@ def main():
         "animations": animations,
         "animation_failures": failures,
         "animation_metadata": metadata,
+        "effects": effects,
         "missing": manifest.get("Missing", []),
         "unsupported": manifest.get("Unsupported", []),
     }))

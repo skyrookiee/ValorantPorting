@@ -287,3 +287,25 @@ A separate reload reports `AttenuationSettings=<SoundAttenuation VP_Attenuation_
 curve shape is approximated with a linear falloff; events with radius 0 remain unattenuated. Logs:
 `import_audio_atten2.log`, `verify_audio_atten2.log`. Native sound cues and animation-triggered playback are not
 reconstructed yet.
+
+## VFX metadata
+
+The Grenadier FP idle scene carries 16 particle spawns on its Character step. The scene manifest now keeps each
+spawn's system, socket, offset/rotation, delay, flags and full emitter module tables:
+
+```text
+Effects: 16
+  Face: idle  ps_Idle_faceExpression_02  socket=Head  emitters=1
+  ...
+```
+
+Unreal logs them and explicitly reports that no native adapter exists:
+
+```text
+VP_EFFECT_METADATA Face: idle system=ps_Idle_faceExpression_02 socket=Head emitters=1 firstPerson=True held=False timed=False
+VP_EFFECTS_UNSUPPORTED count=16 (source spawn/module data kept in the manifest; no Niagara adapter yet)
+Success - 0 error(s), 0 warning(s)
+```
+
+Log: `import_effects_metadata.log`. Blender rebuilds these spawns as particle proxies; Unreal reconstruction remains
+metadata-only until a Niagara/Cascade adapter is added.

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace ValorantPorting.Export;
 
@@ -28,6 +29,9 @@ public sealed class ExportManifest
     public List<ManifestAnimationSource> AnimationSources = new();
     // The scene's WAVs with their timing; Blender places them in the sequencer, Unreal imports them as SoundWaves.
     public List<ManifestSound> Sounds = new();
+    // Source particle/effect spawns on animation steps. Blender rebuilds them as particle proxies; Unreal keeps the
+    // full spawn/module data here until a Niagara adapter exists.
+    public List<ManifestEffect> Effects = new();
     public string AudioDestination;
     public List<string> Missing = new();
     public List<string> Unsupported = new();
@@ -131,6 +135,23 @@ public sealed class ExportManifest
         public double MaxAttenuationRadius;
         public double Duration;
         public bool Infinite;
+    }
+
+    public sealed class ManifestEffect
+    {
+        public string Effect;
+        public string System;
+        public string Socket;
+        public JObject Offset;
+        public JObject Rotation;
+        public double Delay;
+        public List<JObject> Emitters = new();
+        public double Boost;
+        public bool On;
+        public bool FirstPerson;
+        public bool Held;
+        public bool Timed;
+        public double Repeat;
     }
 
     public sealed class ManifestAnimationSource

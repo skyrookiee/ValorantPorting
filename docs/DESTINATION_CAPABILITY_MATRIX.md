@@ -23,7 +23,7 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | Agent + weapon synchronized scene | full | partial | scene manifest + glTF + animation-only FBX; coordinated reload tested, montage/notify semantics not rebuilt |
 | Weapon attachments/sockets | full (bone-following empties) | full (mesh + skeleton sockets) | source skeleton sockets are in the manifest; Blender creates bone-following empties; UE adds each socket to the mesh and skeleton and it persists after reload (`CS_WeaponPoint` on `R_WeaponPoint`, `num_sockets=2`) |
 | Maps | partial | none | Blender USD path only |
-| VFX/particles | partial | none | Blender effect proxies/sounds |
+| VFX/particles | partial | metadata | Blender effect proxies/sounds; Unreal records every source spawn, socket, delay and emitter module table in the manifest and logs `VP_EFFECT_METADATA`, but has no Niagara/Cascade adapter yet (Grenadier FP: 16 spawns, full module data) |
 | Audio | full (WAV/Blender VSE) | partial (native SoundWave + attenuation) | scene WAV cues import as SoundWave assets; source Wwise duration/infinite/attenuation radius are recorded and native `SoundAttenuation` assets are created/assigned. Sound cues and trigger playback not reconstructed |
 | Gameplay data | metadata only | metadata only | serialized properties not yet exported |
 | Fidelity manifest | full | full | `ExportManifest` for both; scenes share `SceneManifest` (parts, materials, `AnimationSteps`, `AnimationSources`). Blender writes `scene.json` + PSA list; Unreal writes glTF/FBX + clip list. |

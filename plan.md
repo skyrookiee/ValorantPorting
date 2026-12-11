@@ -100,6 +100,10 @@ duration/infinite flag/max attenuation radius and `Files.audio`. The importer cr
 them (validated with a 1250-unit radius; falloff persists after reload). The curve shape is approximate because Wwise
 only exposes the maximum radius. Native sound cues and animation-triggered playback remain undone.
 
+Source VFX spawns are now preserved for Unreal as well: the manifest's `Effects` keeps the system, socket, offset,
+delay, flags and full emitter module tables (Grenadier FP: 16 spawns). The importer logs them and reports
+`VP_EFFECTS_UNSUPPORTED`; a Niagara/Cascade adapter is still missing. Blender already rebuilds them as particle proxies.
+
 Both destinations now use the shared `SceneManifest` builder. Blender scene sends write `Exports/Blender/<scene>/scene.json`
 plus a manifest with parts/materials/`AnimationSteps`/`AnimationSources` and the PSA list; Unreal adds glTF/FBX and
 per-armature clips. Validated Blender scene manifest: 2 steps, 1 source, 2 PSAs, 2 notifies, 2 sections.

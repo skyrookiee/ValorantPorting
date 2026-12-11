@@ -23,6 +23,7 @@ public static class SceneManifest
         manifest.AnimationSources.AddRange(AnimationSources(steps)
             .DistinctBy(source => source.ObjectPath + "|" + source.Name));
         manifest.Sounds.AddRange(Sounds(steps));
+        manifest.Effects.AddRange(Effects(steps));
         return manifest;
     }
 
@@ -117,6 +118,26 @@ public static class SceneManifest
         catch (JsonException)
         {
             // the scene still has its files; sound cues are a bonus
+        }
+        return result;
+    }
+
+    // The particle/effect spawns attached to animation steps, with their full emitter module data.
+    public static List<ExportManifest.ManifestEffect> Effects(IReadOnlyList<object> steps)
+    {
+        var result = new List<ExportManifest.ManifestEffect>();
+        try
+        {
+            foreach (var step in JArray.FromObject(steps))
+            {
+                if (step["Data"]?["Effects"] is not JArray effects) continue;
+                if (effects.ToObject<List<ExportManifest.ManifestEffect>>() is { } parsed)
+                    result.AddRange(parsed);
+            }
+        }
+        catch (JsonException)
+        {
+            // effects are a bonus; the animation files remain
         }
         return result;
     }
