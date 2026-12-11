@@ -421,3 +421,12 @@ separate reload found exactly 8,489 actors with the same class split and saved l
 Limits: ISM is flattened because Python-created `InstancedStaticMeshComponent`s are not serialized into the saved
 level; collision is box-only; landscapes, shapes/brushes, foliage actors, gameplay actors and native level streaming
 are metadata-only; source LODs omitted by the glTF writer are reported rather than fabricated.
+
+### Fidelity reports
+
+Each export writes `<name>.fidelity.md` beside the manifest with coverage counts, file counts, missing dependencies,
+unsupported/metadata-only items and known approximations. `GoldExport.exe fidelity <manifest.json>` regenerates it
+from an existing manifest. The full Ascent report lists 1,189 mesh entries, 1,648 material records, 3,855 texture
+slots, 32 levels, 3,987 source actors and 307 override materials, plus the 200 omitted source LODs; the level reload
+confirmed 8,489 native actors. The Wushu scene report lists 5 mesh entries, 14 materials, 78 texture slots, 1 clip,
+1 step and 1 source, and notes the static-switch graph and montage-section approximations.

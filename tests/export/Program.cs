@@ -176,6 +176,29 @@ internal static class Program
             return 0;
         }
 
+        if (args.Contains("fidelity"))
+        {
+            var terms = args.SkipWhile(a => a != "fidelity").Skip(1).ToList();
+            var manifestPath = terms.FirstOrDefault();
+            if (manifestPath is null || !File.Exists(manifestPath))
+            {
+                Console.WriteLine("FIDELITY needs an existing manifest.json");
+                return 1;
+            }
+            var text = File.ReadAllText(manifestPath);
+            var manifest = JsonConvert.DeserializeObject<ExportManifest>(text);
+            if (manifest is null)
+            {
+                Console.WriteLine("FIDELITY could not parse " + manifestPath);
+                return 1;
+            }
+            var reportPath = Path.Combine(Path.GetDirectoryName(manifestPath)!,
+                ExportManifest.SafeName(manifest.Name) + ".fidelity.md");
+            File.WriteAllText(reportPath, manifest.BuildReport());
+            Console.WriteLine("FIDELITY " + reportPath);
+            return 0;
+        }
+
         if (args.Contains("mapnative"))
         {
             var terms = args.SkipWhile(a => a != "mapnative").Skip(1).ToList();

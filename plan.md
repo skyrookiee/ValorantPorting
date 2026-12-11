@@ -128,8 +128,9 @@ visual sublevels, 3,987 actors, 2,203 static + 6,136 ISM instances, 148 lights, 
 override materials and 0 missing dependencies (0.92 GB export, 1.01 GB UE content; 200 source LODs omitted by the
 glTF writer are reported). The native level reloaded with 8,339 `StaticMeshActor`s + 2 `SkeletalMeshActor`s + 148
 lights (8,489 total), 1,598 materials converted (0 failed), 2,212 overrides (0 missing) and 1,188 box-collision
-meshes. Limits: ISM flattened (Python-created ISM components do not persist), box collision only, landscapes/gameplay
-actors/level streaming metadata-only.
+meshes. Every export also writes a `<name>.fidelity.md` coverage/limitations report (regenerable with
+`GoldExport.exe fidelity <manifest>`). Limits: ISM flattened (Python-created ISM components do not persist), box
+collision only, landscapes/gameplay actors/level streaming metadata-only.
 
 Both destinations now use the shared `SceneManifest` builder. Blender scene sends write `Exports/Blender/<scene>/scene.json`
 plus a manifest with parts/materials/`AnimationSteps`/`AnimationSources` and the PSA list; Unreal adds glTF/FBX and

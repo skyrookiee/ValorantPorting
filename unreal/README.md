@@ -341,6 +341,22 @@ and converted material graphs are not rebuilt as native UE assets. The Ascent ex
 to the root scene, so that folder must stay in place. The stage loaded in 56.5 s and a separate process reload found
 exactly one stage actor at `OPENED_AND_LOADED`.
 
+## Fidelity reports
+
+Every export writes `<name>.fidelity.md` next to the manifest. It records part/material/texture/ animation/sound/effect
+counts, file counts by kind, missing dependencies, unsupported or metadata-only items, and the exporter's known
+approximations (for example flattened ISM, box collision, portable material graphs, experimental additive clips).
+The report is generated from the manifest alone, so it can be regenerated:
+
+```text
+GoldExport.exe fidelity "<...>.manifest.json"
+```
+
+The generated Ascent report lists 1,189 mesh entries, 1,648 material records, 3,855 texture slots, 32 map levels,
+3,987 source actors, 2,203 static / 1,613 instanced components, 6,136 instances, 148 lights and 307 override
+materials; a separate reload confirmed 8,489 native actors. It also lists the 200 source LODs the glTF writer did
+not emit.
+
 ## Current limits
 
 - glTF carries geometry, skin weights, skeleton and material slots. It does **not** carry the original Unreal

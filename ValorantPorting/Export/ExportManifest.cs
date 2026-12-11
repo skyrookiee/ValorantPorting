@@ -432,8 +432,108 @@ public sealed class ExportManifest
     {
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, SafeName(Name) + ".manifest.json");
+        var report = Path.Combine(folder, SafeName(Name) + ".fidelity.md");
         Files["manifest"] = new List<string> { path };
+        Files["report"] = new List<string> { report };
+        File.WriteAllText(report, BuildReport());
         File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
+    }
+
+    // Human-readable coverage/limitations report. Derived only from the manifest so it can also be regenerated for
+    // an export written before reports existed.
+    public string BuildReport()
+    {
+        var lines = new List<string>
+        {
+            "# Fidelity report: " + Name,
+            "",
+            "- Schema: `" + Schema + "`",
+            "- Destination: **" + Destination + "**",
+            "- Asset type: " + AssetType,
+            "- Source: `" + SourceAsset + "`",
+            "- Generated: " + GeneratedUtc,
+            "",
+            "## Coverage",
+            "",
+            "| Item | Count |",
+            "| --- | ---: |",
+            "| Parts / mesh entries | " + Parts.Count + " |",
+        };
+        var materials = Parts.SelectMany(part => part.Materials).ToList();
+        var textures = materials.SelectMany(material => material.Textures).ToList();
+        lines.Add("| Materials | " + materials.Count + " |");
+        lines.Add("| Material textures | " + textures.Count + " |");
+        lines.Add("| Animation clips | " + AnimationClips.Count + " |");
+        lines.Add("| Animation steps | " + AnimationSteps.Count + " |");
+        lines.Add("| Animation sources | " + AnimationSources.Count + " |");
+        lines.Add("| Sounds | " + Sounds.Count + " |");
+        lines.Add("| Effects | " + Effects.Count + " |");
+        if (Map is { } map)
+        {
+            lines.Add("| Map levels | " + map.Levels.Count + " |");
+            lines.Add("| Map actors | " + map.Actors.Count + " |");
+            lines.Add("| Static components | " + map.StaticMeshComponents + " |");
+            lines.Add("| Instanced components | " + map.InstancedComponents + " |");
+            lines.Add("| Instances | " + map.InstanceCount + " |");
+            lines.Add("| Lights | " + map.LightComponents + " |");
+            lines.Add("| Skeletal components | " + map.SkeletalMeshComponents + " |");
+            lines.Add("| Override materials | " + map.OverrideMaterials.Count + " |");
+        }
+        lines.Add("");
+        lines.Add("## Files");
+        lines.Add("");
+        foreach (var (kind, files) in Files.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+            lines.Add("- `" + kind + "`: " + files.Count);
+        lines.Add("");
+        lines.Add("## Missing dependencies");
+        lines.Add("");
+        if (Missing.Count == 0) lines.Add("None recorded.");
+        else
+            foreach (var item in Missing.Take(50)) lines.Add("- " + item);
+        if (Missing.Count > 50) lines.Add("- ... " + (Missing.Count - 50) + " more");
+        lines.Add("");
+        lines.Add("## Unsupported / metadata-only");
+        lines.Add("");
+        if (Unsupported.Count == 0) lines.Add("None recorded.");
+        else
+            foreach (var item in Unsupported.Take(50)) lines.Add("- " + item);
+        if (Unsupported.Count > 50) lines.Add("- ... " + (Unsupported.Count - 50) + " more");
+        lines.Add("");
+        lines.Add("## Known approximations");
+        lines.Add("");
+        var notes = Approximations();
+        if (notes.Count == 0) lines.Add("None declared by the exporter.");
+        else foreach (var note in notes) lines.Add("- " + note);
+        lines.Add("");
+        lines.Add("This report describes what the export contains. It does not claim 1:1 parity with the original game");
+        lines.Add("where the notes above identify an approximation or an unrecoverable source structure.");
+        return string.Join(Environment.NewLine, lines) + Environment.NewLine;
+    }
+
+    private List<string> Approximations()
+    {
+        var notes = new List<string>();
+        if (Destination.Equals("unreal", StringComparison.OrdinalIgnoreCase) && Effects.Count > 0)
+            notes.Add("VFX: source spawn/module data is preserved as manifest metadata; no Niagara/Cascade reconstruction.");
+        if (Map is { } map)
+        {
+            if (map.InstancedComponents > 0)
+                notes.Add("Map ISM: instances are flattened to StaticMeshActors because Python-created ISM components are not serialized by UE 5.8.");
+            notes.Add("Map collision: box simple collision per unique mesh; source box/sphere/capsule/convex element transforms are not reconstructed.");
+            if (Unsupported.Any(item => item.StartsWith("mesh:", StringComparison.OrdinalIgnoreCase)))
+                notes.Add("Map LODs: source LODs that the glTF writer did not emit are listed in Unsupported rather than fabricated.");
+            if (map.OverrideMaterials.Count > 0)
+                notes.Add("Map materials: override variants are rebuilt on portable PBR masters; the original Valorant material functions/static-switch branches are not recovered.");
+        }
+        if (Parts.SelectMany(part => part.Materials).Any(material => material.Switches.Count > 0))
+            notes.Add("Materials: static-switch values are preserved, but the portable master graph does not branch on them.");
+        if (AnimationClips.Any(clip => clip.Additive))
+            notes.Add("Animations: self-base additive composition is experimental pending an authorized visual reference.");
+        if (AnimationSources.Any(source => source.Sections.Count > 0))
+            notes.Add("Animations: montage sections/slot layout are metadata-only; native montages are rebuilt from the composed clip.");
+        if (Parts.Any(part => part.LodCount > 1))
+            notes.Add("Meshes: higher LODs are imported as a native LOD chain; source LODs omitted by the glTF writer are reported.");
+        return notes.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public static string SafeName(string? name)
