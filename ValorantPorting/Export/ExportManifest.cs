@@ -40,6 +40,9 @@ public sealed class ExportManifest
     // folder it belongs in (scenes use a stable Shared/<mesh> path so later scenes reuse the same skeleton).
     public Dictionary<string, string> GltfDestinations = new();
     public string AnimationDestination;
+    // Native Unreal map reconstruction: placed actors/components, lights, instancing and source level names. The
+    // USD scene stays the visual reference; this block is what import_map_native.py rebuilds as native actors.
+    public ManifestMap Map;
 
     public sealed class ManifestPart
     {
@@ -92,6 +95,7 @@ public sealed class ExportManifest
         public string Format;
         public bool Srgb;
         public string Compression;
+        public string DiskPath; // decoded PNG written by the map override exporter
     }
 
     // One animation clip written for a destination. SourcePsa is the intermediate the clip was built from;
@@ -123,6 +127,96 @@ public sealed class ExportManifest
         public string? UpperPsa;
         public string? GunPsa;
         public List<string> SequencePsas = new();
+    }
+
+    public sealed class ManifestMap
+    {
+        public string SourceWorld;
+        public string LevelPath;
+        public List<ManifestMapLevel> Levels = new();
+        public List<ManifestMapActor> Actors = new();
+        // Per-component override materials that the mesh's own glTF material list does not contain. They are kept
+        // separately so import_map_native.py can create native instances for visual variants (apple colours, decals).
+        public List<ManifestMaterial> OverrideMaterials = new();
+        public int StaticMeshComponents;
+        public int InstancedComponents;
+        public int InstanceCount;
+        public int LightComponents;
+        public int SkeletalMeshComponents;
+        public int UnsupportedComponents;
+    }
+
+    public sealed class ManifestMapLevel
+    {
+        public string Name;
+        public string SourcePath;
+        public bool Persistent;
+    }
+
+    public sealed class ManifestMapActor
+    {
+        public string Name;
+        public string Label;
+        public string Class;
+        public string SourcePath;
+        public string Level;
+        public string Folder;
+        public bool Visible = true;
+        public ManifestTransform Transform = new();
+        public List<ManifestMapComponent> Components = new();
+    }
+
+    public sealed class ManifestMapComponent
+    {
+        public string Name;
+        public string Type;
+        public string Parent;
+        public ManifestTransform Transform = new(); // world transform
+        public bool Visible = true;
+        public bool CastShadow = true;
+        public string MeshPath; // source mesh object path
+        public string MeshName; // base name used to find the imported mesh
+        public string MeshDestination; // /Game/... folder the glTF importer writes to
+        public int LodCount = 1;
+        public List<string> OverrideMaterials = new(); // source material paths, slot order
+        public List<ManifestTransform> Instances = new(); // component-local (ISM metadata)
+        public List<ManifestTransform> InstanceWorldTransforms = new(); // exact placements for native spawning
+        public ManifestLight Light;
+    }
+
+    public sealed class ManifestLight
+    {
+        public string Kind;
+        public double Intensity;
+        public double Red;
+        public double Green;
+        public double Blue;
+        public double Alpha = 1;
+        public float Temperature;
+        public bool UseTemperature;
+        public float AttenuationRadius;
+        public float InnerConeAngle;
+        public float OuterConeAngle;
+        public float SourceRadius;
+        public float SourceWidth;
+        public float SourceHeight;
+        public float LightSourceAngle;
+        public bool UseInverseSquaredFalloff = true;
+        public string IntensityUnits;
+    }
+
+    public sealed class ManifestTransform
+    {
+        public double X;
+        public double Y;
+        public double Z;
+        public double QX;
+        public double QY;
+        public double QZ;
+        public double QW = 1;
+        public double SX = 1;
+        public double SY = 1;
+        public double SZ = 1;
     }
 
     public sealed class ManifestSound
@@ -310,7 +404,7 @@ public sealed class ExportManifest
         }
     }
 
-    private static ManifestTexture TextureInfo(TextureParameter parameter)
+    public static ManifestTexture TextureInfo(TextureParameter parameter)
     {
         var info = new ManifestTexture { Parameter = parameter.Name, SourcePath = parameter.Value };
         try

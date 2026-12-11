@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Wwise;
+using CUE4Parse_Conversion.Dto;
 using Newtonsoft.Json;
 using ValorantPorting;
 using ValorantPorting.AppUtils;
@@ -110,6 +111,82 @@ internal static class Program
                                   $"duration={sound.Duration:0.####} infinite={sound.Infinite} loop={sound.Loop} " +
                                   $"voice={sound.Voice} path={sound.Path}");
             return 0;
+        }
+
+        if (args.Contains("worldprobe"))
+        {
+            var terms = args.SkipWhile(a => a != "worldprobe").Skip(1).ToList();
+            var mapUrl = terms.FirstOrDefault() ?? "/Game/Maps/Ascent/Ascent";
+            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void Report(CUE4Parse.UE4.Objects.Engine.UWorld world, string label)
+            {
+                if (!visited.Add(world.GetPathName()))
+                {
+                    Console.WriteLine("WORLDPROBE_SKIP cycle " + label);
+                    return;
+                }
+                using var dto = new WorldDto(world);
+                int staticMeshes = 0, instancedComponents = 0, instances = 0, skeletal = 0, lights = 0, landscapes = 0, shapes = 0, other = 0;
+                void Walk(SceneComponentDto? component)
+                {
+                    if (component is null) return;
+                    switch (component)
+                    {
+                        case InstancedStaticMeshComponentDto instanced:
+                            instancedComponents++;
+                            instances += instanced.Transforms.Length;
+                            break;
+                        case StaticMeshComponentDto:
+                            staticMeshes++;
+                            break;
+                        case SkeletalMeshComponentDto:
+                            skeletal++;
+                            break;
+                        case LandscapeMeshComponentDto:
+                            landscapes++;
+                            break;
+                        case LightComponentBaseDto:
+                            lights++;
+                            break;
+                        case ShapeComponentDto:
+                            shapes++;
+                            break;
+                        case MeshComponentDto:
+                            other++;
+                            break;
+                    }
+                    foreach (var child in component.Children) Walk(child);
+                    foreach (var actor in component.AttachedActors) Walk(actor.RootComponent);
+                }
+                foreach (var actor in dto.Actors) Walk(actor.RootComponent);
+                Console.WriteLine("WORLDPROBE " + label + " path=" + world.GetPathName() +
+                                  " actors=" + dto.Actors.Count + " sublevels=" + dto.StreamingLevels.Count +
+                                  " static=" + staticMeshes + " instancedComponents=" + instancedComponents +
+                                  " instances=" + instances + " skeletal=" + skeletal + " lights=" + lights +
+                                  " landscapes=" + landscapes + " shapes=" + shapes + " otherMesh=" + other);
+                foreach (var level in dto.StreamingLevels) Report(level.World, level.World.Name);
+            }
+            var world = await vm.Provider.LoadPackageObjectAsync<CUE4Parse.UE4.Objects.Engine.UWorld>(mapUrl);
+            if (world is null)
+            {
+                Console.WriteLine("WORLDPROBE_MISSING " + mapUrl);
+                return 1;
+            }
+            Report(world, world.Name);
+            return 0;
+        }
+
+        if (args.Contains("mapnative"))
+        {
+            var terms = args.SkipWhile(a => a != "mapnative").Skip(1).ToList();
+            if (terms.Count < 2) { Console.WriteLine("MAPNATIVE needs <name> <mapUrl> [maxActors] [levelFilter]"); return 1; }
+            var maxActors = terms.Count > 2 && int.TryParse(terms[2], out var limit) ? limit : 0;
+            var levelFilter = terms.Count > 3 ? terms[3] : null;
+            var map = new MapItem(terms[0], terms[1], null);
+            var manifest = ValorantPorting.Export.Unreal.UnrealMapExport.ExportNative(map, maxActors, levelFilter)
+                .GetAwaiter().GetResult();
+            Console.WriteLine("MAPNATIVE " + (manifest ?? "FAILED"));
+            return manifest is null ? 1 : 0;
         }
 
         if (args.Contains("mapprobe"))

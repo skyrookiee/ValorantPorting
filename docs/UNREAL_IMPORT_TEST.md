@@ -382,3 +382,35 @@ A separate reload reported `VP_VERIFY_ACTORS 1 stages 1` with the same root laye
 
 This is a USD-stage map, not a static-mesh/Nanite bake: UE renders the stage natively, but collision, gameplay
 actors and the original material graph are not converted.
+
+### Native map bake
+
+**Export native map for Unreal** writes `Exports/Unreal/Maps/<map>/Native/<map>.manifest.json`. The `Map` block records
+the visual sub-levels, actors/components, world transforms, ISM instances, lights, mesh paths, LOD counts and
+per-component override materials. `unreal/import_map_native.py` imports the glTFs, rebuilds the PBR material
+instances, creates `/Game/ValorantPorting/Maps/<map>_Native`, spawns native actors and saves the level.
+
+Art_Def validation (Ascent's Def/DefPathA/DefPathB visual sub-levels):
+
+```text
+source: 693 actors, 354 static components, 336 ISM components, 1,194 instances, 339 unique meshes
+materials: 401 converted / 0 failed; 75 override materials recorded; 35 native override instances created
+spawn: 354 static + 1,194 flattened ISM instances = 1,548 StaticMeshActors
+LODs: 7 higher-LOD glTFs imported; 59 source LODs the glTF writer omitted are listed in Unsupported
+collision: 344 unique meshes with box simple collision; placed components use BlockAll
+override assignments: 362 applied, 0 missing
+Success - 0 error(s)
+```
+
+A separate process reloaded the level and reported 1,548 `StaticMeshActor`s with their meshes, materials and
+`BlockAll` collision profile; all 1,194 instance placements survived as individual actors. The level is saved at
+`/Game/ValorantPorting/Maps/Ascent_Native`; the USD stage level remains a separate asset.
+
+Lighting validation (`Ascent_Lighting` + `Ascent_LightingBlockers`): 147 source lights (102 point, 23 spot, 20 rect,
+2 directional) → 147 native light actors, 47 static actors, 4 flattened ISM instances. A separate reload kept all 147
+light actors and the source intensities/radii shown above; color, temperature, cone angles and intensity units are
+applied where exposed.
+
+Limits: ISM is flattened because Python-created `InstancedStaticMeshComponent`s are not serialized into the saved
+level; collision is box-only; landscapes, shapes/brushes, foliage actors, gameplay actors and native level streaming
+are metadata-only; source LODs omitted by the glTF writer are reported rather than fabricated.

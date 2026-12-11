@@ -228,13 +228,16 @@ public static class MapExport
     private static readonly string[] SkippedSubLevels =
         ["Greybox", "Outdated", "_hide", "Reference", "BV", "KillVolume", "Navmesh", "Audio", "Profiling", "VFX", "AuxiliaryZones", "Callout"];
 
+    public static bool IsVisualSubLevel(string name) =>
+        !SkippedSubLevels.Any(s => name.Contains(s, StringComparison.OrdinalIgnoreCase));
+
     // Valorant maps are split into streamed sub-levels; export the visual ones (art, lighting, gameplay objects like
     // doors) and drop the rest before anything is written.
     private static void SelectSubLevels(StreamingLevelFilterArgs args, CancellationToken ct)
     {
         if (args.StreamingLevels is not List<StreamingLevel> levels || levels.Count == 0) return;
 
-        var skipped = levels.Where(l => SkippedSubLevels.Any(s => l.World.Name.Contains(s, StringComparison.OrdinalIgnoreCase))).ToList();
+        var skipped = levels.Where(l => !IsVisualSubLevel(l.World.Name)).ToList();
         levels.RemoveAll(skipped.Contains);
         foreach (var level in levels) level.IsPersistent = true;
 

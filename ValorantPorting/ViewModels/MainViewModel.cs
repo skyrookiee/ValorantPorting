@@ -16,6 +16,7 @@ using CUE4Parse.UE4.Assets.Exports;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Export;
 using ValorantPorting.Export.Blender;
+using ValorantPorting.Export.Unreal;
 using ValorantPorting.Services;
 using ValorantPorting.Services.Endpoints;
 using ValorantPorting.Views;
@@ -1075,6 +1076,36 @@ public partial class MainViewModel : ObservableObject
         {
             mapExportRunning = false;
             _ = Task.Run(() => MemoryHelper.ReleaseAfterLoading("After Unreal map export"));
+        }
+    }
+
+    // Native map bake: keeps the USD stage path above as the visual reference, but exports the source actor and
+    // component tree plus the mesh assets so import_map_native.py can build a real level of StaticMeshActors.
+    [RelayCommand]
+    public async Task ExportMapUnrealNative()
+    {
+        if (SelectedMap is not { } map)
+        {
+            AppLog.Warning("Select a map first.");
+            return;
+        }
+
+        if (mapExportRunning) return;
+        mapExportRunning = true;
+        try
+        {
+            var manifest = await Task.Run(() => UnrealMapExport.ExportNative(map));
+            if (manifest is null) return;
+
+            UserLibrary.AddRecent(map.LibraryId);
+            AppLog.Information($"Exported NATIVE map {map.Name} for UNREAL: {manifest}. " +
+                               "Run unreal/import_map_native.py -Manifest=<manifest> to build the level " +
+                               "(GLTF meshes, native actors, instancing and lights).");
+        }
+        finally
+        {
+            mapExportRunning = false;
+            _ = Task.Run(() => MemoryHelper.ReleaseAfterLoading("After native Unreal map export"));
         }
     }
 

@@ -931,7 +931,7 @@ public static class ExportHelpers
 
     // Parameters plus how the material is drawn (its shader and blend mode), so Blender can skip or fade effect-only
     // materials (translucent liquids, additive glows) instead of drawing them as solid surfaces.
-    private static void DescribeMaterial(UMaterialInterface material, ExportMaterial exportMaterial)
+    public static void DescribeMaterial(UMaterialInterface material, ExportMaterial exportMaterial)
     {
         exportMaterial.MaterialPath = material.GetPathName();
         if (material is UMaterialInstanceConstant materialInstance)
@@ -1046,6 +1046,15 @@ public static class ExportHelpers
     // saves still being written, by object: an agent's effects can ask for the same mesh twice (Neon's arm cylinder),
     // and two writers on one file fail with "being used by another process"
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task> Saving = new();
+
+    // The PNG path the texture exporter uses under the shared assets folder.
+    public static string TexturePath(UTexture2D texture)
+    {
+        var package = texture.GetPathName();
+        package = package.Contains('.') ? package[..package.LastIndexOf('.')] : package;
+        if (package.StartsWith("/Game/")) package = "ShooterGame/Content/" + package["/Game/".Length..];
+        return Path.Combine(App.AssetsFolder.FullName, package.TrimStart('/') + ".png");
+    }
 
     // Writes the source mip chain next to basePath: the first available mip keeps the base name when includeTop is
     // true, the remaining levels become <stem>_MIP<n>.png. Callers that already wrote the top mip (the glTF writer,

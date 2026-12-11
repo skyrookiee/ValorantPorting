@@ -272,6 +272,49 @@ VP_EFFECTS_UNSUPPORTED count=16 (source spawn/module data kept in the manifest; 
 
 This is metadata-only on the Unreal side, not a particle reconstruction.
 
+## Native map bake
+
+The Maps tab also has **Export native map for Unreal** (`UnrealMapExport`). Instead of a USD stage it writes
+`Exports/Unreal/Maps/<map>/Native/<map>.manifest.json` plus one glTF per unique static/skeletal mesh. The manifest's
+`Map` block records every visual sub-level and placed actor/component: world transforms, ISM instances, lights, mesh
+paths, LOD counts, material overrides and per-mesh glTF destinations.
+
+`unreal/import_map_native.py` imports the glTFs (reusing `import_manifest.import_gltf_meshes`), rebuilds the native
+PBR material instances (`native_materials.rebuild`), creates `/Game/ValorantPorting/Maps/<map>_Native` and spawns
+`StaticMeshActor`/`SkeletalMeshActor`/light actors. It saves the level; a separate process reload keeps the actors.
+
+```text
+VP_MAP_NATIVE_SUMMARY {"actors":693,"static":1548,"instanced":336,"instances":1194,
+                       "flattenedInstances":1194,"importedMeshes":339,"lodMeshes":7,
+                       "materials":{"converted":401,"failed":0},"overrideInstances":35,
+                       "materialOverrides":362,"materialOverridesMissing":0,
+                       "collisionMeshes":344,"saved":true}
+```
+
+The 1,548 native actors equal the source 354 static components + 1,194 ISM instances. A separate process reload
+(`verify_map_native.py`) found 1,548 `StaticMeshActor`s with their meshes/materials and `BlockAll` collision.
+
+The lighting sub-level exported 147 lights (102 point, 23 spot, 20 rect, 2 directional) and the native level retained
+all 147 light actors with their source intensities and attenuation radii; light color, temperature, cone angles,
+source size and intensity units are copied where the source exposes them.
+
+Current native map limits:
+
+- **ISM is flattened.** UE 5.8's Python API can create an `InstancedStaticMeshComponent` on an actor, but the
+  component is not serialized into the saved level (a reload leaves the container actor with no ISM). The importer
+  spawns one `StaticMeshActor` per source instance using the exact `InstanceWorldTransforms`, so placement is preserved
+  but runtime instancing is lost. The source ISM grouping remains in the manifest.
+- **Collision is box-approximated.** Each unique map mesh gets one box simple collision and placed components use
+  `BlockAll`; source UCX/UBX/convex bodies are not reconstructed.
+- **Override material variants.** `Map.OverrideMaterials` keeps every per-component override; the importer creates
+  native instances for those not already imported (35 in the Art_Def test) and imported their decoded textures. All
+  362 override assignments resolved (`materialOverridesMissing=0`). Materials whose source parameters exceed the
+  portable master still fall back to their imported/Interchange parent and are reported.
+- Landscapes, shapes/brushes, foliage actors, gameplay actors and native level streaming are metadata-only/not rebuilt;
+  visual sub-levels are flattened into actor folders.
+- Source LODs that the glTF writer did not emit are listed in `Unsupported` (`source LODs=N exported=M`); exported LODs
+  are added with `EditorStaticMeshLibrary.import_lod` + `reimport_all_custom_lods` (7 in the Art_Def test).
+
 ## Maps (USD stage)
 
 The Maps tab's **Export map for Unreal** runs the same CUE4Parse USD world export as Blender and writes

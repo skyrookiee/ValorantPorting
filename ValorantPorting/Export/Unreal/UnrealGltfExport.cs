@@ -25,7 +25,7 @@ public static class UnrealGltfExport
         exportMaterials: true,
         exportMorphTargets: true);
 
-    private static string TextureRelativePath(string objectPath)
+    internal static string TextureRelativePath(string objectPath)
     {
         var package = objectPath;
         var dot = package.LastIndexOf('.');

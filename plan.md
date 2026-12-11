@@ -114,10 +114,17 @@ Source VFX spawns are now preserved for Unreal as well: the manifest's `Effects`
 delay, flags and full emitter module tables (Grenadier FP: 16 spawns). The importer logs them and reports
 `VP_EFFECTS_UNSUPPORTED`; a Niagara/Cascade adapter is still missing. Blender already rebuilds them as particle proxies.
 
-Maps now have an Unreal path too: the Maps tab exports the CUE4Parse USD world plus a map manifest, and
-`unreal/import_map.py` creates a level with a native `UsdStageActor` (USDImporter plugin required). Ascent produced
-32 level USD files and 1,737 referenced mesh/material USD files (~198 MB); the stage loaded in 56.5 s, saved, and a
-separate reload found one stage actor at `OPENED_AND_LOADED`. This is a USD stage, not a static-mesh/collision bake.
+Maps now have two Unreal paths. The USD path exports the CUE4Parse world plus a manifest, and `unreal/import_map.py`
+creates a level with a native `UsdStageActor` (USDImporter plugin required). Ascent produced 32 level USD files and
+1,737 referenced mesh/material USD files (~198 MB); the stage loaded in 56.5 s, saved, and a separate reload found one
+stage actor at `OPENED_AND_LOADED`.
+
+The native path (`UnrealMapExport` + `unreal/import_map_native.py`) records the source sub-levels, actors/components,
+world transforms, ISM instances, lights and override materials, exports one glTF per unique mesh and builds a real
+level of native actors. Art_Def validation: 693 source actors → 354 static + 1,194 flattened ISM instances = 1,548
+`StaticMeshActor`s after a separate reload; 339 mesh assets, 7 LODs, 401 materials converted (0 failed), 35 override
+instances, 362 override assignments (0 missing), 344 box-collision meshes, 0 errors. Limits: ISM flattened (Python-created
+ISM components do not persist), box collision only, landscapes/gameplay actors/level streaming metadata-only.
 
 Both destinations now use the shared `SceneManifest` builder. Blender scene sends write `Exports/Blender/<scene>/scene.json`
 plus a manifest with parts/materials/`AnimationSteps`/`AnimationSources` and the PSA list; Unreal adds glTF/FBX and

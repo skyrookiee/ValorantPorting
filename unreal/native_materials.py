@@ -41,6 +41,18 @@ BLENDS = {
 }
 
 
+def blend_family(blend):
+    """Map source blend-mode names to the four portable master families."""
+    value = (blend or "").lower()
+    if "additive" in value:
+        return "Additive"
+    if "masked" in value:
+        return "Masked"
+    if "translucent" in value or "transmittance" in value:
+        return "Translucent"
+    return "Opaque"
+
+
 def _master_name(blend, two_sided):
     base, _ = BLENDS[blend]
     return base + ("_DS" if two_sided else "")
@@ -319,6 +331,24 @@ def rebuild(manifest, roots):
                 name = switch.partition("=")[0]
                 if name:
                     switch_names.add(name)
+    for material in (manifest.get("Map") or {}).get("OverrideMaterials") or []:
+        for switch in material.get("Switches") or []:
+            name = switch.partition("=")[0]
+            if name:
+                switch_names.add(name)
+    # Interchange also creates glTF switches (bHasBaseColorTexture, ...) on the imported instances. The portable
+    # master must declare them too, otherwise every map instance would keep its Interchange parent because those
+    # overrides are "missing" from the master.
+    seen_switch_assets = set()
+    for root in roots:
+        for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True):
+            if path in seen_switch_assets:
+                continue
+            seen_switch_assets.add(path)
+            asset = unreal.EditorAssetLibrary.load_asset(path)
+            if isinstance(asset, unreal.MaterialInstanceConstant):
+                for name in unreal.MaterialEditingLibrary.get_static_switch_parameter_names(asset):
+                    switch_names.add(str(name))
     switch_names = sorted(switch_names)
     converted, failed = 0, 0
     seen = set()
@@ -348,8 +378,7 @@ def rebuild(manifest, roots):
                 # Not a material this manifest knows about: leave its existing parent alone.
                 unreal.log("VP_MATERIAL_SKIP_UNKNOWN " + instance.get_name() + " parent=" + old_name)
                 continue
-            if blend not in BLENDS:
-                blend = "Opaque"
+            blend = blend_family(blend)
             two_sided = "_DS" in old_name
             key = (blend, two_sided)
             if key not in masters:

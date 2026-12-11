@@ -611,15 +611,8 @@ def create_sockets(manifest, root):
     return created
 
 
-def main():
-    manifest_path = command_line_value("Manifest")
-    if not manifest_path or not os.path.exists(manifest_path):
-        raise RuntimeError("Pass -Manifest=<path to .manifest.json>")
-
-    with open(manifest_path, encoding="utf-8") as file:
-        manifest = json.load(file)
-
-    root = "/Game/ValorantPorting/" + safe_name(manifest.get("Name"))
+def import_gltf_meshes(manifest, root):
+    """Import every .glb in Files.gltf into its GltfDestinations folder."""
     destinations = manifest.get("GltfDestinations", {})
     imported = []
     for glb in manifest.get("Files", {}).get("gltf", []):
@@ -638,7 +631,19 @@ def main():
         paths = [str(path) for path in task.imported_object_paths]
         imported.extend(paths)
         unreal.log("VP_IMPORTED " + glb + " -> " + ", ".join(paths))
+    return imported
 
+
+def main():
+    manifest_path = command_line_value("Manifest")
+    if not manifest_path or not os.path.exists(manifest_path):
+        raise RuntimeError("Pass -Manifest=<path to .manifest.json>")
+
+    with open(manifest_path, encoding="utf-8") as file:
+        manifest = json.load(file)
+
+    root = "/Game/ValorantPorting/" + safe_name(manifest.get("Name"))
+    imported = import_gltf_meshes(manifest, root)
     lods = assemble_lods(manifest, root)
     sockets = create_sockets(manifest, root)
     audio = import_audio(manifest, root)
@@ -652,7 +657,7 @@ def main():
         unreal.log_error("VP_ANIMATION_FAILED " + failure)
     metadata = rebuild_animation_metadata(manifest, animations, root)
     effects = log_effects(manifest)
-    material_roots = list(dict.fromkeys(list(destinations.values()) + [root]))
+    material_roots = list(dict.fromkeys(list(manifest.get("GltfDestinations", {}).values()) + [root]))
     native = native_materials.rebuild(manifest, material_roots)
     materials = log_materials(material_roots)
 
@@ -675,4 +680,5 @@ def main():
     }))
 
 
-main()
+if __name__ == "__main__":
+    main()
