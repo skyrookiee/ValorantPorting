@@ -523,9 +523,13 @@ public sealed class ExportManifest
             lines.Add("| Lights | " + map.LightComponents + " |");
             lines.Add("| Skeletal components | " + map.SkeletalMeshComponents + " |");
             lines.Add("| Override materials | " + map.OverrideMaterials.Count + " |");
-            lines.Add("| Source collision meshes | " + Parts.Count(part => part.Collision.Count > 0) + " |");
+            lines.Add("| Source collision meshes | " + Parts.Where(part => part.Collision.Count > 0)
+                .Select(part => part.SourceMeshPath).Where(path => !string.IsNullOrWhiteSpace(path))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count() + " |");
             lines.Add("| Source collision elements | " + Parts.Sum(part => part.Collision.Count) + " |");
-            lines.Add("| Complex-collision meshes | " + Parts.Count(part => part.ComplexCollision) + " |");
+            lines.Add("| Complex-collision meshes | " + Parts.Where(part => part.ComplexCollision)
+                .Select(part => part.SourceMeshPath).Where(path => !string.IsNullOrWhiteSpace(path))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count() + " |");
         }
         lines.Add("");
         lines.Add("## Files");
@@ -569,10 +573,16 @@ public sealed class ExportManifest
                 notes.Add("Map ISM: source instances are preserved; import_map_native uses native ISM components when " +
                           "the ValorantPortingEditor plugin is built, otherwise it flattens them to StaticMeshActors " +
                           "because Python-created ISM components are not serialized by UE 5.8.");
-            var collisionMeshes = Parts.Count(part => part.Collision.Count > 0);
+            var collisionMeshes = Parts.Where(part => part.Collision.Count > 0)
+                .Select(part => part.SourceMeshPath).Where(path => !string.IsNullOrWhiteSpace(path))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count();
             var collisionElements = Parts.Sum(part => part.Collision.Count);
-            var complexMeshes = Parts.Count(part => part.ComplexCollision);
-            var boxMeshes = Parts.Count(part => part.Collision.Count == 0 && !part.ComplexCollision);
+            var complexMeshes = Parts.Where(part => part.ComplexCollision)
+                .Select(part => part.SourceMeshPath).Where(path => !string.IsNullOrWhiteSpace(path))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            var boxMeshes = Parts.Where(part => part.Collision.Count == 0 && !part.ComplexCollision)
+                .Select(part => part.SourceMeshPath).Where(path => !string.IsNullOrWhiteSpace(path))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count();
             if (collisionMeshes > 0 || complexMeshes > 0)
                 notes.Add("Map collision: source simple-collision AggGeom is preserved for " + collisionMeshes +
                           " meshes (" + collisionElements + " elements) and exported as GLB hulls. " +
