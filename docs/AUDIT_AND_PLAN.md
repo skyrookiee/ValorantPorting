@@ -1,4 +1,8 @@
-# ValorantPorting — audit and remediation plan
+# ValorantPorting - audit and remediation plan
+
+> **Historical document.** The current-state audit is
+> [PLATFORM_AUDIT_2026-12-12.md](PLATFORM_AUDIT_2026-12-12.md). This page is kept for history; statements such as
+> "Unreal is sender-only" predate the native Unreal map/material/animation work.
 
 Date: 2026-12-10  
 Scope: repository/forks, game-data pipeline (AES + mappings), Blender agent/gun animation pipeline, C# app quality and release process.

@@ -116,7 +116,7 @@ public static class MapExport
     }
 
     // When the installed game files last changed (newest archive); null if unknown, which disables texture reuse.
-    internal static DateTime? LastGameUpdate()
+    public static DateTime? LastGameUpdate()
     {
         try
         {

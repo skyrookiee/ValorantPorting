@@ -1,0 +1,577 @@
+# Platform audit and modernization baseline
+
+Date: 2026-12-12  
+Baseline: `a1bf415` (`docs: count collision coverage by unique source mesh`)  
+Fork: `skyrvkh/ValorantPorting`; upstream: `barboncino2901/ValorantPorting` at `40405bc` (`1.17.0`)  
+Scope: repository, build/release, discovery, extraction, Blender/Unreal reconstruction, validation, performance,
+security, documentation and technical debt.
+
+This report is deliberately evidence-first. It distinguishes what was measured in this audit from what was
+validated in earlier export runs and recorded in the repository. It does not claim 1:1 fidelity where the pipeline
+still declares an approximation.
+
+## 1. Executive summary
+
+The fork is a working, unusually capable extraction pipeline: it has a destination-neutral manifest, a Blender
+importer, a native Unreal map path, source collision, ISM instances, montage sections/slots, material reconstruction
+and per-export fidelity reports. Earlier validation covered 1,443 skins, 2,746 levels, 2,997 chromas and 7,186
+exports with zero failures, and a full Ascent native map with 3,965 actors and 6,136 ISM instances.
+
+The main risks are not missing basic functionality; they are **platform risks**:
+
+1. **Known vulnerable dependencies** are still shipped (DotNetZip high, ImageSharp high/moderate transitive,
+   RestSharp moderate).
+2. **The in-app updater was hardcoded to the upstream fork's release repository**, not this fork's release channel.
+   This audit makes the repository a build-time setting and points it at `skyrvkh/ValorantPorting`.
+3. **There was no automated build/test gate**. A CI workflow and a dependency-free harness selftest were added.
+4. **Discovery is still mostly path-, UI- or external-name-driven**. The pak contains 292,356 `.uasset` packages and
+   927 `.umap` files; the app does not maintain a general package/dependency index. A persistent `AssetIndex` and a
+   `graph` diagnostic were added as the foundation for dependency-driven discovery and export planning.
+5. **Fidelity gaps remain explicit**: cooked PhysX trimeshes, per-segment montage layout, native level streaming,
+   Niagara/VFX reconstruction, landscapes/shapes/gameplay actors and native sound cues.
+
+The fork is therefore best described as **production-capable for the validated Blender/Unreal paths, but not yet a
+fully destination-independent platform**: the shared contract exists, while discovery, planning and several
+reconstruction adapters are still coupled to specific paths and destination scripts.
+
+## 2. Repository and upstream divergence
+
+| Item | Value | Evidence |
+|---|---|---|
+| HEAD | `a1bf415` | `git log -1` |
+| Upstream | `40405bc` (`1.17.0`) | `git log upstream/master` |
+| Local version | `1.17.1` | `ValorantPorting.csproj` |
+| Commits ahead of upstream | 121 | `git log --oneline upstream/master..HEAD` |
+| Upstream commits missing locally | 0 | `git rev-list --count HEAD..upstream/master` |
+| Diff size | 117 files, +17,663 / -336 | `git diff --stat upstream/master..HEAD` |
+| Origin | `https://github.com/skyrvkh/ValorantPorting.git` | `git remote -v` |
+| Upstream remote | `https://github.com/barboncino2901/ValorantPorting.git` | `git remote -v` |
+
+The fork adds substantial destination work: native Unreal map export, source collision, native ISM, montage
+sections/slots, fidelity reports, material reconstruction, LOD/socket persistence, audio attenuation, VFX metadata
+and the optional `ValorantPortingEditor` plugin. Upstream has no commits that are absent locally, so the fork is a
+strict superset at this baseline. The risk is future merge conflicts in the heavily modified
+`ValorantPorting/Export/`, `unreal/` and `tests/export/` areas, not a current divergence.
+
+## 3. Architecture
+
+```text
+CUE4Parse provider (paks, mappings, AES)
+        |
+        v
+AssetCatalog / AnimationCatalog / AbilityResolver / Map catalog
+        |
+        v
+ExportData (parts, materials, textures, sockets, attachments, effects)
+        |
+        v
+ExportManifest (destination-neutral contract, fidelity report)
+        |
+        +--> Blender: PSK/PSA + scene JSON + add-on importer
+        |
+        +--> Unreal: glTF/FBX + native PBR materials + import_manifest.py
+        |
+        +--> Unreal native map: actor/component manifest + import_map_native.py
+        |
+        +--> Optional C++ plugin: collision hulls, persistent ISM, montage sections/slots
+```
+
+Strengths:
+
+- One manifest contract is shared by both destinations; destination-specific fields are additive.
+- Every export writes `<name>.fidelity.md` with coverage, missing/unsupported items and declared approximations.
+- The native map path uses source actor/component data rather than reconstructing from the USD visual reference.
+- The optional C++ plugin is the correct escape hatch for UE 5.8 Python API gaps.
+
+Structural weaknesses:
+
+- `MainViewModel` is a large WPF view model with static `AppVM` access and UI-driven loading.
+- Discovery rules are spread across `AssetCatalog`, `AnimationCatalog`, `AbilityResolver`, `MainViewModel.LoadMaps`,
+  `FinisherExport` and path scans; there is no single package/dependency index used by the app.
+- Export code is destination-aware in several places even though the manifest is destination-neutral.
+- The diagnostic harness is outside the solution and hardcoded to one machine's paths before this audit.
+
+## 4. Inventory and discovery
+
+Measured with `GoldExport.exe inventory` (3.4 s; 456–592 MB peak across runs, depending on GC):
+
+| Category | Count | Notes |
+|---|---:|---|
+| Registry entries (`AssetDataBuffers`) | 40,787 | Raw asset-registry records |
+| `.uasset` packages | 292,356 | Full provider file list |
+| `.umap` packages | 927 | Map packages |
+| Characters (normalized, playable) | 30 | `CharacterDataAsset`, templates excluded |
+| Weapon skins (normalized) | 1,443 | `EquippableSkinDataAsset` |
+| Weapon families | 20 | `Guns/<category>/<gun>` grouping |
+| Gun buddies / charms (normalized) | 929 | `EquippableCharmDataAsset` |
+| `MapDataAsset` (normalized) | 28 | Pak-side map data assets |
+| `Map` primary type | 927 | One per map package |
+| Registry `AnimSequence` entries | 0 | Registry is empty for animations in this build |
+| Animation packages (path scan + finisher rule) | 22,823 | `AnimationCatalog.Build` input |
+
+### 4.1 Registry duplication is real and material
+
+The registry contains both the generated class (`Foo.Foo_C`) and the object it was generated for (`Foo.Foo`) for
+most primary assets. Raw vs normalized counts:
+
+| Primary type | Raw | Normalized | Ratio |
+|---|---:|---:|---:|
+| `CharacterDataAsset` | 64 | 32 | 2.0x |
+| `EquippableSkinDataAsset` | 2,886 | 1,443 | 2.0x |
+| `EquippableCharmDataAsset` | 1,858 | 929 | 2.0x |
+| `MapDataAsset` | 56 | 28 | 2.0x |
+
+Before this audit, `census` used raw registry paths, reported 2,886 skins and could not derive the weapon family
+(`unknown` for all rows). It now uses `AssetCatalog.NormalizeObjectPath` and `AssetCatalog.WeaponFamilies`, so the
+audited count is 1,443 skins and 20 families. This was a **reporting bug, not an export bug** — the export audit
+already normalized through `AssetCatalog.WeaponSkins` — but it shows why a single normalization rule is required.
+
+### 4.2 Discovery gaps
+
+- Animations are found by a path scan for `/anim` plus a finisher regex because the shipped registry has zero
+  `AnimSequence` entries. This is complete today but fragile: a future path rename or a partial registry changes the
+  result.
+- Maps are listed from `ValorantNames.Maps` (valorant-api.com) and then required to exist at an exact `.umap` path.
+  The pak has 927 map packages and 28 `MapDataAsset`s; a map that is present in the pak but absent from the external
+  name list was previously invisible. `AssetCatalog.MapWorlds` now derives 27 world candidates from the 28
+  `MapDataAsset`s, of which 20 have a matching `.umap`; `LoadMaps` unions them as an offline/patch-lag fallback.
+- Abilities use folder/name heuristics in `AbilityResolver`; there is no dependency graph deciding which models,
+  animations and effects belong to an ability.
+- `AssetIndex` was added in this audit and now caches package headers for diagnostics, but the app's catalogs do not
+  consume it yet.
+
+## 5. Dependency graph evidence
+
+`GoldExport.exe graph 0 "Characters/Wushu"` builds a package graph from exports, imports, soft paths and cooked
+depends data. Results for the Wushu character folder:
+
+| Metric | Value |
+|---|---:|
+| Candidate packages | 694 |
+| Scanned packages | 694 |
+| Failed packages | 0 |
+| Exports / imports | 7,648 / 15,346 |
+| Assets (top-level exports) | 849 |
+| Dependency edges | 4,955 |
+| Missing packages | 33 (all `/Engine`, 715 references) |
+| Missing project packages | 0 |
+| Cycles | 5 |
+| Top asset classes | 190 `AnimSequence`, 147 `BlueprintGeneratedClass`, 84 `MaterialInstanceConstant`, 80 `AnimMontage`, 44 `Texture2D`, 41 `ParticleSystem`, 39 `Material`, 21 `StaticMesh`, 7 `SkeletalMesh` |
+
+The five cycles are genuine Blueprint/gameplay cycles, for example:
+
+```text
+Ability_Wushu_Passive_Glide -> ForceModule_Wushu_Glide -> Ability_Wushu_Passive_Glide
+Ability_Wushu_X_Dagger_Production -> Comp_FXC_Wushu_X_DaggerThrowBurst -> Ability_Wushu_X_Dagger_Production
+```
+
+This is why a naive recursive dependency walk is unsafe: any export planner must use a visited set and report
+cycles rather than recursing forever. The graph also shows that project dependencies are complete for this character
+(0 missing `/Game` packages); the only unresolved references are engine content that is not mounted in the pak.
+
+### 5.1 Persistent index and cache
+
+`AssetIndex` caches each package's header by normalized package path and file size. The cache stamp includes the
+schema, app version, newest pak timestamp and provider file count. Measured for the 694 Wushu packages:
+
+| Run | Time | Peak memory | Cache |
+|---|---:|---:|---|
+| Cold (build index) | 4.93 s | 640.9 MB | 0 hits / 694 misses |
+| Warm (reuse index) | 3.44–3.51 s | 498–501 MB | 694 hits / 0 misses |
+
+This is the first foundation for an export planner: a full 292,356-package scan is not acceptable interactively, but
+a filtered or closure-driven scan can be cached and reused. The index is currently only used by the diagnostic
+harness; wiring it into the app's catalogs is a P0 follow-up.
+
+## 6. Extraction and fidelity status
+
+### 6.1 What is validated
+
+The `coverage` diagnostic parses exported manifests and checks that every file they reference exists. Over the 20
+manifests currently in the audit export folder it reported 20 parsed / 0 failed, 3,111 referenced files with **0
+unresolved**, 1,261 parts, 1,822 materials, 4,511 textures, 14 animation clips, 16 animation steps, 2 sounds, 16
+effects, 3,987 map actors, 6,136 instances, 514 collision meshes / 552 elements and 206 explicitly unsupported items.
+This is a sample of the export set, not the full 7,186-export run.
+
+These numbers come from earlier validated runs recorded in the repository and the conversation baseline, not from a
+new full export in this audit:
+
+| Area | Result |
+|---|---|
+| Weapon skins / levels / chromas | 1,443 skins, 2,746 levels, 2,997 chromas, 7,186 exports, 0 failures |
+| Full Ascent native map | 3,965 actors: 2,203 static + 1,612 native ISM + 2 skeletal + 148 lights; 6,136 instances; 0 flattened |
+| Source collision | 514 meshes / 552 hulls applied, 0 failures; 663 complex-as-simple; 11 placed meshes box-only |
+| Reload verification | 1,188 collision meshes, 563 simple shapes, 663 complex-as-simple, 0 missing; 1,598 materials, 1,228 overrides, 0 missing |
+| Wushu montage | 2 sections (`Default`, `Loop`), `DefaultSlot`; 2 notifies; `sections_metadata_only=0`; persisted on reload |
+| Full export size | 10,805 files / 0.94 GB, including 552 collision GLBs |
+
+### 6.2 Declared approximations / gaps
+
+- **VFX**: source spawn/module data is preserved in the manifest, but there is no Niagara/Cascade reconstruction.
+- **Native level streaming**: not implemented; the native map is a single reconstructed level.
+- **Cooked PhysX trimesh**: not decoded. Meshes without simple `AggGeom` use the render mesh as complex-as-simple
+  collision; the remaining 11 placed meshes use boxes.
+- **Montage layout**: section names/next links/times and slot names are native, but per-segment layout remains
+  metadata-only because the native montage uses the composed clip.
+- **Materials**: portable PBR masters preserve textures, parameters and static-switch values, but the original
+  Valorant material graph and switch branches are not recovered.
+- **Landscapes / shapes / gameplay actors**: not reconstructed as native Unreal actors.
+- **Sound cues**: Wwise attenuation and WAVs are preserved; native SoundCue/MetaSound graphs are not rebuilt.
+- **LODs**: higher LODs are a native chain; source LODs omitted by the glTF writer are reported rather than
+  fabricated.
+- **Additive clips**: self-base additive composition is experimental pending an authorized visual reference.
+
+The fidelity reports are the correct place for these statements; the audit's concern is that the README/plan must
+not imply 1:1 parity where the reports still declare an approximation.
+
+## 7. Build, test and release
+
+### 7.1 Build
+
+| Item | Result |
+|---|---|
+| Solution build | `dotnet build ValorantPorting.sln -c Release`, 0 errors, 6.29 s |
+| App project warnings | 614 warning lines: 294 `CS8618`, 122 `CS8600`, 30 `CS8602`, 26 `CS8604`, 20 `CS8625`, 20 `NU1903`, 16 `CS0649`, 12 `NU1902`, 12 `CS8601`, 12 `CS8603`, 12 `CS0108`, 10 `CS0618`, plus smaller groups |
+| Native note | `CUE4Parse-Natives` build prints `cmake` not found and continues; the NuGet package still supplies the native decompressor used by the app |
+| Harness | Builds separately; `GoldExport.exe selftest` passes 11/11 |
+
+The 614 warnings are not just noise: `CS8618`/`CS8600`/`CS8602` indicate nullability assumptions in a codebase that
+loads optional game data, and `CS0649` indicates fields that are never assigned. There is no warnings-as-errors gate.
+
+### 7.2 Tests
+
+- There is no unit-test project in `ValorantPorting.sln`; the solution contains only the app and the CUE4Parse
+  projects.
+- `tests/blender/` contains valuable headless Blender regressions (action persistence, event markers, LODs, material
+  switches, scene animation, scene reuse, sockets), but they are manual and require a Blender install plus exported
+  fixtures.
+- `tests/export/` is a diagnostic harness, not a test runner; it hardcoded one machine's pak and output paths before
+  this audit.
+- The new `selftest` covers class/package path normalization, map-world derivation, safe file names and the
+  manifest/fidelity contract without paks. It is intentionally small; it is a smoke test, not a replacement for export
+  regressions.
+
+### 7.3 Release
+
+- `.github/workflows` previously contained only the manual release workflow: checkout, restore, download pinned
+  vgmstream/usmapgen, publish single-file exe, zip add-on, release.
+- It did not build the diagnostic harness, run any test, or check dependency advisories.
+- The in-app updater downloaded `ValorantPorting.exe` from `barboncino2901/ValorantPorting` regardless of the fork
+  that built the app. This audit makes the repository a build-time `AssemblyMetadata` value
+  (`UpdateRepository=skyrvkh/ValorantPorting`) with a fallback to the historical upstream repository.
+- The updater verifies GitHub's SHA-256 digest when the release provides one; older releases without a digest would
+  be installed without a checksum. Requiring a digest is a recommended hardening step.
+
+## 8. Performance and resource baseline
+
+| Measurement | Result | Command |
+|---|---:|---|
+| Solution build | 6.29 s | `dotnet build ValorantPorting.sln -c Release` |
+| Inventory | 3.36–3.51 s, 456–592 MB peak | `GoldExport.exe inventory` |
+| Census (1,443 CDOs) | 4.69–4.74 s, 488–492 MB peak | `GoldExport.exe census` |
+| Graph, cold | 4.93 s, 640.9 MB peak | `GoldExport.exe graph 0 "Characters/Wushu"` |
+| Graph, warm | 3.44–3.51 s, 498–501 MB peak | same, second run |
+| Full provider | 292,356 `.uasset`, 927 `.umap` | `inventory` |
+| Full export (prior) | 10,805 files / 0.94 GB | full Ascent run |
+
+The app's README claims ~0.6 GB memory instead of ~5 GB; the measured 592 MB baseline is consistent. The risk is not
+steady-state memory; it is repeated package loading during discovery and export, and the absence of a benchmark
+suite that would catch regressions in these numbers.
+
+## 9. Security and supply chain
+
+### 9.1 Known vulnerable packages
+
+`dotnet list ValorantPorting/ValorantPorting.csproj package --vulnerable --include-transitive`:
+
+| Package | Resolved | Severity | Advisory |
+|---|---:|---|---|
+| DotNetZip | 1.16.0 | High | GHSA-xhg6-9j5j-w4vf |
+| RestSharp | 108.0.3-alpha.0.5 | Moderate | GHSA-4rr6-2v9v-wcpc |
+| SixLabors.ImageSharp | 3.1.12 (transitive) | High / Moderate | GHSA-v76p-62qx-wwq2, GHSA-j3p4-wp97-rph4, GHSA-j9gm-c75j-xc9q, GHSA-jjfr-hcj7-qf5w, GHSA-gwg2-r3hj-4w44, GHSA-wmxv-xphr-5c9g |
+
+Relevance:
+
+- DotNetZip is used by `CustomFileProvider` to open user-selected ZIP/PNG containers.
+- RestSharp is used by the API endpoint layer.
+- ImageSharp is used transitively by CUE4Parse-Conversion for texture encoding/decoding.
+
+Exploitability depends on whether an attacker can supply the archive/image/API response, but a desktop tool that
+opens user files should treat these as actionable. Upgrading DotNetZip/RestSharp and moving ImageSharp through a
+CUE4Parse update are the direct fixes; a CI advisory gate should prevent regressions.
+
+### 9.2 Download and update paths
+
+- Release workflow downloads vgmstream and usmapgen with pinned SHA-256 checks. Good.
+- Oodle DLL download goes through CUE4Parse's helper without a project-specific checksum. It is a known-good GitHub
+  source, but pinning/verifying would be stronger.
+- The updater checks GitHub's digest when present, then swaps the running executable. Code signing is not used.
+- `SafeName` is applied to export folder/file names; the game-derived paths themselves are trusted inputs. No
+  traversal issue was found in the audited export paths.
+
+## 10. Findings
+
+Severity: **High** = can break trust, safety or a primary workflow; **Medium** = correctness/maintainability risk;
+**Low** = cleanup.
+
+### F-01 — High — Known vulnerable dependencies
+
+- **Subsystem:** build/release, archive/image/API input.
+- **Evidence:** `dotnet list ... --vulnerable --include-transitive` output above; package references in
+  `ValorantPorting.csproj`.
+- **Root cause:** stale direct pins and a transitive ImageSharp version inherited from CUE4Parse-Conversion.
+- **Impact:** a malicious ZIP/image/API response could trigger a known vulnerability; release builds currently ship
+  the advisories.
+- **Recommendation:** replace/upgrade DotNetZip, upgrade RestSharp, move ImageSharp with a CUE4Parse update, and add a
+  CI advisory check.
+- **Complexity:** M.
+- **Dependencies:** CUE4Parse/CUE4Parse-Conversion compatibility; texture and archive regression tests.
+- **Validation:** `dotnet list package --vulnerable` clean; `selftest`; export a skin with textures and a custom ZIP.
+- **Status:** open.
+
+### F-02 — High — Updater release channel was hardcoded to upstream
+
+- **Subsystem:** release/update.
+- **Evidence:** `UpdateService.Repository` was `barboncino2901/ValorantPorting`; origin is `skyrvkh/ValorantPorting`.
+- **Root cause:** the updater was inherited from the upstream fork and never parameterized.
+- **Impact:** this fork's releases would not be discovered; users could be moved to a different fork's binary.
+- **Recommendation:** make the repository a build-time setting; point it at the fork's release channel; require a
+  SHA-256 digest for every downloaded asset.
+- **Complexity:** S.
+- **Dependencies:** release workflow/tag ownership.
+- **Validation:** inspect the built assembly metadata; dry-run `FindNewerReleaseAsync` against the configured repo.
+- **Status:** **mitigated in this audit** (`AssemblyMetadata UpdateRepository=skyrvkh/ValorantPorting`; fallback kept).
+
+### F-03 — High — No automated regression gate
+
+- **Subsystem:** build/test/release.
+- **Evidence:** solution has no test project; release workflow had no test step; Blender tests are manual.
+- **Root cause:** the project grew as a desktop tool with ad-hoc diagnostic harnesses.
+- **Impact:** regressions in 17k C# lines and 15.7k Python lines can reach a release unnoticed.
+- **Recommendation:** keep the new CI build + `selftest` + Python syntax gate; add a small xUnit project for
+  catalog/manifest/index rules; schedule the Blender headless tests on a machine with Blender and fixtures.
+- **Complexity:** M.
+- **Dependencies:** CI runner with Blender; fixtures.
+- **Validation:** CI green on push/PR; a deliberately broken normalization test fails.
+- **Status:** **partially mitigated** (`.github/workflows/ci.yml` and `selftest` added).
+
+### F-04 — High — Discovery is not dependency-driven
+
+- **Subsystem:** asset discovery/export planning.
+- **Evidence:** 292,356 packages; `AnimationCatalog` path scan; `MainViewModel.LoadMaps` external-name + exact path;
+  `AbilityResolver` folder heuristics; no app-level package index.
+- **Root cause:** incremental growth around UI tabs; registry and path scans were sufficient for the first use cases.
+- **Impact:** hidden assets, slow scans, fragile behavior after game patches, no way to answer "what will this export
+  actually contain?" before running it.
+- **Recommendation:** wire `AssetIndex` into catalogs; add a dependency-closure export planner; use registry map
+  assets as a fallback; report cycles and missing project dependencies.
+- **Complexity:** L.
+- **Dependencies:** `AssetIndex`, catalog normalization, export manifest.
+- **Validation:** inventory/coverage counts match; planner closure for Wushu includes all 849 assets and reports 0
+  missing project packages; no cycles cause hangs.
+- **Status:** **foundation added** (`AssetIndex`, `inventory`, `graph`), app wiring open.
+
+### F-05 — High — Remaining fidelity gaps are real
+
+- **Subsystem:** Unreal reconstruction, VFX, animation, collision.
+- **Evidence:** fidelity reports and prior validation; sections 6.2 above.
+- **Root cause:** cooked PhysX/Niagara/streaming formats and UE Python API limits; some data is metadata-only by
+  design.
+- **Impact:** exports are high-fidelity but not 1:1; users must read the fidelity report.
+- **Recommendation:** prioritize per-segment montage layout, native level streaming, Niagara adapter, PhysX trimesh
+  decoding and landscape/shape actors; keep the approximation declarations.
+- **Complexity:** L (each item is a project).
+- **Dependencies:** CUE4Parse decoders, UE plugin, visual references.
+- **Validation:** numeric reload checks plus visual comparison per item.
+- **Status:** open.
+
+### F-06 — Medium — Registry duplication caused misleading inventory
+
+- **Subsystem:** catalogs/audits.
+- **Evidence:** 2,886 raw skins vs 1,443 normalized; 1,858 charms vs 929; 64 characters vs 32; 56 `MapDataAsset` vs
+  28; census reported `unknown` families before the fix.
+- **Root cause:** registry contains both `Foo.Foo` and `Foo.Foo_C`; census bypassed `AssetCatalog`.
+- **Impact:** double loading, misleading counts, potential duplicate UI entries if raw paths are used.
+- **Recommendation:** use `AssetCatalog.NormalizeObjectPath`/`NormalizedPrimaryAssets` everywhere; add a regression
+  check for raw-vs-unique counts.
+- **Complexity:** S.
+- **Dependencies:** none.
+- **Validation:** `inventory` reports the normalized counts; census reports 1,443 skins and 20 families.
+- **Status:** **resolved for audited catalogs**.
+
+### F-07 — Medium — Map discovery depends on external names and exact paths
+
+- **Subsystem:** map catalog/UI.
+- **Evidence:** `MainViewModel.LoadMaps` waits for `ValorantNames.Maps`, then checks
+  `ShooterGame/Content/<MapUrl>.umap`; pak has 927 map packages and 28 `MapDataAsset`s.
+- **Root cause:** display names come from valorant-api.com; the pak-side map assets are not used as a fallback.
+- **Impact:** a new/renamed map could be present but invisible; offline name failures hid maps.
+- **Recommendation:** union the external list with `MapDataAsset`/`Map` registry paths, derive a fallback display name
+  from the asset/world, and cache the result.
+- **Complexity:** M.
+- **Dependencies:** `AssetCatalog.MapAssets`, world/package inspection.
+- **Validation:** `MapWorlds` yields 27 candidates / 20 existing `.umap` packages; the Maps tab keeps the external
+  names when available and still lists the fallback when offline.
+- **Status:** **partially mitigated** (`AssetCatalog.MapWorlds` + `LoadMaps` union added).
+
+### F-08 — Medium — Nullability and warning debt
+
+- **Subsystem:** app code quality.
+- **Evidence:** 614 warning lines, dominated by `CS8618` (294), `CS8600` (122), `CS8602` (30), `CS8604` (26),
+  `CS8625` (20); 20 `NU1903` + 12 `NU1902` advisory lines.
+- **Root cause:** nullable enabled without a cleanup pass; optional game data is treated as non-null in many places.
+- **Impact:** latent null-reference crashes on unusual assets; noisy builds hide new warnings.
+- **Recommendation:** enable warnings-as-errors for new code, fix `CS8618` in models first, then `CS8600/CS8602` in
+  export paths; keep advisory warnings visible.
+- **Complexity:** M.
+- **Dependencies:** none.
+- **Validation:** warning count trend; no new warnings in CI.
+- **Status:** open.
+
+### F-09 — Medium — Audit documentation is stale
+
+- **Subsystem:** docs/decision-making.
+- **Evidence:** `docs/AUDIT_AND_PLAN.md` still describes Unreal as "sender only, no `.uplugin`/`.uproject`"; the
+  repository now has `unreal/ValorantPortingEditor` and native map export.
+- **Root cause:** docs were written before the Unreal work and not superseded.
+- **Impact:** contributors and users make decisions from outdated claims.
+- **Recommendation:** add a superseded banner pointing to this report; keep the historical docs but mark their scope.
+- **Complexity:** S.
+- **Dependencies:** none.
+- **Validation:** docs link check; README/plan claims match the fidelity reports.
+- **Status:** **this report supersedes the current-state sections**; old docs still need banners.
+
+### F-10 — Medium — Index cache is diagnostic-only and coarsely invalidated
+
+- **Subsystem:** discovery/performance.
+- **Evidence:** `AssetIndex` is used by the harness `graph` command; stamp is schema + app version + newest pak
+  timestamp + provider file count; per-package reuse checks file size only.
+- **Root cause:** first incremental step; app catalogs still use their original scans.
+- **Impact:** no app-level speedup yet; a patch that changes a package without changing its size could reuse a stale
+  record.
+- **Recommendation:** wire the index into catalogs/planner; include pak manifest/version and a content hash or
+  per-file timestamp in the stamp; expose cache stats.
+- **Complexity:** M.
+- **Dependencies:** `AssetIndex`.
+- **Validation:** warm/cold graph timings; forced game-update invalidation; stale-size synthetic test.
+- **Status:** open (foundation added).
+
+### F-11 — Low — Melee skins are outside `WeaponFamilies`
+
+- **Subsystem:** audit grouping.
+- **Evidence:** 180 of 1,443 skins are under `/Equippables/Melee/` and report family `unknown`; `WeaponFamilies` only
+  parses `Guns/<category>/<gun>`.
+- **Root cause:** the family grouping was written for guns.
+- **Impact:** audit reports under-group melee; the UI uses a separate external gun list, so this is not currently a
+  missing-tab bug.
+- **Recommendation:** add a `Melee` family or a separate melee catalog; keep the UI's external list as the display
+  source until the registry fallback lands.
+- **Complexity:** S.
+- **Dependencies:** none.
+- **Validation:** `inventory`/census report 180 melee skins in a named family, total remains 1,443.
+- **Status:** open.
+
+### F-12 — Low — Harness paths were machine-specific
+
+- **Subsystem:** diagnostics/reproducibility.
+- **Evidence:** `tests/export/Program.cs` hardcoded `C:\Users\WH04M1\...` and `F:\Riot Games\...`.
+- **Root cause:** the harness was written for one workstation.
+- **Impact:** CI/other machines cannot run it without edits.
+- **Recommendation:** use `VALORANT_PAKS` and `VALORANT_PORTING_AUDIT_OUT` with the old paths as defaults.
+- **Complexity:** S.
+- **Dependencies:** none.
+- **Validation:** `selftest` runs without paks; `inventory` honors the env vars.
+- **Status:** **resolved in this audit**.
+
+### F-13 — Low — Graph logic is duplicated in the harness
+
+- **Subsystem:** diagnostics/maintainability.
+- **Evidence:** `AssetIndex` owns package scanning; `Program.cs` still owns node/edge/cycle assembly and `GraphNode`
+  types.
+- **Root cause:** the graph command predates the index.
+- **Impact:** two places to change when dependency semantics evolve.
+- **Recommendation:** move graph/closure construction into a reusable `AssetGraph` service in the app library.
+- **Complexity:** S.
+- **Dependencies:** `AssetIndex`.
+- **Validation:** graph output is byte-identical before/after refactor.
+- **Status:** open.
+
+## 11. Prioritized roadmap
+
+### P0 — platform safety and reproducibility (this iteration)
+
+- [x] Normalize registry objects and fix census counts.
+- [x] Add `AssetIndex` with persistent header cache.
+- [x] Add `inventory`, `graph` and `coverage` diagnostics with dependency/cycle/missing-root/file-existence reporting.
+- [x] Add harness `selftest` and env-configurable paths.
+- [x] Add CI build + selftest + Python syntax workflow.
+- [x] Make the updater release repository a build-time setting.
+- [ ] Upgrade/replace vulnerable dependencies and make the advisory check blocking.
+- [ ] Add superseded banners to stale audit docs and refresh README/plan claims.
+- [x] Add a pak-side map fallback (`AssetCatalog.MapWorlds` + `LoadMaps` union).
+- [ ] Wire `AssetIndex` into app catalogs and the export planner.
+
+### P1 — destination-independent discovery and reconstruction
+
+- [ ] Export planner: dependency closure from a selected asset, with class counts, missing project packages, cycles
+  and estimated files before export.
+- [ ] Per-segment montage layout (native sections/slots/times).
+- [ ] Native level streaming.
+- [ ] Niagara/VFX reconstruction adapter.
+- [ ] PhysX trimesh decoding or a verified complex-collision alternative.
+- [ ] Landscape/shape/gameplay actor reconstruction.
+
+### P2 — hardening and parity
+
+- [ ] Full benchmark suite (cold/warm discovery, export time, peak memory, output size).
+- [ ] Cross-destination parity tests for meshes, materials, animations and maps.
+- [ ] Plugin build automation (MSVC/UBT) in CI or a documented reproducible container.
+- [ ] Cache versioning/invalidation tests and index compaction.
+- [ ] Code signing and mandatory update checksums.
+
+## 12. Reproduction
+
+Prerequisites: .NET 10 SDK, a local Valorant install, and the CUE4Parse submodule.
+
+```powershell
+dotnet build ValorantPorting.sln -c Release
+dotnet build tests/export/GoldExport.csproj -c Release -o ValorantPorting/bin/Release/net10.0-windows
+
+# No game files required:
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe selftest
+
+# Game files required:
+$env:VALORANT_PAKS = "F:\Riot Games\VALORANT\live\ShooterGame\Content\Paks"
+$env:VALORANT_PORTING_AUDIT_OUT = "C:\Users\<user>\AppData\Local\Temp\opencode\gold-export"
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe inventory
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe census
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe graph 0 "Characters/Wushu"
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe coverage "<export-root>"
+```
+
+Expected key outputs:
+
+```text
+INVENTORY registry=40787 packages=292356 maps=927 characters=30 skins=1443 families=20 charms=929 map_assets=28 anim_registry=0 anim_packages=22823
+GRAPH ... "CandidatePackages":694 ... "FailedPackages":0 ... "MissingProjectPackages":0 ... "Cycles":5 ...
+```
+
+The `graph` command writes `asset-index.json` (cache), `graph-<filter>.json`, `graph-<filter>.edges.tsv` and
+`graph-<filter>.cycles.txt` under the audit output folder.
+
+## 13. Appendix — current fidelity declaration
+
+The manifest report is authoritative per export. The current platform-level approximations are:
+
+- VFX: metadata-only for Unreal; Blender uses particle proxies.
+- Collision: source simple hulls where available; render-mesh complex-as-simple where only cooked collision exists;
+  box fallback for the remainder.
+- Materials: portable PBR masters, not the original Valorant graph.
+- Montages: native sections/slots/notifies, composed clip per segment; per-segment layout metadata-only.
+- Maps: native actor/component reconstruction; no native level streaming; no landscape/shape/gameplay actor rebuild.
+- Audio: WAV/attenuation preserved; native sound graphs not rebuilt.
+- LODs: native chain; omitted source LODs reported.
+- Additive animations: experimental self-base composition.
+
+Any future claim of 1:1 parity must remove the corresponding line from this list and add a numeric/visual validation
+reference to the relevant fidelity report.

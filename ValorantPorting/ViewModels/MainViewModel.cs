@@ -917,16 +917,30 @@ public partial class MainViewModel : ObservableObject
         ValorantNames.WaitUntilLoaded(TimeSpan.FromSeconds(10));
 
         var files = AppVM.CUE4ParseVM.Provider.Files;
-        var items = ValorantNames.Maps
+        var external = ValorantNames.Maps
             .Where(m => files.ContainsKey("ShooterGame/Content/" + m.MapUrl["/Game/".Length..] + ".umap"))
             .GroupBy(m => m.MapUrl).Select(g => g.First())
             .Select(m => new MapItem(m.Name, m.MapUrl, m.Description))
+            .ToList();
+
+        // The name list comes from valorant-api.com and can lag a game patch (or be unavailable offline). The pak's
+        // MapDataAsset entries are the source-side fallback: "<folder>/<Name>_PrimaryAsset" names the world at
+        // "<folder>/<Name>". Only keep worlds that actually have a .umap, so sub-level/test data does not leak in.
+        var known = new HashSet<string>(external.Select(m => m.MapUrl), StringComparer.OrdinalIgnoreCase);
+        var fallback = AssetCatalog.MapWorlds(AppVM.CUE4ParseVM.AssetDataBuffers)
+            .Where(world => !known.Contains(world) &&
+                            files.ContainsKey("ShooterGame/Content/" + world["/Game/".Length..] + ".umap"))
+            .Select(world => new MapItem(world[(world.LastIndexOf('/') + 1)..], world, "Other mode"))
+            .ToList();
+
+        var items = external.Concat(fallback)
+            .GroupBy(m => m.MapUrl, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
             .OrderBy(m => m.Details.StartsWith("Other") ? 1 : 0)
             .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         Maps = new ObservableCollection<MapItem>(items);
-        AppLog.Information($"Map list loaded: {items.Count} maps.");
+        AppLog.Information($"Map list loaded: {items.Count} maps ({fallback.Count} from pak MapDataAsset fallback).");
     }
 
     // Lists the finishers that have models (the ones made only of particles, like Ruination's, come with effects later)

@@ -2,7 +2,7 @@
 
 Run:
   blender.exe -b --factory-startup --python tests/blender/test_material_switches.py -- `
-    --scene "<scene.json>" --addon "F:\ValorantPorting\ValorantPortingBlender"
+    --scene "<scene.json>" --addon "F:/ValorantPorting/ValorantPortingBlender"
 
 The scene must contain at least one material with a non-empty `Switches` list. The add-on writes each source value as
 `material["vp_switch:<name>"]` and sets a matching numeric group input when the shader group exposes one.

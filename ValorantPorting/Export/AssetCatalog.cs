@@ -20,20 +20,65 @@ public static class AssetCatalog
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-    // Real agents only: the shared templates and the game mode's stand-in are not playable entries.
-    public static List<string> Characters(IEnumerable<FAssetData> registry) =>
-        PrimaryAssets(registry, CharacterType)
-            .Where(p => !p.Contains("/_Core/", StringComparison.OrdinalIgnoreCase) &&
-                        !p.Contains("/AbilityDraftAgent/", StringComparison.OrdinalIgnoreCase))
-            .Select(p => p.EndsWith("_C", StringComparison.OrdinalIgnoreCase) ? p[..^2] : p)
+    // The asset registry contains both the generated class ("Foo.Foo_C") and the object it was generated for
+    // ("Foo.Foo") for most primary assets. The app and the audits must treat those as one asset; otherwise counts
+    // double and the same CDO is loaded twice.
+    public static string NormalizeObjectPath(string path)
+    {
+        var dot = path.LastIndexOf('.');
+        if (dot < 0) return path;
+        var objectName = path[(dot + 1)..];
+        return objectName.EndsWith("_C", StringComparison.OrdinalIgnoreCase)
+            ? path[..(dot + 1)] + objectName[..^2]
+            : path;
+    }
+
+    public static List<string> NormalizedPrimaryAssets(IEnumerable<FAssetData> registry, string primaryType) =>
+        PrimaryAssets(registry, primaryType)
+            .Select(NormalizeObjectPath)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-    public static List<string> WeaponSkins(IEnumerable<FAssetData> registry) =>
-        PrimaryAssets(registry, WeaponSkinType)
-            .Select(p => p.EndsWith("_C", StringComparison.OrdinalIgnoreCase) ? p[..^2] : p)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+    // Real agents only: the shared templates and the game mode's stand-in are not playable entries.
+    public static List<string> Characters(IEnumerable<FAssetData> registry) =>
+        NormalizedPrimaryAssets(registry, CharacterType)
+            .Where(p => !p.Contains("/_Core/", StringComparison.OrdinalIgnoreCase) &&
+                        !p.Contains("/AbilityDraftAgent/", StringComparison.OrdinalIgnoreCase))
             .ToList();
+
+    public static List<string> WeaponSkins(IEnumerable<FAssetData> registry) =>
+        NormalizedPrimaryAssets(registry, WeaponSkinType);
+
+    public static List<string> Charms(IEnumerable<FAssetData> registry) =>
+        NormalizedPrimaryAssets(registry, "EquippableCharmDataAsset");
+
+    // Registry map assets. The Maps tab additionally requires a matching .umap and a name from valorant-api.com;
+    // this is the pak-side inventory, including maps the external name list does not know yet.
+    public static List<string> MapAssets(IEnumerable<FAssetData> registry) =>
+        NormalizedPrimaryAssets(registry, "MapDataAsset");
+
+    // "<folder>/<Name>_PrimaryAsset" names the world at "<folder>/<Name>". Used as the pak-side fallback when the
+    // external map name list is stale or unavailable; callers still check that the .umap exists.
+    public static List<string> MapWorlds(IEnumerable<FAssetData> registry)
+    {
+        var worlds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in MapAssets(registry))
+            if (MapWorldFromAssetPath(path) is { } world)
+                worlds.Add(world);
+        return worlds.ToList();
+    }
+
+    public static string? MapWorldFromAssetPath(string path)
+    {
+        var dot = path.LastIndexOf('.');
+        if (dot < 0) return null;
+        var package = path[..dot];
+        var objectName = path[(dot + 1)..];
+        if (!objectName.EndsWith("_PrimaryAsset", StringComparison.OrdinalIgnoreCase)) return null;
+        var slash = package.LastIndexOf('/');
+        if (slash < 0) return null;
+        return package[..slash] + "/" + objectName[..^"_PrimaryAsset".Length];
+    }
 
     public record WeaponFamily(string Category, string Gun, List<string> Skins)
     {

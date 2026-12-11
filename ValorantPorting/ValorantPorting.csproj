@@ -9,6 +9,10 @@
         <RootNamespace>ValorantPorting</RootNamespace>
         <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     </PropertyGroup>
+    <ItemGroup>
+        <!-- Release channel for the in-app updater. A fork changes this one value. -->
+        <AssemblyMetadata Include="UpdateRepository" Value="skyrvkh/ValorantPorting"/>
+    </ItemGroup>
     <!-- The Blender add-on, zipped from ..\ValorantPortingBlender on every build and built into the app: the app keeps
          Blender's copy up to date (BlenderAddonInstaller) -->
     <Target Name="PackBlenderAddon" BeforeTargets="PrepareForBuild">

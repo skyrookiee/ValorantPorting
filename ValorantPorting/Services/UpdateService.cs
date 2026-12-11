@@ -19,9 +19,14 @@ namespace ValorantPorting.Services;
 // started; if it doesn't start, it's put back.
 public static class UpdateService
 {
-    private const string Repository = "barboncino2901/ValorantPorting";
-    private const string LatestReleaseApi = $"https://api.github.com/repos/{Repository}/releases/latest";
-    public const string ReleasesPage = $"https://github.com/{Repository}/releases/latest";
+    // The release repository is a build-time setting so a fork can publish its own updates without editing code.
+    // Falls back to the historical upstream repository when the metadata is absent.
+    private static readonly string Repository = Assembly.GetEntryAssembly()?
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(attribute => attribute.Key == "UpdateRepository")?.Value
+        ?? "barboncino2901/ValorantPorting";
+    private static readonly string LatestReleaseApi = $"https://api.github.com/repos/{Repository}/releases/latest";
+    public static readonly string ReleasesPage = $"https://github.com/{Repository}/releases/latest";
     private const string AfterUpdateArgument = "--after-update";
     private static readonly string[] AppAssets = ["ValorantPorting.exe"];
     // left by updaters before 1.10.1, which also swapped the DLL

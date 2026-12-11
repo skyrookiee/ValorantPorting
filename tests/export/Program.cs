@@ -45,11 +45,17 @@ internal static class Program
             return 0;
         }
 
-        var outDir = @"C:\Users\WH04M1\AppData\Local\Temp\opencode\gold-export";
+        if (args.Contains("selftest"))
+            return RunSelfTest();
+
+        var outDir = Environment.GetEnvironmentVariable("VALORANT_PORTING_AUDIT_OUT")
+                     ?? Path.Combine(Path.GetTempPath(), "opencode", "gold-export");
+        Directory.CreateDirectory(outDir);
         Directory.SetCurrentDirectory(outDir);
         Directory.CreateDirectory(Path.Combine(outDir, "Assets"));
 
-        var paks = @"F:\Riot Games\VALORANT\live\ShooterGame\Content\Paks";
+        var paks = Environment.GetEnvironmentVariable("VALORANT_PAKS")
+                   ?? @"F:\Riot Games\VALORANT\live\ShooterGame\Content\Paks";
         AppSettings.Current = new AppSettings
         {
             ArchivePath = paks,
@@ -1543,42 +1549,263 @@ internal static class Program
             return 0;
         }
 
-        if (Environment.GetCommandLineArgs().Contains("census"))
+        if (Environment.GetCommandLineArgs().Contains("graph"))
         {
-            var types = new Dictionary<string, List<string>>();
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "graph").Skip(1).ToList();
+            var maxPackages = 5000;
+            if (terms.Count > 0 && int.TryParse(terms[0], out var parsedMax))
+            {
+                maxPackages = parsedMax;
+                terms.RemoveAt(0);
+            }
+            var filter = terms.FirstOrDefault() ?? "";
+            var allPackageKeys = vm.Provider.Files.Keys
+                .Where(key => key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase))
+                .Where(key => string.IsNullOrEmpty(filter) || key.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (maxPackages > 0 && allPackageKeys.Count > maxPackages)
+                allPackageKeys = allPackageKeys.Take(maxPackages).ToList();
+            var canonicalPackages = new HashSet<string>(
+                vm.Provider.Files.Keys.Where(key => key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase))
+                    .Select(AssetIndex.NormalizePackagePath).Where(path => path.Length > 0), StringComparer.OrdinalIgnoreCase);
+            var nodes = new Dictionary<string, GraphNode>(StringComparer.OrdinalIgnoreCase);
+            var edges = new List<GraphEdge>();
+            var edgeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var missing = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var classCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var failures = new List<string>();
+            void AddEdge(string source, string target, string kind, string className = "", string objectName = "")
+            {
+                if (string.IsNullOrEmpty(target) || string.Equals(target, source, StringComparison.OrdinalIgnoreCase)) return;
+                var key = source + "|" + target + "|" + kind + "|" + className;
+                if (!edgeKeys.Add(key)) return;
+                edges.Add(new GraphEdge { Source = source, Target = target, Kind = kind, ClassName = className, ObjectName = objectName });
+            }
+            void NoteMissing(string target)
+            {
+                if (string.IsNullOrEmpty(target) || target.StartsWith("/Script", StringComparison.OrdinalIgnoreCase)) return;
+                if (canonicalPackages.Contains(target)) return;
+                missing[target] = missing.GetValueOrDefault(target) + 1;
+            }
+
+            var indexPath = Path.Combine(outDir, "asset-index.json");
+            var indexResult = AssetIndex.LoadOrBuild(vm.Provider, indexPath, allPackageKeys, MapExport.LastGameUpdate(),
+                (done, total) =>
+                {
+                    if (done % 1000 == 0 || done == total)
+                        Console.WriteLine("GRAPH_INDEX_PROGRESS " + done + "/" + total);
+                });
+            foreach (var key in allPackageKeys)
+            {
+                var packagePath = AssetIndex.NormalizePackagePath(key);
+                if (!indexResult.Index.Packages.TryGetValue(packagePath, out var record))
+                {
+                    failures.Add(key);
+                    continue;
+                }
+                var node = new GraphNode
+                {
+                    Path = packagePath,
+                    Exports = record.Exports,
+                    Imports = record.Imports,
+                    Assets = record.Assets,
+                    SoftPaths = record.SoftPaths,
+                };
+                foreach (var (className, count) in record.Classes)
+                {
+                    node.Classes[className] = node.Classes.GetValueOrDefault(className) + count;
+                    classCounts[className] = classCounts.GetValueOrDefault(className) + count;
+                }
+                foreach (var edge in record.Edges)
+                {
+                    AddEdge(packagePath, edge.Target, edge.Kind, edge.ClassName, edge.ObjectName);
+                    NoteMissing(edge.Target);
+                }
+                nodes[packagePath] = node;
+            }
+            failures.AddRange(indexResult.Failures);
+            var adjacency = edges.Where(edge => nodes.ContainsKey(edge.Target))
+                .GroupBy(edge => edge.Source, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.Select(edge => edge.Target)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList(), StringComparer.OrdinalIgnoreCase);
+            var state = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var stack = new List<string>();
+            var cycles = new List<List<string>>();
+            void Visit(string node)
+            {
+                if (cycles.Count >= 50) return;
+                state[node] = 1;
+                stack.Add(node);
+                foreach (var next in adjacency.GetValueOrDefault(node) ?? [])
+                {
+                    if (!state.TryGetValue(next, out var nextState))
+                        Visit(next);
+                    else if (nextState == 1)
+                    {
+                        var start = stack.FindIndex(item => item.Equals(next, StringComparison.OrdinalIgnoreCase));
+                        if (start >= 0) cycles.Add(stack.Skip(start).Append(next).ToList());
+                    }
+                }
+                stack.RemoveAt(stack.Count - 1);
+                state[node] = 2;
+            }
+            foreach (var node in nodes.Keys)
+                if (!state.ContainsKey(node)) Visit(node);
+            var topClasses = classCounts.OrderByDescending(pair => pair.Value).Take(40)
+                .Select(pair => new { Class = pair.Key, Count = pair.Value }).ToList();
+            var topMissing = missing.OrderByDescending(pair => pair.Value).Take(40)
+                .Select(pair => new { Package = pair.Key, Count = pair.Value }).ToList();
+            static string PackageRoot(string path)
+            {
+                var second = path.IndexOf('/', 1);
+                return second > 0 ? path[..second] : path;
+            }
+            var missingByRoot = missing.GroupBy(pair => PackageRoot(pair.Key))
+                .OrderByDescending(group => group.Sum(pair => pair.Value))
+                .Select(group => new { Root = group.Key, Packages = group.Count(), References = group.Sum(pair => pair.Value) })
+                .ToList();
+            var projectMissing = missing.Keys.Count(path =>
+                !path.StartsWith("/Engine", StringComparison.OrdinalIgnoreCase) &&
+                !path.StartsWith("/Script", StringComparison.OrdinalIgnoreCase));
+            var summary = new
+            {
+                Filter = filter,
+                Limit = maxPackages,
+                CandidatePackages = allPackageKeys.Count,
+                ScannedPackages = nodes.Count,
+                FailedPackages = failures.Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                IndexCacheHits = indexResult.CacheHits,
+                IndexCacheMisses = indexResult.CacheMisses,
+                IndexCachePath = indexPath,
+                Exports = nodes.Values.Sum(node => node.Exports),
+                Imports = nodes.Values.Sum(node => node.Imports),
+                Assets = nodes.Values.Sum(node => node.Assets),
+                SoftPaths = nodes.Values.Sum(node => node.SoftPaths),
+                Edges = edges.Count,
+                MissingPackages = missing.Count,
+                MissingProjectPackages = projectMissing,
+                MissingByRoot = missingByRoot,
+                Cycles = cycles.Count,
+                TopClasses = topClasses,
+                TopMissing = topMissing,
+                Failures = failures.Take(40).ToList(),
+            };
+            Directory.CreateDirectory(outDir);
+            var suffix = string.IsNullOrEmpty(filter) ? "all" : ExportManifest.SafeName(filter.Replace('/', '_'));
+            var graphPath = Path.Combine(outDir, "graph-" + suffix + ".json");
+            var edgePath = Path.Combine(outDir, "graph-" + suffix + ".edges.tsv");
+            var cyclePath = Path.Combine(outDir, "graph-" + suffix + ".cycles.txt");
+            File.WriteAllText(graphPath, JsonConvert.SerializeObject(new { Summary = summary, Nodes = nodes.Values.ToList() }, Formatting.Indented));
+            File.WriteAllLines(edgePath, edges.Select(edge => edge.Source + "\t" + edge.Target + "\t" + edge.Kind + "\t" + edge.ClassName + "\t" + edge.ObjectName));
+            File.WriteAllLines(cyclePath, cycles.Select(cycle => string.Join(" -> ", cycle)));
+            Console.WriteLine("GRAPH " + JsonConvert.SerializeObject(summary));
+            Console.WriteLine("GRAPH_WROTE " + graphPath + " " + edgePath + " " + cyclePath);
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("inventory"))
+        {
+            var rawTypes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (var buffer in vm.AssetDataBuffers)
             {
                 if (buffer?.TagsAndValues == null) continue;
                 foreach (var tag in buffer.TagsAndValues)
                 {
                     if (tag.Key.PlainText != "PrimaryAssetType") continue;
-                    if (!types.TryGetValue(tag.Value, out var list)) types[tag.Value] = list = new List<string>();
-                    var assetPath = buffer.ObjectPath;
-                    if (!list.Contains(assetPath)) list.Add(assetPath);
+                    rawTypes[tag.Value] = rawTypes.GetValueOrDefault(tag.Value) + 1;
                 }
             }
-            foreach (var (type, paths) in types.OrderByDescending(t => t.Value.Count))
-                Console.WriteLine("CENSUS " + type + " " + paths.Count);
+
+            var wanted = new[] { "CharacterDataAsset", "EquippableSkinDataAsset", "EquippableCharmDataAsset", "MapDataAsset", "Map" };
+            var rows = new List<object>();
+            foreach (var type in wanted)
+            {
+                var normalized = AssetCatalog.NormalizedPrimaryAssets(vm.AssetDataBuffers, type);
+                rows.Add(new { Type = type, Raw = rawTypes.GetValueOrDefault(type), Unique = normalized.Count, Examples = normalized.Take(5).ToList() });
+                Console.WriteLine("INVENTORY_TYPE " + type + " raw=" + rawTypes.GetValueOrDefault(type) + " unique=" + normalized.Count);
+            }
+
+            var skins = AssetCatalog.WeaponSkins(vm.AssetDataBuffers);
+            var families = AssetCatalog.WeaponFamilies(vm.AssetDataBuffers);
+            var characters = AssetCatalog.Characters(vm.AssetDataBuffers);
+            var charms = AssetCatalog.Charms(vm.AssetDataBuffers);
+            var mapAssets = AssetCatalog.MapAssets(vm.AssetDataBuffers);
+            var mapWorlds = AssetCatalog.MapWorlds(vm.AssetDataBuffers);
+            var mapWorldPackages = mapWorlds.Count(world =>
+                vm.Provider.Files.ContainsKey("ShooterGame/Content/" + world["/Game/".Length..] + ".umap"));
+            var animRegistry = vm.AssetDataBuffers.Count(a => a?.AssetClass.Text == "AnimSequence");
+            var animPackages = vm.Provider.Files.Keys.Count(k =>
+                k.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) &&
+                (k.Contains("/anim", StringComparison.OrdinalIgnoreCase) || AnimationCatalog.FinisherAnimation.IsMatch(k)));
+            var packages = vm.Provider.Files.Keys.Count(k => k.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase));
+            var maps = vm.Provider.Files.Keys.Count(k => k.EndsWith(".umap", StringComparison.OrdinalIgnoreCase));
+            var summary = new
+            {
+                RegistryEntries = vm.AssetDataBuffers.Count,
+                Packages = packages,
+                MapPackages = maps,
+                Characters = characters.Count,
+                WeaponSkins = skins.Count,
+                WeaponFamilies = families.Count,
+                Charms = charms.Count,
+                MapAssets = mapAssets.Count,
+                MapWorlds = mapWorlds.Count,
+                MapWorldPackages = mapWorldPackages,
+                AnimationRegistrySequences = animRegistry,
+                AnimationPackages = animPackages,
+                PrimaryTypes = rows,
+            };
+            Directory.CreateDirectory(outDir);
+            var inventoryPath = Path.Combine(outDir, "inventory.json");
+            File.WriteAllText(inventoryPath, JsonConvert.SerializeObject(summary, Formatting.Indented));
+            Console.WriteLine("INVENTORY registry=" + summary.RegistryEntries + " packages=" + summary.Packages + " maps=" + summary.MapPackages +
+                              " characters=" + summary.Characters + " skins=" + summary.WeaponSkins + " families=" + summary.WeaponFamilies +
+                              " charms=" + summary.Charms + " map_assets=" + summary.MapAssets + " map_worlds=" + summary.MapWorlds +
+                              " map_world_packages=" + summary.MapWorldPackages + " anim_registry=" + summary.AnimationRegistrySequences +
+                              " anim_packages=" + summary.AnimationPackages);
+            Console.WriteLine("INVENTORY_WROTE " + inventoryPath);
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("census"))
+        {
+            var rawTypes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var buffer in vm.AssetDataBuffers)
+            {
+                if (buffer?.TagsAndValues == null) continue;
+                foreach (var tag in buffer.TagsAndValues)
+                {
+                    if (tag.Key.PlainText != "PrimaryAssetType") continue;
+                    rawTypes[tag.Value] = rawTypes.GetValueOrDefault(tag.Value) + 1;
+                }
+            }
             var wanted = new[] { "CharacterDataAsset", "EquippableSkinDataAsset", "EquippableCharmDataAsset" };
-            var dump = types.Where(t => wanted.Contains(t.Key)).ToDictionary(t => t.Key, t => t.Value);
+            var dump = wanted.ToDictionary(type => type,
+                type => AssetCatalog.NormalizedPrimaryAssets(vm.AssetDataBuffers, type));
+            foreach (var type in wanted)
+                Console.WriteLine("CENSUS " + type + " raw=" + rawTypes.GetValueOrDefault(type) + " unique=" + dump[type].Count);
             Directory.CreateDirectory(outDir);
             File.WriteAllText(Path.Combine(outDir, "census.json"), JsonConvert.SerializeObject(dump, Formatting.Indented));
             Console.WriteLine("CENSUS_WROTE " + Path.Combine(outDir, "census.json"));
 
-            var skinPaths = types.GetValueOrDefault("EquippableSkinDataAsset") ?? new List<string>();
+            var skinPaths = dump["EquippableSkinDataAsset"];
+            var familyByPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var family in AssetCatalog.WeaponFamilies(vm.AssetDataBuffers))
+                foreach (var familySkinPath in family.Skins)
+                    familyByPath[familySkinPath] = family.Key;
             var stats = new List<string>();
-            var familyCounts = new Dictionary<string, int>();
+            var familyCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (var skinPath in skinPaths)
             {
                 try
                 {
-                    var cls = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(skinPath.EndsWith("_C") ? skinPath : skinPath + "_C");
+                    var cls = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(skinPath + "_C");
                     var cdo = cls?.ClassDefaultObject.Load();
-                    if (cdo == null) continue;
+                    if (cdo == null) { stats.Add(skinPath + "|ERROR|0|0|CDO null"); continue; }
                     var levels = cdo.GetOrDefault("Levels", Array.Empty<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>());
                     var chromas = cdo.GetOrDefault("Chromas", Array.Empty<UObject>());
-                    var weapon = cdo.GetOrDefault<UObject>("Weapon");
-                    var family = weapon?.Name ?? "unknown";
+                    var family = familyByPath.GetValueOrDefault(skinPath, "unknown");
                     familyCounts[family] = familyCounts.GetValueOrDefault(family) + 1;
                     stats.Add(skinPath + "|" + family + "|" + levels.Length + "|" + chromas.Length);
                 }
@@ -1592,6 +1819,129 @@ internal static class Program
             foreach (var (family, count) in familyCounts.OrderByDescending(f => f.Value))
                 Console.WriteLine("SKIN_FAMILY " + family + " " + count);
             return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("coverage"))
+        {
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "coverage").Skip(1).ToList();
+            var root = terms.FirstOrDefault() ?? Path.Combine(outDir, "Exports");
+            var filter = terms.Skip(1).FirstOrDefault() ?? "";
+            if (!Directory.Exists(root))
+            {
+                Console.WriteLine("COVERAGE_ROOT_MISSING " + root);
+                return 2;
+            }
+
+            var manifestPaths = Directory.EnumerateFiles(root, "*.manifest.json", SearchOption.AllDirectories)
+                .Where(path => string.IsNullOrEmpty(filter) || path.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var rows = new List<object>();
+            var failures = new List<string>();
+            var destinations = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var assetTypes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            int parts = 0, materials = 0, textures = 0, clips = 0, steps = 0, sources = 0, sounds = 0, effects = 0;
+            int mapActors = 0, mapInstances = 0, collisionMeshes = 0, collisionElements = 0;
+            int missing = 0, unsupported = 0, files = 0, unresolved = 0;
+            foreach (var manifestPath in manifestPaths)
+            {
+                try
+                {
+                    var manifest = JsonConvert.DeserializeObject<ExportManifest>(File.ReadAllText(manifestPath));
+                    if (manifest == null) { failures.Add(manifestPath + "|null"); continue; }
+                    var manifestParts = manifest.Parts ?? new List<ExportManifest.ManifestPart>();
+                    var manifestMaterials = manifestParts.SelectMany(part => part.Materials ?? new()).ToList();
+                    var manifestTextures = manifestMaterials.SelectMany(material => material.Textures ?? new()).ToList();
+                    var manifestFiles = manifest.Files ?? new Dictionary<string, List<string>>();
+                    var missingFiles = 0;
+                    foreach (var file in manifestFiles.Values.SelectMany(list => list ?? new()))
+                    {
+                        files++;
+                        var full = Path.IsPathRooted(file)
+                            ? file
+                            : Path.Combine(Path.GetDirectoryName(manifestPath)!, file);
+                        if (!File.Exists(full)) { unresolved++; missingFiles++; }
+                    }
+
+                    parts += manifestParts.Count;
+                    materials += manifestMaterials.Count;
+                    textures += manifestTextures.Count;
+                    clips += manifest.AnimationClips?.Count ?? 0;
+                    steps += manifest.AnimationSteps?.Count ?? 0;
+                    sources += manifest.AnimationSources?.Count ?? 0;
+                    sounds += manifest.Sounds?.Count ?? 0;
+                    effects += manifest.Effects?.Count ?? 0;
+                    missing += manifest.Missing?.Count ?? 0;
+                    unsupported += manifest.Unsupported?.Count ?? 0;
+                    if (manifest.Map is { } map)
+                    {
+                        mapActors += map.Actors?.Count ?? 0;
+                        mapInstances += map.InstanceCount;
+                    }
+                    collisionMeshes += manifestParts.Where(part => part.Collision is { Count: > 0 })
+                        .Select(part => part.SourceMeshPath).Where(path => !string.IsNullOrWhiteSpace(path))
+                        .Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                    collisionElements += manifestParts.Sum(part => part.Collision?.Count ?? 0);
+                    destinations[manifest.Destination ?? ""] = destinations.GetValueOrDefault(manifest.Destination ?? "") + 1;
+                    assetTypes[manifest.AssetType ?? ""] = assetTypes.GetValueOrDefault(manifest.AssetType ?? "") + 1;
+                    rows.Add(new
+                    {
+                        manifest.Name,
+                        manifest.Destination,
+                        manifest.AssetType,
+                        manifest.SourceAsset,
+                        Parts = manifestParts.Count,
+                        Materials = manifestMaterials.Count,
+                        Textures = manifestTextures.Count,
+                        Clips = manifest.AnimationClips?.Count ?? 0,
+                        Sounds = manifest.Sounds?.Count ?? 0,
+                        Effects = manifest.Effects?.Count ?? 0,
+                        Missing = manifest.Missing?.Count ?? 0,
+                        Unsupported = manifest.Unsupported?.Count ?? 0,
+                        Files = manifestFiles.Values.Sum(list => list?.Count ?? 0),
+                        MissingFiles = missingFiles,
+                        ManifestPath = manifestPath,
+                    });
+                }
+                catch (Exception ex)
+                {
+                    failures.Add(manifestPath + "|" + ex.Message);
+                }
+            }
+
+            var summary = new
+            {
+                Root = root,
+                Filter = filter,
+                Manifests = manifestPaths.Count,
+                Parsed = rows.Count,
+                Failed = failures.Count,
+                Destinations = destinations,
+                AssetTypes = assetTypes,
+                Parts = parts,
+                Materials = materials,
+                Textures = textures,
+                AnimationClips = clips,
+                AnimationSteps = steps,
+                AnimationSources = sources,
+                Sounds = sounds,
+                Effects = effects,
+                MapActors = mapActors,
+                MapInstances = mapInstances,
+                CollisionMeshes = collisionMeshes,
+                CollisionElements = collisionElements,
+                Missing = missing,
+                Unsupported = unsupported,
+                Files = files,
+                UnresolvedFiles = unresolved,
+                Failures = failures.Take(40).ToList(),
+            };
+            Directory.CreateDirectory(outDir);
+            var coveragePath = Path.Combine(outDir, "coverage.json");
+            File.WriteAllText(coveragePath, JsonConvert.SerializeObject(new { Summary = summary, Exports = rows }, Formatting.Indented));
+            Console.WriteLine("COVERAGE " + JsonConvert.SerializeObject(summary));
+            Console.WriteLine("COVERAGE_WROTE " + coveragePath);
+            return failures.Count == 0 ? 0 : 1;
         }
 
         if (Environment.GetCommandLineArgs().Contains("sequenceexport"))
@@ -1951,6 +2301,69 @@ internal static class Program
         Console.WriteLine("WROTE " + path + " bytes=" + json.Length + " parts=" + data.Parts.Count);
         Console.WriteLine("ASSETS " + App.AssetsFolder.FullName);
         return 0;
+    }
+
+    private static int RunSelfTest()
+    {
+        var passed = 0;
+        var failed = 0;
+        void Check(string label, bool condition)
+        {
+            if (condition) { passed++; return; }
+            failed++;
+            Console.WriteLine("SELFTEST_FAIL " + label);
+        }
+
+        Check("class suffix stripped", AssetCatalog.NormalizeObjectPath("/Game/X/X.X_C") == "/Game/X/X.X");
+        Check("class suffix absent", AssetCatalog.NormalizeObjectPath("/Game/X/X.X") == "/Game/X/X.X");
+        Check("package path normalized",
+            AssetIndex.NormalizePackagePath("ShooterGame/Content/Foo/Bar.uasset") == "/Game/Foo/Bar");
+        Check("object path normalized",
+            AssetIndex.NormalizePackagePath("/Game/Foo/Bar.Bar") == "/Game/Foo/Bar");
+        Check("none normalized", AssetIndex.NormalizePackagePath("None") == "");
+        Check("map world from asset",
+            AssetCatalog.MapWorldFromAssetPath("/Game/Maps/Ascent/Ascent_PrimaryAsset.Ascent_PrimaryAsset") ==
+            "/Game/Maps/Ascent/Ascent");
+        Check("map world rejects non-map",
+            AssetCatalog.MapWorldFromAssetPath("/Game/Maps/Ascent/Ascent.Ascent") == null);
+
+        var unsafeName = ExportManifest.SafeName("A/B:C*D?E");
+        Check("safe file name", unsafeName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0);
+
+        var manifest = new ExportManifest
+        {
+            Destination = "unreal",
+            Name = "Selftest",
+            AssetType = "Weapon",
+            SourceAsset = "/Game/Selftest",
+        };
+        manifest.Parts.Add(new ExportManifest.ManifestPart { MeshName = "Mesh", SourceMeshPath = "/Game/Mesh" });
+        var report = manifest.BuildReport();
+        Check("fidelity coverage", report.Contains("## Coverage", StringComparison.Ordinal));
+        Check("fidelity approximations", report.Contains("Known approximations", StringComparison.Ordinal));
+        Check("fidelity source", report.Contains("/Game/Selftest", StringComparison.Ordinal));
+
+        Console.WriteLine("SELFTEST passed=" + passed + " failed=" + failed);
+        return failed == 0 ? 0 : 1;
+    }
+
+    private sealed class GraphNode
+    {
+        public string Path;
+        public int Exports;
+        public int Imports;
+        public int Assets;
+        public int SoftPaths;
+        public Dictionary<string, int> Classes = new(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private sealed class GraphEdge
+    {
+        public string Source;
+        public string Target;
+        public string Kind;
+        public string ClassName;
+        public string ObjectName;
     }
 }
 

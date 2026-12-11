@@ -1,5 +1,9 @@
 # Fork asset-pipeline audit (Phase 1)
 
+> **Historical document.** The current-state audit is
+> [PLATFORM_AUDIT_2026-12-12.md](PLATFORM_AUDIT_2026-12-12.md). This page is kept for history; the Unreal section
+> describes the state before native export, materials, maps and the editor plugin.
+
 Date: 2026-12-11  
 Scope: the actual `F:\ValorantPorting` tree, its fork history, Blender path, Unreal path, discovery, extraction, tests and known limits.
 

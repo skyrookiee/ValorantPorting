@@ -118,7 +118,7 @@ Blender is still running an older add-on, the app shows a bar saying so.
 ## Building from source
 Clone the repository with its submodules:
 ```
-git clone https://github.com/barboncino2901/ValorantPorting --recursive
+git clone https://github.com/skyrvkh/ValorantPorting --recursive
 ```
 Build the app (needs the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)):
 ```
@@ -130,7 +130,26 @@ CUE4Parse and its native animation decompression come from the official NuGet pa
 
 The GitHub Actions workflow ("ValorantPorting Builder", run manually) builds all of this and creates a release. Add a
 `## <version>` section to [CHANGELOG.md](CHANGELOG.md) first: it becomes the release text, which the app shows as
-"What's new".
+"What's new". The `CI` workflow builds the solution, runs the harness selftest and checks Python syntax on every
+push/PR.
+
+### Diagnostics and audits
+`tests/export` is a headless diagnostic harness. It builds against the app and writes reports under
+`VALORANT_PORTING_AUDIT_OUT` (default: the temp `gold-export` folder). Useful commands:
+
+```powershell
+dotnet build tests/export/GoldExport.csproj -c Release -o ValorantPorting/bin/Release/net10.0-windows
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe selftest
+$env:VALORANT_PAKS = "C:\Riot Games\VALORANT\live\ShooterGame\Content\Paks"
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe inventory
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe graph 0 "Characters/Wushu"
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe coverage "<export-root>"
+```
+
+`inventory` prints raw vs normalized catalog counts; `graph` builds a cached package dependency graph, reports
+missing project dependencies and cycles, and writes `asset-index.json` plus graph JSON/TSV files; `coverage` parses
+export manifests and checks that every referenced file exists. The baseline numbers and remaining gaps are in
+[docs/PLATFORM_AUDIT_2026-12-12.md](docs/PLATFORM_AUDIT_2026-12-12.md).
 
 ## Credits
 * Valorant [live] code: [FModel](https://github.com/4sval/FModel) & [MercuryCommons](https://github.com/FortniteCentral/MercuryCommons)
