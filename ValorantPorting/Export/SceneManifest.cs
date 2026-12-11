@@ -22,6 +22,7 @@ public static class SceneManifest
         manifest.AnimationSteps.AddRange(AnimationSteps(steps));
         manifest.AnimationSources.AddRange(AnimationSources(steps)
             .DistinctBy(source => source.ObjectPath + "|" + source.Name));
+        manifest.Sounds.AddRange(Sounds(steps));
         return manifest;
     }
 
@@ -72,6 +73,38 @@ public static class SceneManifest
         catch (JsonException)
         {
             // the step records remain; source metadata is a bonus
+        }
+        return result;
+    }
+
+    // The scene's WAV cues, in application order, with their timing and target.
+    public static List<ExportManifest.ManifestSound> Sounds(IReadOnlyList<object> steps)
+    {
+        var result = new List<ExportManifest.ManifestSound>();
+        try
+        {
+            foreach (var step in JArray.FromObject(steps))
+            {
+                var data = step["Data"];
+                if (data?["Type"]?.ToString() != "Animation") continue;
+                var target = (step["SceneTarget"] ?? step["Settings"]?["SceneTarget"])?.ToString() ?? "";
+                foreach (var sound in data["Sounds"] as JArray ?? new JArray())
+                {
+                    result.Add(new ExportManifest.ManifestSound
+                    {
+                        Name = sound["Name"]?.ToString() ?? "",
+                        Path = sound["Path"]?.ToString() ?? "",
+                        Time = sound["Time"]?.ToObject<double>() ?? 0,
+                        Loop = sound["Loop"]?.ToObject<bool>() ?? false,
+                        Voice = sound["Voice"]?.ToObject<bool>() ?? false,
+                        Target = target,
+                    });
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // the scene still has its files; sound cues are a bonus
         }
         return result;
     }

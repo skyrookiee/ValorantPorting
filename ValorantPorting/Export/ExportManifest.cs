@@ -26,6 +26,9 @@ public sealed class ExportManifest
     // Recoverable source animation properties (length, rate, additive/root-motion flags, notifies, sections, slot
     // segments and curves) for the animations behind those steps.
     public List<ManifestAnimationSource> AnimationSources = new();
+    // The scene's WAVs with their timing; Blender places them in the sequencer, Unreal imports them as SoundWaves.
+    public List<ManifestSound> Sounds = new();
+    public string AudioDestination;
     public List<string> Missing = new();
     public List<string> Unsupported = new();
     public Dictionary<string, List<string>> Files = new();
@@ -114,6 +117,16 @@ public sealed class ExportManifest
         public string? UpperPsa;
         public string? GunPsa;
         public List<string> SequencePsas = new();
+    }
+
+    public sealed class ManifestSound
+    {
+        public string Name;
+        public string Path;
+        public double Time;
+        public bool Loop;
+        public bool Voice;
+        public string Target;
     }
 
     public sealed class ManifestAnimationSource

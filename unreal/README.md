@@ -146,6 +146,20 @@ this Python/commandlet path. `reimport_all_custom_lods` was also tried (in-sessi
 reloaded at 1, so a C++/editor-utility pass is needed for a persistent single-mesh LOD chain. The separate LOD meshes
 persist, so no LOD data is lost.
 
+## Audio (partial)
+
+Scene WAV cues are listed in the manifest's `Sounds` (name, path, time, loop, voice, target) and imported as native
+`SoundWave` assets under `/Game/ValorantPorting/Shared/Audio`:
+
+```text
+VP_AUDIO /Game/ValorantPorting/Shared/Audio/test_sound.test_sound
+VP_AUDIO_ASSET .../test_sound.test_sound  SoundWave
+Success - 0 error(s), 0 warning(s)
+```
+
+Blender places the same WAVs in its sequencer. Unreal does not yet reconstruct attenuation, sound cues or
+animation-triggered playback; only the native SoundWave assets and the manifest timing metadata are rebuilt.
+
 ## Current limits
 
 - glTF carries geometry, skin weights, skeleton and material slots. It does **not** carry the original Unreal

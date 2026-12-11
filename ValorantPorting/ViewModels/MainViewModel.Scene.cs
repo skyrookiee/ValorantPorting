@@ -533,6 +533,10 @@ public partial class MainViewModel
                 var manifest = SceneManifest.Build(name, "blender", pieces.Select(piece => piece.Data).ToList(), steps, name);
                 manifest.Files["scene"] = new List<string> { scenePath };
                 manifest.Files["psa"] = SceneManifest.PsaFiles(manifest.AnimationSteps);
+                manifest.Files["audio"] = manifest.Sounds.Select(sound => sound.Path)
+                    .Where(path => !string.IsNullOrEmpty(path))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
                 manifest.Write(folder);
                 BlenderService.SendScene(name, steps);
                 AppLog.Information($"Sent scene {name} ({steps.Count} steps) to BLENDER in {Math.Round(timer.Elapsed.TotalSeconds, 3)}s. " +

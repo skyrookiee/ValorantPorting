@@ -188,6 +188,30 @@ def find_skeletal_mesh(root, hint):
     return fallback
 
 
+def import_audio(manifest, root):
+    """Import the scene's WAV cues as native SoundWave assets (Blender places the same files in its sequencer)."""
+    files = manifest.get("Files", {}).get("audio", [])
+    if not files:
+        return 0
+    destination = manifest.get("AudioDestination") or (root + "/Audio")
+    imported = 0
+    for wav in files:
+        if not os.path.exists(wav):
+            unreal.log_error("VP_AUDIO_MISSING " + wav)
+            continue
+        task = unreal.AssetImportTask()
+        task.filename = wav
+        task.destination_path = destination
+        task.automated = True
+        task.replace_existing = True
+        task.save = True
+        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+        for path in [str(p) for p in task.imported_object_paths]:
+            imported += 1
+            unreal.log("VP_AUDIO " + path)
+    return imported
+
+
 def assemble_lods(manifest, root):
     """Add the exported LOD glTFs to the LOD0 mesh as one native LOD chain."""
     files = manifest.get("Files", {}).get("gltf", [])
@@ -320,6 +344,7 @@ def main():
 
     lods = assemble_lods(manifest, root)
     sockets = create_sockets(manifest, root)
+    audio = import_audio(manifest, root)
     materials = log_materials(list(dict.fromkeys(list(destinations.values()) + [root])))
     animations, failures = import_animations(manifest, root)
     for path in animations:
@@ -338,6 +363,7 @@ def main():
         "materials": materials,
         "sockets": sockets,
         "lods": lods,
+        "audio": audio,
         "animations": animations,
         "animation_failures": failures,
         "missing": manifest.get("Missing", []),

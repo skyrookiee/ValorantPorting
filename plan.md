@@ -88,6 +88,10 @@ persistence is still experimental. The exporter now writes every non-empty LOD: 
 `SkeletalMeshEditorSubsystem.import_lod` builds the native LOD0→3 chain in-session, but the chain did not survive a
 separate reload with the Python/commandlet path; a C++/editor-utility pass is needed for a persistent chain.
 
+Scene WAV cues now reach Unreal too: the manifest lists `Sounds` timing/loop/voice and `Files.audio`, and the importer
+creates native `SoundWave` assets under `/Game/ValorantPorting/Shared/Audio` (validated with a test WAV, 0 errors).
+Attenuation, sound cues and animation-triggered playback remain undone.
+
 Both destinations now use the shared `SceneManifest` builder. Blender scene sends write `Exports/Blender/<scene>/scene.json`
 plus a manifest with parts/materials/`AnimationSteps`/`AnimationSources` and the PSA list; Unreal adds glTF/FBX and
 per-armature clips. Validated Blender scene manifest: 2 steps, 1 source, 2 PSAs, 2 notifies, 2 sections.

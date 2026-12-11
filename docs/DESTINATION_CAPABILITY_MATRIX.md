@@ -24,7 +24,7 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | Weapon attachments/sockets | full (bone-following empties) | partial/experimental | source skeleton sockets are in the manifest; Blender creates bone-following empties; UE `create_sockets` adds mesh sockets in-session but save/reopen persistence is not yet validated |
 | Maps | partial | none | Blender USD path only |
 | VFX/particles | partial | none | Blender effect proxies/sounds |
-| Audio | full (WAV/Blender VSE) | none | no UE sound adapter |
+| Audio | full (WAV/Blender VSE) | partial (native SoundWave) | scene WAV cues import as SoundWave assets; attenuation/cues not reconstructed |
 | Gameplay data | metadata only | metadata only | serialized properties not yet exported |
 | Fidelity manifest | full | full | `ExportManifest` for both; scenes share `SceneManifest` (parts, materials, `AnimationSteps`, `AnimationSources`). Blender writes `scene.json` + PSA list; Unreal writes glTF/FBX + clip list. |
 
