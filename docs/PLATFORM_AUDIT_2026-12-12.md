@@ -183,6 +183,25 @@ This is the first foundation for an export planner: a full 292,356-package scan 
 a filtered or closure-driven scan can be cached and reused. The index is currently only used by the diagnostic
 harness; wiring it into the app's catalogs is a P0 follow-up.
 
+### 5.2 Export planner foundation
+
+`GoldExport.exe plan <package-or-object> [maxDepth] [maxPackages]` walks the dependency closure from a root using
+the cached index. It reports package/asset/edge counts, asset classes, missing project vs engine packages, back
+edges (cycles/revisits), truncation and cache hits/misses, and writes `plan-<root>.json` with the package and asset
+lists. This is the first way to answer "what will this export actually contain?" before running an export.
+
+Validated closures:
+
+| Root | Packages | Assets | Edges | Missing project | Missing engine | Back edges |
+|---|---:|---:|---:|---:|---:|---:|
+| `TP_Wushu_S0_Skelmesh` (3P model) | 38 | 38 | 85 | 0 | 19 | 22 |
+| `CS_Wushu_S0_CharSelect_Montage` | 84 | 92 | 132 | 0 | 4 | 42 |
+
+The 3P model closure includes 17 textures, 4 material instances, 3 materials, the skeletal mesh, skeleton, physics
+asset and physical material. The CharSelect montage closure includes the two animation sequences, the montage, 7
+audio events, 7 particle systems and the VFX meshes/materials behind them. The planner is still a diagnostic; the
+app's export buttons do not consume it yet.
+
 ## 6. Extraction and fidelity status
 
 ### 6.1 What is validated
@@ -369,7 +388,7 @@ Severity: **High** = can break trust, safety or a primary workflow; **Medium** =
 - **Dependencies:** `AssetIndex`, catalog normalization, export manifest.
 - **Validation:** inventory/coverage counts match; planner closure for Wushu includes all 849 assets and reports 0
   missing project packages; no cycles cause hangs.
-- **Status:** **foundation added** (`AssetIndex`, `inventory`, `graph`), app wiring open.
+- **Status:** **foundation added** (`AssetIndex`, `inventory`, `graph`, `plan`), app wiring open.
 
 ### F-05 — High — Remaining fidelity gaps are real
 
@@ -502,7 +521,8 @@ Severity: **High** = can break trust, safety or a primary workflow; **Medium** =
 
 - [x] Normalize registry objects and fix census counts.
 - [x] Add `AssetIndex` with persistent header cache.
-- [x] Add `inventory`, `graph` and `coverage` diagnostics with dependency/cycle/missing-root/file-existence reporting.
+- [x] Add `inventory`, `graph`, `plan` and `coverage` diagnostics with dependency/cycle/missing-root/file-existence
+  reporting.
 - [x] Add harness `selftest` and env-configurable paths.
 - [x] Add CI build + selftest + Python syntax workflow.
 - [x] Make the updater release repository a build-time setting.
@@ -546,6 +566,7 @@ $env:VALORANT_PORTING_AUDIT_OUT = "C:\Users\<user>\AppData\Local\Temp\opencode\g
 ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe inventory
 ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe census
 ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe graph 0 "Characters/Wushu"
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe plan "/Game/Characters/Wushu/S0/3P/Models/TP_Wushu_S0_Skelmesh" 4
 ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe coverage "<export-root>"
 ```
 

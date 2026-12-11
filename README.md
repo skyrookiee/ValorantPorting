@@ -143,12 +143,14 @@ ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe selftest
 $env:VALORANT_PAKS = "C:\Riot Games\VALORANT\live\ShooterGame\Content\Paks"
 ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe inventory
 ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe graph 0 "Characters/Wushu"
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe plan "/Game/Characters/Wushu/S0/3P/Models/TP_Wushu_S0_Skelmesh" 4
 ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe coverage "<export-root>"
 ```
 
 `inventory` prints raw vs normalized catalog counts; `graph` builds a cached package dependency graph, reports
-missing project dependencies and cycles, and writes `asset-index.json` plus graph JSON/TSV files; `coverage` parses
-export manifests and checks that every referenced file exists. The baseline numbers and remaining gaps are in
+missing project dependencies and cycles, and writes `asset-index.json` plus graph JSON/TSV files; `plan` walks the
+dependency closure from one asset and writes the package/asset list it would export; `coverage` parses export
+manifests and checks that every referenced file exists. The baseline numbers and remaining gaps are in
 [docs/PLATFORM_AUDIT_2026-12-12.md](docs/PLATFORM_AUDIT_2026-12-12.md).
 
 ## Credits

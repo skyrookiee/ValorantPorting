@@ -14,7 +14,7 @@ namespace ValorantPorting.Export;
 // rescanned while unchanged packages are reused. The index stores headers only, never object payloads.
 public static class AssetIndex
 {
-    public const string Schema = "valorantporting.asset-index/1";
+    public const string Schema = "valorantporting.asset-index/3";
 
     public sealed class Index
     {
@@ -32,7 +32,14 @@ public static class AssetIndex
         public int Assets;
         public int SoftPaths;
         public Dictionary<string, int> Classes = new(StringComparer.OrdinalIgnoreCase);
+        public List<AssetRecord> AssetList = new();
         public List<EdgeRecord> Edges = new();
+    }
+
+    public sealed class AssetRecord
+    {
+        public string Name;
+        public string ClassName;
     }
 
     public sealed class EdgeRecord
@@ -53,35 +60,55 @@ public static class AssetIndex
         public string CachePath;
     }
 
-    public static BuildResult LoadOrBuild(IFileProvider provider, string cachePath,
-        IReadOnlyList<string> packageKeys, DateTime? gameUpdate, Action<int, int>? progress = null)
+    // On-demand builder for dependency closure/export planning: it loads one package at a time and keeps the same
+    // persistent cache as LoadOrBuild. Callers can walk edges without first enumerating the whole pak.
+    public sealed class Builder
     {
-        var stamp = BuildStamp(provider, gameUpdate);
-        var cached = Read(cachePath);
-        var index = cached is { } existing && existing.SchemaName == Schema && existing.Stamp == stamp
-            ? existing
-            : new Index { Stamp = stamp };
+        private readonly IFileProvider _provider;
+        private readonly string _cachePath;
+        private readonly string _stamp;
+        private bool _dirty;
 
-        var result = new BuildResult { Index = index, CachePath = cachePath };
-        var total = packageKeys.Count;
-        for (var i = 0; i < total; i++)
+        public Index Data { get; }
+        public int CacheHits { get; private set; }
+        public int CacheMisses { get; private set; }
+        public int Failed { get; private set; }
+        public List<string> Failures { get; } = new();
+
+        public Builder(IFileProvider provider, string cachePath, DateTime? gameUpdate)
         {
-            var key = packageKeys[i];
-            var path = NormalizePackagePath(key);
-            var file = provider.Files[key];
-            if (index.Packages.TryGetValue(path, out var known) && file != null && known.Size == file.Size)
+            _provider = provider;
+            _cachePath = cachePath;
+            _stamp = BuildStamp(provider, gameUpdate);
+            var cached = Read(cachePath);
+            if (cached is { } existing && existing.SchemaName == Schema && existing.Stamp == _stamp)
             {
-                result.CacheHits++;
-                continue;
+                Data = existing;
+            }
+            else
+            {
+                Data = new Index { Stamp = _stamp };
+                _dirty = true;
+            }
+        }
+
+        public PackageRecord? Ensure(string key)
+        {
+            var path = NormalizePackagePath(key);
+            var file = _provider.Files[key];
+            if (Data.Packages.TryGetValue(path, out var known) && file != null && known.Size == file.Size)
+            {
+                CacheHits++;
+                return known;
             }
 
             try
             {
-                if (!provider.TryLoadPackage(key, out var loaded) || loaded == null)
+                if (!_provider.TryLoadPackage(key, out var loaded) || loaded == null)
                 {
-                    result.Failed++;
-                    result.Failures.Add(key);
-                    continue;
+                    Failed++;
+                    Failures.Add(key);
+                    return null;
                 }
 
                 var record = loaded switch
@@ -92,25 +119,49 @@ public static class AssetIndex
                 };
                 if (record == null)
                 {
-                    result.Failed++;
-                    result.Failures.Add(key);
-                    continue;
+                    Failed++;
+                    Failures.Add(key);
+                    return null;
                 }
-                index.Packages[path] = record;
-                result.CacheMisses++;
+                Data.Packages[path] = record;
+                CacheMisses++;
+                _dirty = true;
+                return record;
             }
             catch (Exception)
             {
-                result.Failed++;
-                result.Failures.Add(key);
+                Failed++;
+                Failures.Add(key);
+                return null;
             }
-
-            if (progress != null && (i % 250 == 0 || i == total - 1)) progress(i + 1, total);
         }
 
-        if (result.CacheMisses > 0 || cached == null || cached.SchemaName != Schema || cached.Stamp != stamp)
-            Write(cachePath, index);
-        return result;
+        public void Save()
+        {
+            if (_dirty) Write(_cachePath, Data);
+        }
+    }
+
+    public static BuildResult LoadOrBuild(IFileProvider provider, string cachePath,
+        IReadOnlyList<string> packageKeys, DateTime? gameUpdate, Action<int, int>? progress = null)
+    {
+        var builder = new Builder(provider, cachePath, gameUpdate);
+        var total = packageKeys.Count;
+        for (var i = 0; i < total; i++)
+        {
+            builder.Ensure(packageKeys[i]);
+            if (progress != null && (i % 250 == 0 || i == total - 1)) progress(i + 1, total);
+        }
+        builder.Save();
+        return new BuildResult
+        {
+            Index = builder.Data,
+            CacheHits = builder.CacheHits,
+            CacheMisses = builder.CacheMisses,
+            Failed = builder.Failed,
+            Failures = builder.Failures,
+            CachePath = cachePath,
+        };
     }
 
     private static string BuildStamp(IFileProvider provider, DateTime? gameUpdate)
@@ -135,6 +186,7 @@ public static class AssetIndex
             record.Assets++;
             var className = string.IsNullOrEmpty(export.ClassName) ? "Unknown" : export.ClassName;
             record.Classes[className] = record.Classes.GetValueOrDefault(className) + 1;
+            record.AssetList.Add(new AssetRecord { Name = export.ObjectName.Text, ClassName = className });
         }
         foreach (var import in package.ImportMap)
         {
@@ -191,6 +243,11 @@ public static class AssetIndex
             var resolvedClass = package.ResolveObjectIndex(export.ClassIndex);
             var className = resolvedClass?.Name.Text ?? "Unknown";
             record.Classes[className] = record.Classes.GetValueOrDefault(className) + 1;
+            record.AssetList.Add(new AssetRecord
+            {
+                Name = package.CreateFNameFromMappedName(export.ObjectName).Text,
+                ClassName = className,
+            });
         }
         foreach (var import in package.ImportMap)
         {

@@ -1704,6 +1704,117 @@ internal static class Program
             return 0;
         }
 
+        if (args.Contains("plan"))
+        {
+            var terms = args.SkipWhile(a => a != "plan").Skip(1).ToList();
+            var rootArg = terms.FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(rootArg))
+            {
+                Console.WriteLine("PLAN needs a package or object path");
+                return 2;
+            }
+            var maxDepth = 12;
+            if (terms.Count > 1 && int.TryParse(terms[1], out var parsedDepth)) maxDepth = Math.Max(0, parsedDepth);
+            var maxPackages = 5000;
+            if (terms.Count > 2 && int.TryParse(terms[2], out var parsedPackages)) maxPackages = Math.Max(0, parsedPackages);
+
+            var rootPath = AssetIndex.NormalizePackagePath(rootArg);
+            var keyByPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var key in vm.Provider.Files.Keys.Where(k => k.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase)))
+                keyByPath[AssetIndex.NormalizePackagePath(key)] = key;
+            if (!keyByPath.TryGetValue(rootPath, out var rootKey))
+            {
+                Console.WriteLine("PLAN_ROOT_MISSING " + rootPath);
+                return 2;
+            }
+
+            var builder = new AssetIndex.Builder(vm.Provider, Path.Combine(outDir, "asset-index.json"), MapExport.LastGameUpdate());
+            var queue = new Queue<(string Key, int Depth)>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { rootPath };
+            var packages = new List<AssetIndex.PackageRecord>();
+            var missing = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var backEdges = 0;
+            var truncated = false;
+            queue.Enqueue((rootKey, 0));
+            while (queue.Count > 0)
+            {
+                if (maxPackages > 0 && packages.Count >= maxPackages) { truncated = true; break; }
+                var (key, depth) = queue.Dequeue();
+                var record = builder.Ensure(key);
+                if (record == null) continue;
+                packages.Add(record);
+                foreach (var edge in record.Edges)
+                {
+                    var target = AssetIndex.NormalizePackagePath(edge.Target);
+                    if (string.IsNullOrEmpty(target)) continue;
+                    if (!keyByPath.TryGetValue(target, out var targetKey))
+                    {
+                        missing[target] = missing.GetValueOrDefault(target) + 1;
+                        continue;
+                    }
+                    if (!seen.Add(target))
+                    {
+                        backEdges++;
+                        continue;
+                    }
+                    if (depth < maxDepth) queue.Enqueue((targetKey, depth + 1));
+                }
+            }
+            builder.Save();
+
+            var assets = packages.SelectMany(package => package.AssetList.Select(asset => new
+            {
+                Package = package.Path,
+                asset.Name,
+                asset.ClassName,
+            })).ToList();
+            var classCounts = assets.GroupBy(asset => asset.ClassName)
+                .OrderByDescending(group => group.Count())
+                .Select(group => new { Class = group.Key, Count = group.Count() })
+                .ToList();
+            var projectMissing = missing.Keys.Count(path => !path.StartsWith("/Engine", StringComparison.OrdinalIgnoreCase));
+            var engineMissing = missing.Keys.Count(path => path.StartsWith("/Engine", StringComparison.OrdinalIgnoreCase));
+            var summary = new
+            {
+                Root = rootPath,
+                MaxDepth = maxDepth,
+                MaxPackages = maxPackages,
+                Packages = packages.Count,
+                Assets = assets.Count,
+                Edges = packages.Sum(package => package.Edges.Count),
+                Classes = classCounts,
+                MissingProjectPackages = projectMissing,
+                MissingEnginePackages = engineMissing,
+                Missing = missing.OrderByDescending(pair => pair.Value).Take(100)
+                    .Select(pair => new { Package = pair.Key, References = pair.Value }).ToList(),
+                BackEdges = backEdges,
+                Truncated = truncated,
+                CacheHits = builder.CacheHits,
+                CacheMisses = builder.CacheMisses,
+                Failed = builder.Failed,
+                Failures = builder.Failures.Take(40).ToList(),
+            };
+            Directory.CreateDirectory(outDir);
+            var suffix = ExportManifest.SafeName(rootPath.Trim('/').Replace('/', '_'));
+            var planPath = Path.Combine(outDir, "plan-" + suffix + ".json");
+            File.WriteAllText(planPath, JsonConvert.SerializeObject(new
+            {
+                Summary = summary,
+                Packages = packages.Select(package => new
+                {
+                    package.Path,
+                    package.Exports,
+                    package.Imports,
+                    package.Assets,
+                    package.Classes,
+                }),
+                Assets = assets,
+            }, Formatting.Indented));
+            Console.WriteLine("PLAN " + JsonConvert.SerializeObject(summary));
+            Console.WriteLine("PLAN_WROTE " + planPath);
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("inventory"))
         {
             var rawTypes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
