@@ -72,7 +72,7 @@ animation/audio packages.
 
 1. Preserve animation notifies/curves/root motion and montage structure in the FBX/manifest route, and record additive flags explicitly.
 2. Reconstruct the original UE material parent/functions/static switches and map the manifest's source parameters onto native instances; the glTF importer already creates BaseColor/Normal/Occlusion/MetallicRoughness instances with source material names.
-3. Assemble LODs into a single UE LOD chain, reconstruct sockets and attachments, and parent material instances.
+3. Assemble LODs into a single UE LOD chain (TP Wushu has 3 LODs: 14,627 / 9,667 / 4,398 vertices), persist UE skeleton sockets (Blender bone-following empties work; UE mesh sockets do not survive save yet), and parent material instances.
 4. Reusable-model library: Blender scene sends reuse armatures (5/5, actions persist); Unreal scenes write shared meshes/skeletons under `/Game/ValorantPorting/Shared` and add new AnimSequences (reload then fire: 4 meshes / 4 skeletons / 4 clips). Remaining: LOD chains, sockets and material reuse in Shared.
 5. Add map and VFX/audio destination adapters; document destination capability parity.
 6. Obtain the decision for the 18 self-based additive clips (keep refusing or export raw deltas).

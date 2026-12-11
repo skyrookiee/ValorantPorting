@@ -16,6 +16,9 @@ public class ExportPart
     public PartPlacement? Placement; // where the part sits in a model of several parts (ability props)
     public PartBoneAttachment? AttachToBone; // a part the game attaches to a bone of the model's first part (Jett's ult knives)
     public string? AnimationPath; // the animation the game plays on this part (.psa): a finisher's wolf, put on it at import
+    public int LodIndex; // 0-based LOD this part holds (the mesh exporter writes one part per LOD)
+    public int LodCount = 1; // how many LODs the source mesh has
+    public List<ExportSocket> Sockets = new(); // skeleton sockets (MuzzlePoint, CS_WeaponPoint, ...)
 
     public List<int> DisabledSections = new(); // sections the game never draws (leftovers under cloth/body parts)
 
@@ -64,6 +67,9 @@ public record TextureParameter(string Name, string Value);
 public record PartPlacement(FVector Location, FRotator Rotation, FVector Scale);
 
 public record PartBoneAttachment(string Bone, FVector Location, FRotator Rotation, FVector Scale);
+
+public record ExportSocket(string Name, string Bone, FVector Location, FRotator Rotation, FVector Scale,
+    bool ForceAlwaysAnimated);
 
 public record ScalarParameter(string Name, float Value);
 

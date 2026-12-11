@@ -12,6 +12,7 @@ using CUE4Parse_Conversion.Meshes;
 using CUE4Parse_Conversion.Options;
 using CUE4Parse_Conversion.Textures;
 using CUE4Parse.UE4.Assets.Exports;
+using CUE4Parse.UE4.Assets.Exports.Animation;
 using CUE4Parse.UE4.Assets.Exports.Material;
 using CUE4Parse.UE4.Assets.Exports.SkeletalMesh;
 using CUE4Parse.UE4.Assets.Exports.StaticMesh;
@@ -737,6 +738,7 @@ public static class ExportHelpers
         exportPart.MeshPath = skeletalMesh.GetPathName();
         exportPart.MeshName = skeletalMesh.Name + "_LOD0.ao";
         Save(skeletalMesh);
+        AddSockets(exportPart, skeletalMesh);
 
         AddSectionMaterials(exportPart, convertedMesh.LODs[0].Sections, section => convertedMesh.GetMaterial(section)?.Material);
         if (skeletalMesh.LODModels?.FirstOrDefault()?.Sections is { } sourceSections && sourceSections.Length == exportPart.SectionMaterialSlots.Count)
@@ -753,6 +755,25 @@ public static class ExportHelpers
             }
         exportParts.Add(exportPart);
         return exportParts.Count - 1;
+    }
+
+    // The skeleton's sockets (a gun's MuzzlePoint/Magazine, an agent's CS_WeaponPoint), with their relative transform.
+    private static void AddSockets(ExportPart part, USkeletalMesh mesh)
+    {
+        try
+        {
+            if (mesh.Skeleton?.Load() is not USkeleton skeleton) return;
+            foreach (var index in skeleton.Sockets)
+            {
+                if (index.IsNull || index.Load() is not USkeletalMeshSocket socket) continue;
+                part.Sockets.Add(new ExportSocket(socket.SocketName.Text, socket.BoneName.Text,
+                    socket.RelativeLocation, socket.RelativeRotation, socket.RelativeScale, socket.bForceAlwaysAnimated));
+            }
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warning($"Could not read {mesh.Name}'s skeleton sockets ({ex.Message}).");
+        }
     }
 
     public static int SMesh(UStaticMesh? staticMesh, List<ExportPart> exportParts)

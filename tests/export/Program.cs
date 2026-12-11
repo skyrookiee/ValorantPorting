@@ -317,6 +317,70 @@ internal static class Program
             return manifest.AnimationSteps.Count > 0 && manifest.Files["psa"].Count > 0 ? 0 : 1;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("dumpmesh"))
+        {
+            var objectPath = Environment.GetCommandLineArgs().SkipWhile(a => a != "dumpmesh").Skip(1).FirstOrDefault();
+            if (objectPath is null) { Console.WriteLine("DUMPMESH needs an object path"); return 1; }
+            var mesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMesh>(objectPath);
+            Console.WriteLine($"DUMPMESH {objectPath} LODModels={mesh.LODModels?.Length ?? 0} LODInfo={mesh.LODInfo?.Length ?? 0} " +
+                              $"MeshSockets={mesh.Sockets?.Length ?? 0} Skeleton={mesh.Skeleton?.ResolvedObject?.GetPathName() ?? ""}");
+            for (var i = 0; i < (mesh.LODModels?.Length ?? 0); i++)
+            {
+                var lod = mesh.LODModels![i];
+                Console.WriteLine($"  LOD{i} sections={lod.Sections?.Length ?? 0} vertices={lod.NumVertices} " +
+                                  $"indices={lod.Indices?.Buffer?.Length ?? 0} texcoords={lod.NumTexCoords} skip={lod.SkipLod}");
+            }
+            if (mesh.Skeleton?.Load() is CUE4Parse.UE4.Assets.Exports.Animation.USkeleton skeleton)
+            {
+                Console.WriteLine($"  SKELETON {skeleton.GetPathName()} sockets={skeleton.Sockets.Length} bones={skeleton.BoneCount}");
+                foreach (var index in skeleton.Sockets)
+                {
+                    if (index.IsNull || index.Load() is not CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMeshSocket socket) continue;
+                    Console.WriteLine($"    SOCKET {socket.SocketName.Text} bone={socket.BoneName.Text} " +
+                                      $"loc={socket.RelativeLocation} rot={socket.RelativeRotation} scale={socket.RelativeScale}");
+                }
+            }
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("meshsockets"))
+        {
+            var objectPath = Environment.GetCommandLineArgs().SkipWhile(a => a != "meshsockets").Skip(1).FirstOrDefault();
+            if (objectPath is null) { Console.WriteLine("MESHSOCKETS needs an object path"); return 1; }
+            var mesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMesh>(objectPath);
+            var parts = new List<ValorantPorting.Export.ExportPart>();
+            ValorantPorting.Export.ExportHelpers.Mesh(mesh, parts);
+            var manifest = ValorantPorting.Export.ExportManifest.From(
+                new ValorantPorting.Export.ExportData { Name = mesh.Name, Type = "Character", Parts = parts }, "test");
+            foreach (var part in manifest.Parts)
+                foreach (var socket in part.Sockets)
+                    Console.WriteLine($"MESHSOCKET {part.MeshName} {socket.Name} bone={socket.Bone} " +
+                                      $"loc=({socket.LocationX},{socket.LocationY},{socket.LocationZ}) " +
+                                      $"rot=({socket.RotationPitch},{socket.RotationYaw},{socket.RotationRoll})");
+            return manifest.Parts.Sum(p => p.Sockets.Count) > 0 ? 0 : 1;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("socketprobe"))
+        {
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "socketprobe").Skip(1).ToList();
+            var objectPath = terms.FirstOrDefault() ??
+                             "/Game/Characters/Wushu/S0/3P/Models/TP_Wushu_S0_Skelmesh.TP_Wushu_S0_Skelmesh";
+            var mesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMesh>(objectPath);
+            var parts = new List<ValorantPorting.Export.ExportPart>();
+            ValorantPorting.Export.ExportHelpers.Mesh(mesh, parts);
+            var exportData = new ValorantPorting.Export.ExportData { Name = "TP Wushu Sockets", Type = "Character", Parts = parts };
+            var result = await ValorantPorting.Export.Unreal.UnrealGltfExport.Export(exportData, objectPath);
+            var manifest = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(result.Manifest));
+            var sockets = manifest["Parts"]?.SelectMany(p => p["Sockets"] ?? new Newtonsoft.Json.Linq.JArray()).ToList() ??
+                          new List<Newtonsoft.Json.Linq.JToken>();
+            Console.WriteLine($"SOCKETPROBE gltf={result.Meshes.Count} failures={result.Failures.Count} " +
+                              $"sockets={sockets.Count} manifest={result.Manifest}");
+            foreach (var socket in sockets)
+                Console.WriteLine($"SOCKETPROBE_SOCKET {socket["Name"]} bone={socket["Bone"]} " +
+                                  $"rot=({socket["RotationPitch"]},{socket["RotationYaw"]},{socket["RotationRoll"]})");
+            return sockets.Count > 0 && result.Failures.Count == 0 ? 0 : 1;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("listexports"))
         {
             var packages = Environment.GetCommandLineArgs().SkipWhile(a => a != "listexports").Skip(1).ToList();

@@ -81,6 +81,11 @@ The Unreal glTF import also creates native `MaterialInstanceConstant` assets wit
 BaseColor/Normal/Occlusion/MetallicRoughness texture parameters and blend variants; the original Valorant parent
 graph/static switches are still not recovered.
 
+Skeleton sockets are now extracted into the manifest (TP Wushu: `CS_WeaponPoint`; Vandal: 7 gun sockets). Blender
+creates bone-following empties and the test passes; Unreal mesh socket creation works in-session but its save/reopen
+persistence is still experimental. The audit also found the TP Wushu mesh has **3 LODs** (14,627 / 9,667 / 4,398
+vertices) while the exporter currently writes only LOD0; all-LOD export/assembly is the next geometry gap.
+
 Both destinations now use the shared `SceneManifest` builder. Blender scene sends write `Exports/Blender/<scene>/scene.json`
 plus a manifest with parts/materials/`AnimationSteps`/`AnimationSources` and the PSA list; Unreal adds glTF/FBX and
 per-armature clips. Validated Blender scene manifest: 2 steps, 1 source, 2 PSAs, 2 notifies, 2 sections.

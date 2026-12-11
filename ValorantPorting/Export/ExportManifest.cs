@@ -39,8 +39,27 @@ public sealed class ExportManifest
         public string MeshName;
         public string SourceMeshPath;
         public string Part;
+        public int LodIndex;
+        public int LodCount = 1;
         public List<string> Attachments = new();
+        public List<ManifestSocket> Sockets = new();
         public List<ManifestMaterial> Materials = new();
+    }
+
+    public sealed class ManifestSocket
+    {
+        public string Name;
+        public string Bone;
+        public double LocationX;
+        public double LocationY;
+        public double LocationZ;
+        public double RotationPitch;
+        public double RotationYaw;
+        public double RotationRoll;
+        public double ScaleX = 1;
+        public double ScaleY = 1;
+        public double ScaleZ = 1;
+        public bool ForceAlwaysAnimated;
     }
 
     public sealed class ManifestMaterial
@@ -205,7 +224,24 @@ public sealed class ExportManifest
                 MeshName = part.MeshName,
                 SourceMeshPath = part.MeshPath,
                 Part = part.Part,
+                LodIndex = part.LodIndex,
+                LodCount = part.LodCount,
                 Attachments = part.Attatchments.Select(a => a.AttatchmentName).ToList(),
+                Sockets = part.Sockets.Select(s => new ManifestSocket
+                {
+                    Name = s.Name,
+                    Bone = s.Bone,
+                    LocationX = s.Location.X,
+                    LocationY = s.Location.Y,
+                    LocationZ = s.Location.Z,
+                    RotationPitch = s.Rotation.Pitch,
+                    RotationYaw = s.Rotation.Yaw,
+                    RotationRoll = s.Rotation.Roll,
+                    ScaleX = s.Scale.X,
+                    ScaleY = s.Scale.Y,
+                    ScaleZ = s.Scale.Z,
+                    ForceAlwaysAnimated = s.ForceAlwaysAnimated,
+                }).ToList(),
             };
             if (string.IsNullOrEmpty(part.MeshPath)) Missing.Add("mesh:" + part.MeshName);
             foreach (var material in part.Materials.Concat(part.OverrideMaterials).Concat(part.StyleMaterials))

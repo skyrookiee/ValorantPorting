@@ -2835,6 +2835,43 @@ def import_scene(data):
     Log.information(f"Imported scene {data.get('Name')} ({len(data.get('Steps') or [])} steps)")
 
 
+def add_socket_empties(armature, sockets, collection):
+    """The source skeleton sockets as empties that follow their bone (a gun's MuzzlePoint/Magazine, an agent's
+    CS_WeaponPoint). The source transform is kept in the empty's vp_socket property and a CHILD_OF constraint."""
+    if armature is None or not sockets:
+        return
+    for data in sockets:
+        name = ("SOCKET_" + (data.get("Name") or "Socket"))[:63]
+        existing = bpy.data.objects.get(name)
+        if existing is not None:
+            bpy.data.objects.remove(existing, do_unlink=True)
+        empty = bpy.data.objects.new(name, None)
+        empty.empty_display_type = 'ARROWS'
+        empty.empty_display_size = 2.0
+        (collection or bpy.context.scene.collection).objects.link(empty)
+        empty["vp_socket"] = json.dumps(data)
+        bone_name = data.get("Bone") or ""
+        bone = armature.pose.bones.get(bone_name)
+        if bone is None:
+            Log.warning(f"Socket {data.get('Name')} is on bone {bone_name}, which this armature doesn't have; "
+                        "kept as an empty without a bone.")
+            continue
+        location = Vector((0.01 * float(data.get("LocationX", 0) or 0),
+                           0.01 * float(data.get("LocationY", 0) or 0),
+                           0.01 * float(data.get("LocationZ", 0) or 0)))
+        rotation = Euler((math.radians(float(data.get("RotationRoll", 0) or 0)),
+                          -math.radians(float(data.get("RotationPitch", 0) or 0)),
+                          -math.radians(float(data.get("RotationYaw", 0) or 0))), 'XYZ')
+        scale = Vector((float(data.get("ScaleX", 1) or 1), float(data.get("ScaleY", 1) or 1),
+                        float(data.get("ScaleZ", 1) or 1)))
+        matrix = Matrix.Translation(location) @ rotation.to_matrix().to_4x4() @ Matrix.Diagonal((*scale, 1.0))
+        empty.matrix_world = armature.matrix_world @ bone.bone.matrix_local @ matrix
+        constraint = empty.constraints.new('CHILD_OF')
+        constraint.target = armature
+        constraint.subtarget = bone_name
+        constraint.inverse_matrix = (armature.matrix_world @ bone.bone.matrix_local).inverted()
+
+
 def import_response(response, holder=None, use_selection=True):
     """holder: the armature a gun/buddy goes on (a scene says so); otherwise (use_selection) the selected armature"""
     if (response.get("Data") or {}).get("Type") == "Scene":
@@ -2929,6 +2966,9 @@ def import_response(response, holder=None, use_selection=True):
                 "Parent": imported_part,
                 "Mesh": mesh
             })
+
+            if has_armature:
+                add_socket_empties(imported_part, part.get("Sockets") or [], new_collection)
 
             for material in part.get("Materials"):
                 index = material.get("SlotIndex")

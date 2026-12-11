@@ -167,6 +167,59 @@ def log_materials(roots):
     return materials
 
 
+def mesh_hint(value):
+    name = (value or "").split(".")[0]
+    return re.sub(r"_LOD\d+$", "", name, flags=re.IGNORECASE)
+
+
+def find_skeletal_mesh(root, hint):
+    if not hint:
+        return None
+    for search in ("/Game/ValorantPorting/Shared/" + safe_name(hint), root, "/Game/ValorantPorting/Shared"):
+        for path in unreal.EditorAssetLibrary.list_assets(search, recursive=True):
+            asset = unreal.EditorAssetLibrary.load_asset(path)
+            if isinstance(asset, unreal.SkeletalMesh) and asset.get_name().startswith(hint):
+                return asset
+    return None
+
+
+def create_sockets(manifest, root):
+    """Recreate the source skeleton sockets on the imported SkeletalMesh (mesh-level sockets)."""
+    created = 0
+    for part in manifest.get("Parts", []):
+        sockets = part.get("Sockets") or []
+        if not sockets:
+            continue
+        hint = mesh_hint(part.get("MeshName", ""))
+        mesh = find_skeletal_mesh(root, hint)
+        if mesh is None:
+            unreal.log_warning("VP_SOCKET_NO_MESH " + hint)
+            continue
+        existing = {str(mesh.get_socket_by_index(i).socket_name) for i in range(mesh.num_sockets())}
+        mesh.modify()
+        for data in sockets:
+            name = safe_name(data.get("Name") or "Socket")
+            if name in existing:
+                continue
+            socket = unreal.new_object(unreal.SkeletalMeshSocket, mesh)
+            socket.rename(name)
+            socket.set_socket_parent(mesh, data.get("Bone") or "None")
+            socket.set_socket_local_transform(unreal.Transform(
+                location=unreal.Vector(data.get("LocationX", 0), data.get("LocationY", 0), data.get("LocationZ", 0)),
+                rotation=unreal.Rotator(pitch=data.get("RotationPitch", 0), yaw=data.get("RotationYaw", 0),
+                                        roll=data.get("RotationRoll", 0)),
+                scale=unreal.Vector(data.get("ScaleX", 1), data.get("ScaleY", 1), data.get("ScaleZ", 1))))
+            mesh.add_socket(socket)
+            actual = str(mesh.get_socket_by_index(mesh.num_sockets() - 1).socket_name)
+            if actual != name:
+                mesh.rename_socket(actual, name)
+            existing.add(name)
+            created += 1
+            unreal.log("VP_SOCKET " + mesh.get_name() + " " + name + " bone=" + str(data.get("Bone") or ""))
+        unreal.EditorAssetLibrary.save_asset(mesh.get_path_name(), only_if_is_dirty=False)
+    return created
+
+
 def main():
     manifest_path = command_line_value("Manifest")
     if not manifest_path or not os.path.exists(manifest_path):
@@ -195,6 +248,7 @@ def main():
         imported.extend(paths)
         unreal.log("VP_IMPORTED " + glb + " -> " + ", ".join(paths))
 
+    sockets = create_sockets(manifest, root)
     materials = log_materials(list(dict.fromkeys(list(destinations.values()) + [root])))
     animations, failures = import_animations(manifest, root)
     for path in animations:
@@ -211,6 +265,7 @@ def main():
         "destination": root,
         "assets": imported,
         "materials": materials,
+        "sockets": sockets,
         "animations": animations,
         "animation_failures": failures,
         "missing": manifest.get("Missing", []),

@@ -113,6 +113,23 @@ This preserves texture parameters and blend variants natively. The original Valo
 functions and static switches are **not** recovered; the parent is Interchange's `MI_Default_*`. The source
 parent/name/blend/scalar/vector parameters remain in the manifest for a later graph pass.
 
+## Sockets (experimental)
+
+The manifest records source skeleton sockets. The importer recreates them on the imported SkeletalMesh and logs
+`VP_SOCKET`:
+
+```text
+VP_SOCKET TP_Wushu_S0_Skelmesh CS_WeaponPoint bone=R_WeaponPoint
+```
+
+The source audit found 1 socket on the TP Wushu skeleton (`CS_WeaponPoint` on `R_WeaponPoint`, P=90/Y=0/R=-90) and
+7 on the Vandal gun skeleton (`MuzzlePoint`, `Ejection_Shell`, `Magazine`, `Left_Hand_TargetSocket`,
+`Stat_TrackSocket`, `BarrelSocket`, `Bullet1`). Blender gets bone-following empties for them.
+
+UE caveat: the mesh-level socket exists in the importing session, but in the UE 5.8 commandlet test it did not
+survive a save + separate reload with this Python API. The manifest keeps the full source data for a future
+Skeleton/C++ socket pass; this is not yet claimed as persistent Unreal reconstruction.
+
 ## Current limits
 
 - glTF carries geometry, skin weights, skeleton and material slots. It does **not** carry the original Unreal
