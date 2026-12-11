@@ -38,7 +38,11 @@ public partial class AppSettings : ObservableObject
 
     [ObservableProperty] private double chainBlendSeconds = 0.2; // "Play after": how long the last pose eases into the next animation
 
-    [ObservableProperty] private bool chainFromCurrentFrame; // "Play after" starts at Blender's current frame (cuts the rest) instead of the end
+    [ObservableProperty] private bool chainFromCurrentFrame; // "Play after" starts at Blender's current frame (cuts the rest) instead of the end
+
+    // a scene sent to Blender: when the agent or gun is already in the file, apply the animations to it instead of
+    // importing another copy (null in settings files written before this option: treated as on)
+    [ObservableProperty] private bool? reuseSceneModels;
 
     public static void Load()
     {

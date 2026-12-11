@@ -366,6 +366,9 @@
                                 <TextBlock Text="Send scene to Blender" VerticalAlignment="Center" Margin="5 0 0 0" />
                             </StackPanel>
                         </Button>
+                        <CheckBox DockPanel.Dock="Right" Margin="8 0 0 0" Content="Reuse models" VerticalAlignment="Center"
+                                  IsChecked="{Binding ReuseSceneModels, Mode=TwoWay}"
+                                  ToolTip="When the scene's agent or gun is already in the Blender file, apply the new animations to it instead of importing another copy. Turn off to make a separate copy." />
                         <TextBlock Text="Scene" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="White" Margin="0 0 10 0"
                                    ToolTip="A scene gathers an agent, a gun and their animations; &quot;Send scene to Blender&quot; in the bar at the top then brings them in together, the gun already in the agent&apos;s hand." />
                         <ItemsControl ItemsSource="{Binding SceneParts}" VerticalAlignment="Center"

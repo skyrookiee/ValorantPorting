@@ -63,6 +63,11 @@ warnings, and re-import is idempotent. Remaining Unreal work: native material gr
 motion/montages, map/VFX/audio adapters and the shared reusable-model library. Details:
 `docs/DESTINATION_CAPABILITY_MATRIX.md`, `docs/UNREAL_IMPORT_TEST.md`, `unreal/README.md`.
 
+Blender scene sends now reuse the existing agent/gun armature (the scene bar's **Reuse models**, on by default) and
+imported actions keep fake users, so Idle/Reload/Fire survive save/reopen. Sending the same scene twice kept
+**5 armatures before / 5 after**, the gun stayed attached and the reload action persisted
+(`tests/blender/test_scene_reuse.py`, `test_action_persistence.py`).
+
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
 (the fixture is mislabeled "Primordium") is the first acceptance fixture, not a special case.  
 Constraints: CUE4Parse stays **read-only** (no parser changes, no branch/commit). Changes belong in the app export

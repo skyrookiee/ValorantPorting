@@ -486,6 +486,7 @@ public partial class MainViewModel
                 var settings = await AbilitySettings(ability);
                 settings.SceneRole = "ability";
                 settings.SceneTarget = SceneAgent != null ? $"agent:{rig}" : null; // held by the agent
+                settings.ReuseExistingArmatures = ReuseSceneModels;
                 steps.Add(BlenderService.ExportMessage(abilityData, settings));
                 pieces.Add(new ValorantPorting.Export.Unreal.UnrealSceneExport.Piece(abilityData, settings));
             }
@@ -608,6 +609,7 @@ public partial class MainViewModel
         FirstPersonCamera = asset.Type == EAssetType.Character && FirstPersonCamera && asset.Choices.Models.HasFlag(ECharacterModels.FirstPerson),
         SceneRole = role,
         SceneTarget = target,
+        ReuseExistingArmatures = ReuseSceneModels,
         PresetModel = PresetModelOf(asset)
     };
 

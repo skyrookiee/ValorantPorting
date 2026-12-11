@@ -2682,6 +2682,38 @@ def select_only(obj):
         obj.select_set(True)
 
 
+def reusable_scene_armature(step):
+    """The armature a scene step would import when a previous import already made it: same object name, bones and
+    mesh. None when the step still needs a real import (or the model was deleted)."""
+    for part in (step.get("Data") or {}).get("Parts") or []:
+        name = part.get("MeshName")
+        if not name:
+            continue
+        obj = bpy.data.objects.get(name)
+        if obj is None or obj.type != 'ARMATURE' or not len(obj.data.bones):
+            continue
+        has_mesh = next((child for child in obj.children_recursive if child.type == 'MESH'), None) is not None
+        if not has_mesh:
+            continue
+        return obj
+    return None
+
+
+def reattach_reused_gun(gun, holder):
+    """A gun reused from an earlier scene keeps its own armature; point it at the agent this scene uses now."""
+    if gun is None or holder is None:
+        return
+    if next((constraint for constraint in gun.constraints
+             if constraint.type == 'CHILD_OF' and constraint.target == holder), None) is not None:
+        return
+    for constraint in list(gun.constraints):
+        if constraint.type == 'CHILD_OF':
+            gun.constraints.remove(constraint)
+    bone, rotation = weapon_socket(holder)
+    if attach_to_bone(gun, holder, bone, rotation, "hand"):
+        calibrate_attached_weapon(gun, holder)
+
+
 def import_scene(data):
     """A scene from the app, in order: the agent, the gun in the agent's hand, then the animations on each. Each step
     is a normal import/animation; the scene only picks which armature is selected before it."""
@@ -2721,9 +2753,26 @@ def import_scene(data):
                 if selected is not None:
                     animated.add(selected)
                 import_animation(step.get("Data"), update_timeline=False)
+            new_rigs = []
         else:
-            import_response(step, holder=rigs.get(target) if target else None, use_selection=False)
-        new_rigs = [o for o in bpy.data.objects if o not in before and o.type == 'ARMATURE']
+            # Reuse an agent/gun already imported into this file instead of making a second copy. The new scene then
+            # only applies its animations, which is what "add another movement" needs.
+            reuse = bool(settings.get("ReuseExistingArmatures")) and role in ("agent", "gun")
+            existing = reusable_scene_armature(step) if reuse else None
+            if existing is not None:
+                existing.hide_viewport = False
+                existing.hide_render = False
+                for child in existing.children_recursive:
+                    child.hide_viewport = False
+                    child.hide_render = False
+                if role == "gun":
+                    reattach_reused_gun(existing, rigs.get(target) if target else None)
+                new_rigs = [existing]
+                Log.information(f"Scene: reusing the existing {role} armature {existing.name} "
+                                f"({len(existing.data.bones)} bones); no duplicate imported")
+            else:
+                import_response(step, holder=rigs.get(target) if target else None, use_selection=False)
+                new_rigs = [o for o in bpy.data.objects if o not in before and o.type == 'ARMATURE']
         if role == "agent":
             for rig in new_rigs:
                 rigs.setdefault("agent:" + rig.name.split("_")[0].upper(), rig)

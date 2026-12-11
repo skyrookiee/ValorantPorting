@@ -380,6 +380,17 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    // a scene sent to Blender: reuse an agent/gun already in the file instead of importing another copy
+    public bool ReuseSceneModels
+    {
+        get => AppSettings.Current.ReuseSceneModels ?? true;
+        set
+        {
+            AppSettings.Current.ReuseSceneModels = value;
+            OnPropertyChanged();
+        }
+    }
+
     // the game's sounds (gun handling, ability casts, ...) and voice lines (an ultimate's call) that come with animations
     public bool IncludeSoundEffects
     {
