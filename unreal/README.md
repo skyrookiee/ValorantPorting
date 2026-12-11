@@ -76,12 +76,14 @@ Logs: `E:\ValorantPortingUE\import_scene_manifest2.log`, `import_scene_ue2_a.log
 ## Native montages and notifies
 
 `AnimationSources` records the source montage/sequence type, length, rate, root-motion/additive flags, curves,
-notifies, sections and slot segments. The importer rebuilds the native parts it can through the UE 5.8 Python API:
+notifies, sections and slot segments. The importer rebuilds the native parts it can through Python and the optional
+`ValorantPortingEditor` plugin:
 
 ```text
 VP_NOTIFY CS_Wushu_S0_CharSelect_Montage Aud_C time=0.0 class=/Game/Audio/Aud_AnimNotify.Aud_AnimNotify_C
 VP_NOTIFY CS_Wushu_S0_CharSelect_Montage Aud_C time=4.5166 class=/Game/Audio/Aud_AnimNotify.Aud_AnimNotify_C
 VP_SECTIONS_METADATA CS_Wushu_S0_CharSelect_Montage count=2 names=Default, Loop
+VP_MONTAGE_LAYOUT CS_Wushu_S0_CharSelect_Montage sections=2 slots=1
 VP_METADATA CS_Wushu_S0_CharSelect_Montage type=AnimMontage target=CS_Wushu_S0_CharSelect_Montage notifies=2
 ```
 
@@ -98,13 +100,17 @@ VP_VERIFY_MONTAGE    <AnimMontage /Game/ValorantPorting/Shared/Animations/CS_Wus
 VP_VERIFY_NOTIFIES   2
 VP_VERIFY_NOTIFY     time 0.0001     payload Aud_C  class AnimNotify_PlayMontageNotify
 VP_VERIFY_NOTIFY     time 4.5166     payload Aud_C  class AnimNotify_PlayMontageNotify
+VP_SECTION_COUNT     2
+VP_SECTION_NAMES     Default, Loop
+VP_SLOT_TRACKS       DefaultSlot
 Success - 0 error(s), 0 warning(s)
 ```
 
-Limits: the Python API does not expose `CompositeSections` or the montage slot/segment arrays, so the rebuilt montage
-has one native default section covering the composed clip (13.9167 s). The source sections (`Default`, `Loop` at
-5.1667 s) and slot segments stay in the manifest and are logged as metadata; native section boundaries need a
-C++/editor-utility pass. Source notify classes also require the game's assets to exist in the project.
+With the plugin, the importer replaces the factory's default section with the source sections (`Default` at 0,
+`Loop` at 5.1667 s) and renames the slot track to `DefaultSlot`; the separate reload above confirms both persisted.
+Without the plugin, sections/slot names stay metadata. Slot segments still reference the composed clip Blender wrote
+for the step; the per-segment source layout (two source segments) remains metadata-only. Source notify classes also
+require the game's assets to exist in the project.
 
 ## Shared agent/weapon library
 
@@ -387,8 +393,9 @@ not emit.
 - glTF carries geometry, skin weights, skeleton and material slots. It does **not** carry the original Unreal
   material graph, static switches, shader permutations or animation tracks.
 - Animation clips are validated for timing and skeleton binding. Native montages/notifies are rebuilt (with the source
-  class when present, otherwise `AnimNotify_PlayMontageNotify` + name payload); montage sections/slot layout and
-  root-motion flags on montages remain metadata-only. Additive clips use the Blender-side composition only.
+  class when present, otherwise `AnimNotify_PlayMontageNotify` + name payload); with the editor plugin, source montage
+  section names/next links/times and slot names are native. The per-segment slot layout and root-motion flags on
+  montages remain metadata-only. Additive clips use the Blender-side composition only.
 - The FBX contains the scene's final composed action, not one file per source PSA. The manifest keeps each source PSA
   path for traceability.
 - Re-importing the same manifest replaces its clips in place. Scene imports share the stable

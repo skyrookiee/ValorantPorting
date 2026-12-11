@@ -350,11 +350,37 @@ def create_montage(source, sequence, animation_root):
     return montage
 
 
+def apply_montage_layout(montage, source):
+    """Recreate source montage sections and slot names through the editor plugin when it is loaded."""
+    library = getattr(unreal, "ValorantPortingEditorLibrary", None)
+    if library is None:
+        return 0, 0
+    sections = source.get("Sections") or []
+    slots = source.get("Slots") or []
+    applied_sections = 0
+    applied_slots = 0
+    if sections:
+        names = [str(section.get("Name") or "Section") for section in sections]
+        nexts = [str(section.get("NextSection") or "None") for section in sections]
+        times = [float(section.get("Time") or 0.0) for section in sections]
+        try:
+            applied_sections = int(library.apply_montage_sections(montage, names, nexts, times) or 0)
+        except Exception as error:
+            unreal.log_warning("VP_MONTAGE_SECTIONS_FAILED " + montage.get_name() + " " + str(error))
+    if slots:
+        names = [str(slot.get("Name") or "DefaultSlot") for slot in slots]
+        try:
+            applied_slots = int(library.apply_montage_slots(montage, names) or 0)
+        except Exception as error:
+            unreal.log_warning("VP_MONTAGE_SLOTS_FAILED " + montage.get_name() + " " + str(error))
+    return applied_sections, applied_slots
+
+
 def rebuild_animation_metadata(manifest, animations, root):
     """Rebuild native notifies/curves/montages from AnimationSources.
 
-    Sections and the exact montage slot/segment layout are only available as metadata through the Python API;
-    the montage itself is rebuilt from the composed clip that Blender wrote for the same step.
+    The montage is created from the composed clip that Blender wrote for the same step. When the editor plugin is
+    loaded, source section names/times/next links and slot names are applied to it; otherwise they stay metadata.
     """
     sources = manifest.get("AnimationSources") or []
     if not sources:
@@ -374,6 +400,8 @@ def rebuild_animation_metadata(manifest, animations, root):
     curves = 0
     approximated = 0
     sections = 0
+    sections_applied = 0
+    slots_applied = 0
     unmatched = []
     for source in sources:
         matches = match_source_sequences(source, sequences)
@@ -389,6 +417,12 @@ def rebuild_animation_metadata(manifest, animations, root):
             if montage is not None:
                 target = montage
                 montages.append(montage.get_path_name())
+                applied_sections, applied_slots = apply_montage_layout(montage, source)
+                sections_applied += applied_sections
+                slots_applied += applied_slots
+                if applied_sections or applied_slots:
+                    unreal.log("VP_MONTAGE_LAYOUT " + montage.get_name() +
+                               " sections=" + str(applied_sections) + " slots=" + str(applied_slots))
         else:
             apply_root_motion(target, source)
         added, approx = add_animation_notifies(target, source)
@@ -412,7 +446,9 @@ def rebuild_animation_metadata(manifest, animations, root):
         "notifies": notifies,
         "notify_classes_approximated": approximated,
         "curves": curves,
-        "sections_metadata_only": sections,
+        "sections_applied": sections_applied,
+        "sections_metadata_only": max(0, sections - sections_applied),
+        "slots_applied": slots_applied,
         "unmatched": unmatched,
     }
 

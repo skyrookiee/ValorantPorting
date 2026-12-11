@@ -586,7 +586,9 @@ public sealed class ExportManifest
         if (AnimationClips.Any(clip => clip.Additive))
             notes.Add("Animations: self-base additive composition is experimental pending an authorized visual reference.");
         if (AnimationSources.Any(source => source.Sections.Count > 0))
-            notes.Add("Animations: montage sections/slot layout are metadata-only; native montages are rebuilt from the composed clip.");
+            notes.Add("Animations: source montage section names/next links/times and slot names are applied through " +
+                      "the optional ValorantPortingEditor plugin; per-segment slot layout remains metadata-only " +
+                      "because the native montage uses the composed clip.");
         if (Parts.Any(part => part.LodCount > 1))
             notes.Add("Meshes: higher LODs are imported as a native LOD chain; source LODs omitted by the glTF writer are reported.");
         return notes.Distinct(StringComparer.OrdinalIgnoreCase).ToList();

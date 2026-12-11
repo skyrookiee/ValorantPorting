@@ -5,6 +5,7 @@
 #include "ValorantPortingEditor.generated.h"
 
 class AActor;
+class UAnimMontage;
 class UStaticMesh;
 class UWorld;
 
@@ -42,4 +43,13 @@ public:
     static AActor* CreateInstancedMeshActor(UWorld* World, UStaticMesh* Mesh,
         const TArray<FTransform>& WorldTransforms, const FString& Label, const FString& Folder,
         bool bVisible, bool bCastShadow);
+
+    /** Replace the montage's composite sections with the source names/next/time values. */
+    UFUNCTION(BlueprintCallable, Category = "ValorantPorting")
+    static int32 ApplyMontageSections(UAnimMontage* Montage, const TArray<FString>& Names,
+        const TArray<FString>& NextSections, const TArray<float>& Times);
+
+    /** Rename the montage's slot tracks to the source slot names, adding empty tracks when needed. */
+    UFUNCTION(BlueprintCallable, Category = "ValorantPorting")
+    static int32 ApplyMontageSlots(UAnimMontage* Montage, const TArray<FString>& SlotNames);
 };

@@ -62,7 +62,8 @@ armature; `unreal/import_manifest.py` imports the meshes and binds the FBX clips
 created. Wushu FP + Standard Vandal agent/gun reload produced 2 AnimSequences at 2.9333 s each with 0 errors / 0
 warnings, and re-import is idempotent. Instanced meshes now carry all LODs, a persistent native LOD chain, mesh+
 skeleton sockets, audio and rebuilt montages/notifies. Remaining Unreal work: original material functions/static
-switches, native montage sections/segments (Python API limitation), map/VFX/audio cue adapters and bulk UI selection.
+switches, montage per-segment layout (the native track uses the composed clip), map/VFX/audio cue adapters and bulk UI
+selection.
 Details: `docs/DESTINATION_CAPABILITY_MATRIX.md`, `docs/UNREAL_IMPORT_TEST.md`, `unreal/README.md`.
 
 Blender scene sends now reuse the existing agent/gun armature (the scene bar's **Reuse models**, on by default) and
@@ -76,9 +77,10 @@ yielded 2 notifies, 2 sections, 1 slot and 2 segments; the Vandal reload yielded
 adds those notifies/sections as per-action pose markers (`VP Aud_C`, `VP Section: Loop`), validated 4/4 markers.
 Unreal rebuilds a native `AnimMontage` from the composed clip and adds native notify events at the source times
 (`Aud_C` at 0 s and 4.5166 s, persisted after reload). Because the source notify class is absent in the test project,
-events use `AnimNotify_PlayMontageNotify` with the source name as payload. The Python API cannot set
-`CompositeSections`, so the native montage has one default section; the two source sections and slot segments stay in
-the manifest and are logged by `VP_SECTIONS_METADATA`.
+events use `AnimNotify_PlayMontageNotify` with the source name as payload. The `ValorantPortingEditor` plugin applies
+the two source sections (`Default` at 0, `Loop` at 5.1667 s) and the `DefaultSlot` name; a separate reload reports
+2 sections with those names and the slot, `sections_applied=2`, `sections_metadata_only=0`, `slots_applied=1`. The
+native track still references the composed clip, so the two source segments remain metadata-only.
 
 Unreal scene imports now share `/Game/ValorantPorting/Shared/<mesh>` and `/Shared/Animations`; importing the Wushu +
 Vandal reload scene and then the fire scene left **4 meshes / 4 skeletons / 4 AnimSequences** with 0 errors and no

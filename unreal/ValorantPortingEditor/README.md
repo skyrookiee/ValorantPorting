@@ -12,6 +12,10 @@ of the mesh itself, but no `add_convex_collision` / `BodySetup.AggGeom` access. 
 - `create_instanced_mesh_actor(world, mesh, transforms, label, folder, visible, cast_shadow)` — spawn an actor with
   a native `UInstancedStaticMeshComponent` registered through `AddInstanceComponent`, so the component survives a
   level save/reload. Python-created ISM components do not.
+- `apply_montage_sections(montage, names, next_sections, times)` — replace the montage's composite sections with
+  the source section names, next links and absolute times.
+- `apply_montage_slots(montage, slot_names)` — rename/create the montage slot tracks from the source slot names.
+  The slot segments still come from the composed clip; per-segment source layout remains metadata-only.
 
 `unreal/import_map_native.py` detects the plugin and applies every `Parts[].Collision[]` entry from the manifest.
 When the plugin is absent it logs `VP_MAP_COLLISION_PLUGIN_MISSING` and keeps the explicit box approximation.

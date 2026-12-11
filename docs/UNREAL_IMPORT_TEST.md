@@ -98,8 +98,9 @@ idempotent: two consecutive imports left exactly the two AnimSequences and repor
 times. Logs: `E:\ValorantPortingUE\import_app_scene.log`, `import_scene_ue2_a.log`, `import_scene_ue2_b.log`,
 `list_ue2_anims.log`.
 
-This confirms the coordinated agent + weapon animation path. Native montages/notifies are now rebuilt where the
-UE 5.8 Python API exposes them; montage sections and slot/segment layout remain metadata-only.
+This confirms the coordinated agent + weapon animation path. Native montages/notifies are rebuilt; with the editor
+plugin, source montage section names/next links/times and slot names are native. The per-segment slot layout remains
+metadata-only.
 
 ## Animation metadata extraction
 
@@ -122,12 +123,13 @@ FP_Core_AK_S0_Reload  AnimSequence  length=2.9333 s  frames=177  rate=1  loop=Fa
 
 The same metadata was written into a scene manifest (`AnimationSources`: 2 notifies, 2 sections, 1 slot) and the
 scene exported 5 glTF + 1 composed FBX. The importer then created a native `AnimMontage` from the composed clip,
-added native notify events, and kept the source sections/segments as metadata:
+added native notify events, and applied the source sections/slot names through the editor plugin:
 
 ```text
 VP_NOTIFY CS_Wushu_S0_CharSelect_Montage Aud_C time=0.0 class=/Game/Audio/Aud_AnimNotify.Aud_AnimNotify_C
 VP_NOTIFY CS_Wushu_S0_CharSelect_Montage Aud_C time=4.5166 class=/Game/Audio/Aud_AnimNotify.Aud_AnimNotify_C
 VP_SECTIONS_METADATA CS_Wushu_S0_CharSelect_Montage count=2 names=Default, Loop
+VP_MONTAGE_LAYOUT CS_Wushu_S0_CharSelect_Montage sections=2 slots=1
 VP_METADATA CS_Wushu_S0_CharSelect_Montage type=AnimMontage ... notifies=2 sections=2
 Success - 0 error(s), 1 warning(s)
 ```
@@ -139,14 +141,19 @@ VP_VERIFY_MONTAGE  /Game/ValorantPorting/Shared/Animations/CS_Wushu_S0_CharSelec
 VP_VERIFY_NOTIFIES 2
 VP_VERIFY_NOTIFY   time 0.0001  duration 0.0  class AnimNotify_PlayMontageNotify  payload Aud_C
 VP_VERIFY_NOTIFY   time 4.5166  duration 0.0  class AnimNotify_PlayMontageNotify  payload Aud_C
+VP_SECTION_COUNT   2
+VP_SECTION_NAMES   Default, Loop
+VP_SLOT_TRACKS     DefaultSlot
 Success - 0 error(s), 0 warning(s)
 ```
 
 The source notify class (`/Game/Audio/Aud_AnimNotify.Aud_AnimNotify_C`) is not in the test project, so the importer
-uses `AnimNotify_PlayMontageNotify` and stores the source name as the payload. The source montage has two sections;
-the Python API does not expose `CompositeSections`, so the native montage keeps one default section. The 2-section
-layout remains in the manifest and is logged by `VP_SECTIONS_METADATA`. Logs:
-`import_montage_rebuild2.log`, `verify_montage_rebuild3.log`.
+uses `AnimNotify_PlayMontageNotify` and stores the source name as the payload. The plugin's
+`apply_montage_sections`/`apply_montage_slots` replaced the factory's default section with the two source sections
+and renamed the slot to `DefaultSlot`; the reload above confirms both persisted. The source slot has two segments
+(`CS_Wushu_S0_Intro`, `CS_Wushu_S0_Idle_Loop`); the native track still references the composed clip, so the per-segment
+layout remains metadata-only. Import summary: `sections_applied=2`, `sections_metadata_only=0`, `slots_applied=1`.
+Logs: `import_wushu_montage.log`, `probe_montage_sections2.log`.
 
 ## Textures and mips
 
@@ -465,4 +472,4 @@ unsupported/metadata-only items and known approximations. `GoldExport.exe fideli
 from an existing manifest. The full Ascent report lists 1,189 mesh entries, 1,648 material records, 3,855 texture
 slots, 32 levels, 3,987 source actors and 307 override materials, plus the 200 omitted source LODs; the level reload
 confirmed 8,489 native actors. The Wushu scene report lists 5 mesh entries, 14 materials, 78 texture slots, 1 clip,
-1 step and 1 source, and notes the static-switch graph and montage-section approximations.
+1 step and 1 source, and notes the static-switch graph and per-segment montage-layout approximations.

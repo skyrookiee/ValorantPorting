@@ -1,5 +1,7 @@
 #include "ValorantPortingEditor.h"
 
+#include "Animation/AnimLinkableElement.h"
+#include "Animation/AnimMontage.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/CollisionProfile.h"
@@ -168,6 +170,55 @@ AActor* UValorantPortingEditorLibrary::CreateInstancedMeshActor(UWorld* World, U
     Instances->MarkPackageDirty();
     Actor->MarkPackageDirty();
     return Actor;
+}
+
+int32 UValorantPortingEditorLibrary::ApplyMontageSections(UAnimMontage* Montage, const TArray<FString>& Names,
+    const TArray<FString>& NextSections, const TArray<float>& Times)
+{
+    if (Montage == nullptr)
+    {
+        return 0;
+    }
+
+    Montage->Modify();
+    Montage->CompositeSections.Empty();
+    const int32 Count = FMath::Min(FMath::Min(Names.Num(), NextSections.Num()), Times.Num());
+    for (int32 Index = 0; Index < Count; ++Index)
+    {
+        FCompositeSection Section;
+        Section.SectionName = FName(*Names[Index]);
+        Section.NextSectionName = FName(*NextSections[Index]);
+        Section.SetTime(Times[Index], EAnimLinkMethod::Absolute);
+        Montage->CompositeSections.Add(Section);
+    }
+    Montage->PostEditChange();
+    Montage->MarkPackageDirty();
+    return Montage->CompositeSections.Num();
+}
+
+int32 UValorantPortingEditorLibrary::ApplyMontageSlots(UAnimMontage* Montage, const TArray<FString>& SlotNames)
+{
+    if (Montage == nullptr)
+    {
+        return 0;
+    }
+
+    Montage->Modify();
+    for (int32 Index = 0; Index < SlotNames.Num(); ++Index)
+    {
+        const FName SlotName(*SlotNames[Index]);
+        if (Montage->SlotAnimTracks.IsValidIndex(Index))
+        {
+            Montage->SlotAnimTracks[Index].SlotName = SlotName;
+        }
+        else
+        {
+            Montage->AddSlot(SlotName);
+        }
+    }
+    Montage->PostEditChange();
+    Montage->MarkPackageDirty();
+    return Montage->SlotAnimTracks.Num();
 }
 
 IMPLEMENT_MODULE(FDefaultModuleImpl, ValorantPortingEditor);
