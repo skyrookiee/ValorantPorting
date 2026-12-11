@@ -177,8 +177,9 @@ public partial class MainViewModel : ObservableObject
             if (AppSettings.Current.AnimationMode == "Replace" &&
                 AnimationPairs.GunClipFor(upper, Animations) is { } gunClip)
                 gunPath = await Task.Run(() => AnimationExport.ExportPsa(gunClip));
+            var metadata = await AnimationMetadata.FromItemsAsync(new[] { upper, lower });
             BlenderService.SendAnimation(name, lowerPath, upperPath, RepeatCount, lower.IsLoop, upper.IsLoop, sounds: sounds,
-                mode: AppSettings.Current.AnimationMode, preset: preset, gunAnimationPath: gunPath);
+                mode: AppSettings.Current.AnimationMode, preset: preset, gunAnimationPath: gunPath, metadata: metadata);
             UserLibrary.AddRecent(upper.LibraryId);
             UserLibrary.AddRecent(lower.LibraryId);
             AppLog.Information($"Sent {name} (upper + lower body) to BLENDER in {Math.Round(timer.Elapsed.TotalSeconds, 3)}s.");
@@ -1138,6 +1139,7 @@ public partial class MainViewModel : ObservableObject
                 paths.Add(path);
             }
 
+            var metadata = await AnimationMetadata.FromItemsAsync(clips);
             var sounds = await SoundsFor(item);
             // put on top of an animation, an additive one brings its base pose: only its change from it is added
             var additive = AppSettings.Current.AnimationMode == "Layer" && clips.Count == 1 ? await AnimationExport.AdditiveBase(item) : null;
@@ -1151,7 +1153,7 @@ public partial class MainViewModel : ObservableObject
             BlenderService.SendAnimation(item.Name, paths[0], repeat: item.IsLoop ? RepeatCount : 1, lowerLoops: item.IsLoop,
                 sequencePaths: paths.Count > 1 ? paths : null, sounds: sounds, mode: AppSettings.Current.AnimationMode, additive: additive,
                 preset: new SavedScenes.Animation(item.Title, item.LibraryId, null, null, item.IsLoop ? RepeatCount : 1), effects: effects,
-                gunAnimationPath: gunPath);
+                gunAnimationPath: gunPath, metadata: metadata);
             UserLibrary.AddRecent(item.LibraryId);
             AppLog.Information($"Sent animation {item.Name} to BLENDER in {Math.Round(timer.Elapsed.TotalSeconds, 3)}s (applies to the selected armature).");
             _ = Task.Run(() => MemoryHelper.ReleaseAfterLoading($"After sending {item.Name}"));

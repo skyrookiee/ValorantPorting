@@ -1495,6 +1495,38 @@ def show_message(message, title="Valorant Porting", icon='INFO'):
         pass
 
 
+def add_event_markers(action, data):
+    """The source notifies/sections as action pose markers, so Blender keeps the animation's events with the action."""
+    if action is None:
+        return
+    metadata = data.get("Metadata")
+    if not metadata:
+        return
+    if isinstance(metadata, dict):
+        metadata = [metadata]
+    scene = bpy.context.scene
+    fps = scene.render.fps / scene.render.fps_base
+    start, end = action.frame_range
+
+    def add(text, seconds):
+        text = (text or "").strip()
+        if not text or text == "None":
+            text = "Event"
+        name = "VP " + text
+        frame = int(round(start + float(seconds or 0) * fps))
+        frame = max(int(start), min(int(end), frame))
+        if next((m for m in action.pose_markers if m.name == name and m.frame == frame), None) is not None:
+            return
+        marker = action.pose_markers.new(name)
+        marker.frame = frame
+
+    for source in metadata:
+        for notify in source.get("Notifies") or []:
+            add(notify.get("Name") or notify.get("Class"), notify.get("Time"))
+        for section in source.get("Sections") or []:
+            add("Section: " + (section.get("Name") or ""), section.get("Time"))
+
+
 def import_animation(data, armature=None, update_timeline=True):
     """armature: where it goes (a scene says so); otherwise the selected armature.
     update_timeline=False: a scene sets the range once, after all of its animations (agent + gun)."""
@@ -1550,6 +1582,10 @@ def import_animation(data, armature=None, update_timeline=True):
         except Exception as e:
             Log.error(f"Could not add the footprints: {e}")
         record_preset_step(armature, data, mode if base is not None else "Replace", cut_used)
+        try:
+            add_event_markers(action, data)
+        except Exception as e:
+            Log.warning(f"Could not add animation event markers: {e}")
     # an FP arm pose moves the hand; re-align attached 1P guns to the camera/right hand. A gun action can rotate
     # its root too, so re-align the gun itself when it is attached to FP arms. A 3P body pose first gives the hand IK
     # the correct hand orientation, so the gun's hand targets are solved after the first body animation.

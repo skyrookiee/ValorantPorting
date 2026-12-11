@@ -70,7 +70,8 @@ imported actions keep fake users, so Idle/Reload/Fire survive save/reopen. Sendi
 
 Animation metadata extraction now records source frames, rate, loop, root motion, additive/ref pose, retarget source,
 notifies, sections, slot segments and curve keys in the manifest's `AnimationSources`. The Wushu char-select montage
-yielded 2 notifies, 2 sections, 1 slot and 2 segments; the Vandal reload yielded 177 frames / 2.9333 s.
+yielded 2 notifies, 2 sections, 1 slot and 2 segments; the Vandal reload yielded 177 frames / 2.9333 s. Blender also
+adds those notifies/sections as per-action pose markers (`VP Aud_C`, `VP Section: Loop`), validated 4/4 markers.
 
 Unreal scene imports now share `/Game/ValorantPorting/Shared/<mesh>` and `/Shared/Animations`; importing the Wushu +
 Vandal reload scene and then the fire scene left **4 meshes / 4 skeletons / 4 AnimSequences** with 0 errors and no

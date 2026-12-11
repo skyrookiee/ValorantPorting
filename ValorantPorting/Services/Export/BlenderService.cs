@@ -55,9 +55,11 @@ public class BlenderService : SocketServiceBase
     public static void SendAnimation(string name, string psaPath, string? upperPsaPath = null, int repeat = 1,
         bool lowerLoops = false, bool upperLoops = false, IReadOnlyList<string>? sequencePaths = null,
         IReadOnlyList<AnimationSounds.Placed>? sounds = null, string? mode = null, AnimationExport.AdditiveInfo? additive = null,
-        SavedScenes.Animation? preset = null, IReadOnlyList<AgentEffects.Spawn>? effects = null, string? gunAnimationPath = null) =>
+        SavedScenes.Animation? preset = null, IReadOnlyList<AgentEffects.Spawn>? effects = null, string? gunAnimationPath = null,
+        IReadOnlyList<ExportManifest.ManifestAnimationSource>? metadata = null) =>
         SendMessage(JsonConvert.SerializeObject(AnimationMessage(name, psaPath, upperPsaPath, repeat, lowerLoops, upperLoops, sequencePaths,
-            sounds: sounds, mode: mode, additive: additive, preset: preset, effects: effects, gunAnimationPath: gunAnimationPath)));
+            sounds: sounds, mode: mode, additive: additive, preset: preset, effects: effects, gunAnimationPath: gunAnimationPath,
+            metadata: metadata)));
 
     // sceneTarget: in a scene, which armature it goes on ("agent:TP", "agent:FP", "agent:CS" or "gun")
     // gunAnimationPath: the GN clip the gun's own skeleton plays alongside a 1st person arm clip
