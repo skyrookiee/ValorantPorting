@@ -17,11 +17,17 @@ public static class AnimationCatalog
         @"/Equippables/Finishers/(.*/)?(?:(?:TP|FP|CS)_[^/]*|[^/]*_Anim(?:_+v\d+)?)\.uasset$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    public static List<AnimationItem> Build(IFileProvider provider, IEnumerable<FAssetData> registry)
+    public static List<AnimationItem> Build(IFileProvider provider, IEnumerable<FAssetData> registry,
+        IEnumerable<AnimationIndex.Entry>? indexed = null)
     {
+        static string CanonicalPackage(string package) =>
+            package.StartsWith("/Game/", StringComparison.OrdinalIgnoreCase)
+                ? "ShooterGame/Content/" + package["/Game/".Length..]
+                : package;
+
         var items = registry
             .Where(a => a is not null && a.AssetClass.Text == "AnimSequence")
-            .Select(a => new AnimationItem(a.PackageName.Text, a.AssetName.Text))
+            .Select(a => new AnimationItem(CanonicalPackage(a.PackageName.Text), a.AssetName.Text))
             .ToList();
 
         items.AddRange(provider.Files.Keys
@@ -34,7 +40,12 @@ public static class AnimationCatalog
                 return new AnimationItem(package, name);
             }));
 
-        return items.GroupBy(a => a.ObjectPath).Select(g => g.First()).ToList();
+        // The class-based index also finds animation assets stored outside /anim (live narrative, finisher VFX,
+        // skin-specific montages, buddy/totem clips, environmental props).
+        if (indexed != null)
+            items.AddRange(indexed.Select(entry => new AnimationItem(CanonicalPackage(entry.Package), entry.Name)));
+
+        return items.GroupBy(a => a.ObjectPath, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
     }
 
     // Adds the (upper body + lower body) entries the app lists as one animation. The individual halves stay too.

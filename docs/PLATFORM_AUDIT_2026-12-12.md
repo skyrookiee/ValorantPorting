@@ -36,6 +36,28 @@ The fork is therefore best described as **production-capable for the validated B
 fully destination-independent platform**: the shared contract exists, while discovery, planning and several
 reconstruction adapters are still coupled to specific paths and destination scripts.
 
+### Deep research addendum
+
+A follow-up deep-research pass is recorded in [`docs/research/`](research/README.md). It adds independent
+package-header inventory and Blender experiments on top of this audit. The most important new evidence:
+
+- A full header scan of **293,283** packages found **368,434** assets, **74,724** class names and **0 failures**.
+- A class-based animation index found **21,886** animation assets; the path catalog found **22,823**, and the union
+  is **22,927**. **104** animation assets were outside the old `/anim` path scan (live narrative, finisher VFX,
+  skin-specific gun montages, buddy/totem clips, environmental props).
+- **30** agents expose **211** explicit face/lower-body animation references, all covered by the union catalog.
+- **20** weapon families expose **561** explicit animation-slot references (`CharacterAnims*`), with only two
+  literal `None` values. No C# code references these maps; pairing is still name-based.
+- Blender 5.2.2 tests passed for FP Action persistence (3 Actions), LODs (3), event markers (4), sockets (1) and FP
+  scene reuse (5 armatures). The gun contact diagnostic showed a **1.1 m** rest-pose gap that drops to **0.03–0.20 m**
+  after the authored idle/reload pose.
+- Source tab catalogs: 30 agents, 1,443 skins, 20 families, 929 buddies, 24 flexes, 100 ability model files,
+  927 `.umap` packages, 28 map data assets, 22,154 sounds, 61 finisher source folders.
+
+The research library includes the evidence, experiment results, validation framework, architecture
+recommendations and a P0/P1/P2 roadmap. It does not claim 1:1 fidelity or completion of the remaining
+reconstruction gaps.
+
 ## 2. Repository and upstream divergence
 
 | Item | Value | Evidence |

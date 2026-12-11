@@ -1145,20 +1145,44 @@ public partial class MainViewModel : ObservableObject
         }
 
         // The registry may contain none or only some animations (Valorant 13.11 reports zero AnimSequence entries).
-        // AnimationCatalog always unions in the pak file scan (every package under a path mentioning "anim", plus
-        // finishers elsewhere); whatever isn't an animation after all is hidden once the list is classified.
+        // AnimationCatalog unions the registry, the /anim path scan and the cached class-based index. The index is
+        // what finds animations stored outside /anim (live narrative, finisher VFX, skin-specific montages, buddies).
+        var provider = AppVM.CUE4ParseVM.Provider;
         var registry = AppVM.CUE4ParseVM.AssetDataBuffers.Where(a => a is not null).ToList();
-        var items = AnimationCatalog.WithFullBodyPairs(AnimationCatalog.Build(AppVM.CUE4ParseVM.Provider, registry))
+        var animationIndexPath = Path.Combine(App.DataFolder.FullName, "animation-index.json");
+        var animationIndex = AnimationIndex.TryLoadCurrent(animationIndexPath, provider, MapExport.LastGameUpdate());
+        if (animationIndex == null)
+        {
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    var built = AnimationIndex.LoadOrBuild(provider, animationIndexPath, MapExport.LastGameUpdate(),
+                        (done, total) =>
+                        {
+                            if (done % 10000 == 0) AppLog.Information($"Animation index: {done}/{total} packages.");
+                        });
+                    AppLog.Information($"Animation index built: {built.Index.Entries.Count} assets ({built.Failed} failed). " +
+                                       "Restart the app to include newly discovered entries.");
+                }
+                catch (Exception ex)
+                {
+                    AppLog.Warning($"Animation index could not be built ({ex.Message}); using the path scan only.");
+                }
+            });
+        }
+
+        var items = AnimationCatalog.WithFullBodyPairs(AnimationCatalog.Build(provider, registry, animationIndex?.Entries))
             .OrderBy(a => a.Title, StringComparer.OrdinalIgnoreCase)
             .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         Animations = new ObservableCollection<AnimationItem>(items);
-        AppLog.Information($"Animation list loaded: {items.Count} entries.");
+        AppLog.Information($"Animation list loaded: {items.Count} entries" +
+                           (animationIndex is null ? " (class index not built yet)" : $" (class index: {animationIndex.Entries.Count})") + ".");
         MemoryHelper.ReleaseAfterLoading("Animation list loaded");
 
         // montages: hide the ones that only repeat animations already listed, mark the ones playing several in a row
-        var provider = AppVM.CUE4ParseVM.Provider;
         Task.Run(() =>
         {
             var result = AnimationMontages.ClassifyCached(provider, items, MapExport.LastGameUpdate());

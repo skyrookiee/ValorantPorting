@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Threading.Tasks;
 using CUE4Parse.UE4.Assets.Exports;
@@ -768,7 +769,32 @@ internal static class Program
                     };
                     Console.WriteLine("  PROP " + property.Name.Text + " = " + text +
                                       " [CLR " + (value?.GetType().FullName ?? "null") + "]");
-                    if (value is System.Collections.IEnumerable items and not string)
+                    if (value is CUE4Parse.UE4.Assets.Objects.UScriptMap map)
+                    {
+                        foreach (var (mapKey, mapValue) in map.Properties)
+                        {
+                            var keyText = mapKey.GenericValue switch
+                            {
+                                CUE4Parse.UE4.Objects.UObject.FName name => name.Text,
+                                CUE4Parse.UE4.Objects.UObject.FPackageIndex index => index.Name ?? "null",
+                                CUE4Parse.UE4.Assets.Objects.FStructFallback fallback =>
+                                    string.Join(",", fallback.Properties.Select(p => p.Name.Text + "=" + p.Tag?.GenericValue)),
+                                _ => mapKey.GenericValue?.ToString() ?? mapKey.ToString()
+                            };
+                            var valueText = mapValue?.GenericValue switch
+                            {
+                                CUE4Parse.UE4.Objects.UObject.FSoftObjectPath softPath => softPath.AssetPathName.Text,
+                                CUE4Parse.UE4.Objects.UObject.FPackageIndex index =>
+                                    index.Name + " :: " + (index.Load()?.ExportType ?? "unloaded"),
+                                CUE4Parse.UE4.Assets.Objects.FStructFallback fallback =>
+                                    string.Join(",", fallback.Properties.Select(p => p.Name.Text + "=" + p.Tag?.GenericValue)),
+                                null => "null",
+                                var other => other.ToString() ?? "null"
+                            };
+                            Console.WriteLine("    MAP " + keyText + " -> " + valueText);
+                        }
+                    }
+                    else if (value is System.Collections.IEnumerable items and not string)
                     {
                         var itemIndex = 0;
                         foreach (var item in items)
@@ -1336,6 +1362,208 @@ internal static class Program
             return failures.Count == 0 ? 0 : 1;
         }
 
+        if (args.Contains("animstateaudit"))
+        {
+            static string Key(string objectPath)
+            {
+                var dot = objectPath.LastIndexOf('.');
+                var package = dot > 0 ? objectPath[..dot] : objectPath;
+                var name = dot > 0 ? objectPath[(dot + 1)..] : "";
+                return AssetIndex.NormalizePackagePath(package) + "|" + name;
+            }
+
+            var indexPath = Path.Combine(outDir, "animation-index.json");
+            var index = AnimationIndex.TryLoadCurrent(indexPath, vm.Provider, MapExport.LastGameUpdate());
+            var catalog = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers, index?.Entries);
+            var catalogKeys = catalog.Select(item => Key(item.ObjectPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var agents = new List<object>();
+            var totalRefs = 0;
+            var totalMissing = 0;
+            foreach (var agentPath in AssetCatalog.Characters(vm.AssetDataBuffers))
+            {
+                try
+                {
+                    var agentClass = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(agentPath + "_C");
+                    var agentCdo = agentClass?.ClassDefaultObject.Load();
+                    if (agentCdo == null) continue;
+                    if (!agentCdo.TryGetValue(out CUE4Parse.UE4.Objects.UObject.FSoftObjectPath characterPath, "Character")) continue;
+                    if (!characterPath.TryLoad(vm.Provider, out CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass? characterClass) ||
+                        characterClass == null) continue;
+                    var characterCdo = characterClass.ClassDefaultObject.Load();
+                    if (characterCdo == null) continue;
+                    var package = characterClass.GetPathName();
+                    package = package[..package.LastIndexOf('.')];
+                    var state = vm.Provider.LoadPackageObjects(package)
+                        .FirstOrDefault(export => export.Name == "AnimationState_GEN_VARIABLE");
+                    if (state == null) continue;
+
+                    var maps = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var property in state.Properties)
+                    {
+                        if (property.Tag?.GenericValue is not CUE4Parse.UE4.Assets.Objects.UScriptMap scriptMap) continue;
+                        if (!property.Name.Text.StartsWith("Anims", StringComparison.OrdinalIgnoreCase)) continue;
+                        var refs = new List<string>();
+                        foreach (var (mapKey, mapValue) in scriptMap.Properties)
+                        {
+                            var value = mapValue?.GenericValue;
+                            var refPath = value switch
+                            {
+                                CUE4Parse.UE4.Objects.UObject.FPackageIndex packageIndex =>
+                                    packageIndex.ResolvedObject?.GetPathName() ?? packageIndex.Name,
+                                CUE4Parse.UE4.Objects.UObject.FSoftObjectPath softPath => softPath.AssetPathName.Text,
+                                UObject obj => obj.GetPathName(),
+                                _ => null,
+                            };
+                            if (!string.IsNullOrEmpty(refPath)) refs.Add(refPath);
+                        }
+                        maps[property.Name.Text] = refs;
+                    }
+
+                    var missing = maps.Values.SelectMany(paths => paths)
+                        .Where(missingPath => !catalogKeys.Contains(Key(missingPath)))
+                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    totalRefs += maps.Values.Sum(paths => paths.Count);
+                    totalMissing += missing.Count;
+                    agents.Add(new
+                    {
+                        Agent = agentPath,
+                        Character = characterClass.GetPathName(),
+                        Maps = maps.ToDictionary(pair => pair.Key, pair => pair.Value),
+                        Missing = missing,
+                    });
+                    Console.WriteLine("ANIMSTATE " + agentPath[(agentPath.LastIndexOf('/') + 1)..] +
+                                      " maps=" + string.Join(",", maps.Select(pair => pair.Key + ":" + pair.Value.Count)) +
+                                      " missing=" + missing.Count);
+                    foreach (var missingPath in missing.Take(10)) Console.WriteLine("  ANIMSTATE_MISSING " + missingPath);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("ANIMSTATE_FAIL " + agentPath + " " + ex.Message);
+                }
+            }
+
+            var outputPath = Path.Combine(outDir, "animstateaudit.json");
+            File.WriteAllText(outputPath, JsonConvert.SerializeObject(new
+            {
+                Agents = agents.Count,
+                References = totalRefs,
+                Missing = totalMissing,
+                Catalog = catalog.Count,
+                Indexed = index?.Entries.Count ?? 0,
+                Rows = agents,
+            }, Formatting.Indented));
+            Console.WriteLine("ANIMSTATE_TOTAL agents=" + agents.Count + " refs=" + totalRefs +
+                              " missing=" + totalMissing + " catalog=" + catalog.Count +
+                              " indexed=" + (index?.Entries.Count ?? 0) + " wrote=" + outputPath);
+            return 0;
+        }
+
+        if (args.Contains("weaponaudit"))
+        {
+            static string WeaponKey(string objectPath)
+            {
+                var dot = objectPath.LastIndexOf('.');
+                var package = dot > 0 ? objectPath[..dot] : objectPath;
+                var name = dot > 0 ? objectPath[(dot + 1)..] : "";
+                return AssetIndex.NormalizePackagePath(package) + "|" + name;
+            }
+
+            var indexPath = Path.Combine(outDir, "animation-index.json");
+            var index = AnimationIndex.TryLoadCurrent(indexPath, vm.Provider, MapExport.LastGameUpdate());
+            var catalog = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers, index?.Entries);
+            var catalogKeys = catalog.Select(item => WeaponKey(item.ObjectPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var families = new List<object>();
+            var totalSlots = 0;
+            var totalRefs = 0;
+            var totalMissing = 0;
+            foreach (var family in AssetCatalog.WeaponFamilies(vm.AssetDataBuffers))
+            {
+                var skinPath = family.Skins.FirstOrDefault();
+                if (skinPath == null) continue;
+                try
+                {
+                    var skinClass = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(skinPath + "_C");
+                    var skinCdo = skinClass?.ClassDefaultObject.Load();
+                    if (skinCdo == null) continue;
+                    if (!skinCdo.TryGetValue(out CUE4Parse.UE4.Objects.UObject.FSoftObjectPath equippablePath, "Equippable")) continue;
+                    if (!equippablePath.TryLoad(vm.Provider, out CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass? equippableClass) ||
+                        equippableClass == null) continue;
+                    var equippableCdo = equippableClass.ClassDefaultObject.Load();
+                    if (equippableCdo == null) continue;
+                    // Skin -> primary asset -> weapon class. Some skins point straight at the weapon class.
+                    if (!equippableCdo.Properties.Any(property =>
+                            property.Name.Text.StartsWith("CharacterAnims", StringComparison.OrdinalIgnoreCase)) &&
+                        equippableCdo.TryGetValue(out CUE4Parse.UE4.Objects.UObject.FSoftObjectPath weaponPath, "Equippable") &&
+                        weaponPath.TryLoad(vm.Provider, out CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass? weaponClass) &&
+                        weaponClass != null)
+                    {
+                        equippableClass = weaponClass;
+                        equippableCdo = weaponClass.ClassDefaultObject.Load();
+                        if (equippableCdo == null) continue;
+                    }
+
+                    var maps = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var property in equippableCdo.Properties)
+                    {
+                        if (property.Tag?.GenericValue is not CUE4Parse.UE4.Assets.Objects.UScriptMap scriptMap) continue;
+                        if (!property.Name.Text.StartsWith("CharacterAnims", StringComparison.OrdinalIgnoreCase)) continue;
+                        var refs = new List<string>();
+                        foreach (var (mapKey, mapValue) in scriptMap.Properties)
+                        {
+                            var value = mapValue?.GenericValue;
+                            var refPath = value switch
+                            {
+                                CUE4Parse.UE4.Objects.UObject.FPackageIndex packageIndex =>
+                                    packageIndex.ResolvedObject?.GetPathName() ?? packageIndex.Name,
+                                CUE4Parse.UE4.Objects.UObject.FSoftObjectPath softPath => softPath.AssetPathName.Text,
+                                UObject obj => obj.GetPathName(),
+                                _ => null,
+                            };
+                            if (!string.IsNullOrEmpty(refPath)) refs.Add(refPath);
+                        }
+                        maps[property.Name.Text] = refs;
+                    }
+
+                    var missing = maps.Values.SelectMany(paths => paths)
+                        .Where(missingPath => !catalogKeys.Contains(WeaponKey(missingPath)))
+                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                    totalSlots += maps.Values.Sum(paths => paths.Count);
+                    totalRefs += maps.Values.Sum(paths => paths.Count);
+                    totalMissing += missing.Count;
+                    families.Add(new
+                    {
+                        Family = family.Key,
+                        Skin = skinPath,
+                        Equippable = equippableClass.GetPathName(),
+                        Maps = maps.ToDictionary(pair => pair.Key, pair => pair.Value),
+                        Missing = missing,
+                    });
+                    Console.WriteLine("WEAPONAUDIT " + family.Key + " maps=" +
+                                      string.Join(",", maps.Select(pair => pair.Key + ":" + pair.Value.Count)) +
+                                      " missing=" + missing.Count);
+                    foreach (var missingPath in missing.Take(8)) Console.WriteLine("  WEAPONAUDIT_MISSING " + missingPath);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("WEAPONAUDIT_FAIL " + family.Key + " " + ex.Message);
+                }
+            }
+
+            var outputPath = Path.Combine(outDir, "weaponaudit.json");
+            File.WriteAllText(outputPath, JsonConvert.SerializeObject(new
+            {
+                Families = families.Count,
+                Slots = totalSlots,
+                References = totalRefs,
+                Missing = totalMissing,
+                Catalog = catalog.Count,
+                Rows = families,
+            }, Formatting.Indented));
+            Console.WriteLine("WEAPONAUDIT_TOTAL families=" + families.Count + " slots=" + totalSlots +
+                              " refs=" + totalRefs + " missing=" + totalMissing + " wrote=" + outputPath);
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("exportaudit"))
         {
             var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "exportaudit").Skip(1).ToList();
@@ -1543,6 +1771,119 @@ internal static class Program
             File.WriteAllText(Path.Combine(outDir, "asset-census.json"), JsonConvert.SerializeObject(output, Formatting.Indented));
             Console.WriteLine("ASSETCLASSES_WROTE " + Path.Combine(outDir, "asset-census.json"));
             return 0;
+        }
+
+        if (args.Contains("classscan"))
+        {
+            var terms = args.SkipWhile(a => a != "classscan").Skip(1).ToList();
+            var maxPackages = 20000;
+            if (terms.Count > 0 && int.TryParse(terms[0], out var parsedMax)) { maxPackages = parsedMax; terms.RemoveAt(0); }
+            var filter = terms.FirstOrDefault() ?? "";
+            var keys = vm.Provider.Files.Keys
+                .Where(key => key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) ||
+                              key.EndsWith(".umap", StringComparison.OrdinalIgnoreCase))
+                .Where(key => string.IsNullOrEmpty(filter) || key.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (maxPackages > 0 && keys.Count > maxPackages) keys = keys.Take(maxPackages).ToList();
+
+            var classCounts = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var examples = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var animOutside = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var failures = new ConcurrentBag<string>();
+            var scanned = 0;
+            var assets = 0;
+            var animationClasses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "AnimSequence", "AnimMontage", "AnimComposite", "BlendSpace", "BlendSpace1D",
+                "AimOffsetBlendSpace", "AimOffsetBlendSpace1D", "PoseAsset",
+            };
+            Parallel.ForEach(keys, new ParallelOptions
+            {
+                MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount / 2),
+            }, key =>
+            {
+                try
+                {
+                    if (!vm.Provider.TryLoadPackage(key, out var loaded) || loaded == null)
+                    {
+                        failures.Add(key);
+                        return;
+                    }
+                    var packagePath = AssetIndex.NormalizePackagePath(key);
+                    void Add(string className, string objectName)
+                    {
+                        className = string.IsNullOrEmpty(className) ? "Unknown" : className;
+                        classCounts.AddOrUpdate(className, 1, (_, count) => count + 1);
+                        examples.TryAdd(className, packagePath + "." + objectName);
+                        if (animationClasses.Contains(className) &&
+                            !packagePath.Contains("/anim", StringComparison.OrdinalIgnoreCase))
+                            animOutside.TryAdd(packagePath, className + ":" + objectName);
+                    }
+
+                    switch (loaded)
+                    {
+                        case CUE4Parse.UE4.Assets.Package package:
+                            foreach (var export in package.ExportMap)
+                            {
+                                if (!export.IsAsset) continue;
+                                Add(export.ClassName, export.ObjectName.Text);
+                                Interlocked.Increment(ref assets);
+                            }
+                            break;
+                        case CUE4Parse.UE4.Assets.IoPackage ioPackage:
+                            foreach (var export in ioPackage.ExportMap)
+                            {
+                                if (!export.OuterIndex.IsNull) continue;
+                                var className = ioPackage.ResolveObjectIndex(export.ClassIndex)?.Name.Text ?? "Unknown";
+                                Add(className, ioPackage.CreateFNameFromMappedName(export.ObjectName).Text);
+                                Interlocked.Increment(ref assets);
+                            }
+                            break;
+                        default:
+                            failures.Add(key);
+                            break;
+                    }
+                }
+                catch (Exception)
+                {
+                    failures.Add(key);
+                }
+                var done = Interlocked.Increment(ref scanned);
+                if (done % 5000 == 0) Console.WriteLine("CLASSCAN_PROGRESS " + done + "/" + keys.Count);
+            });
+
+            var rows = classCounts.OrderByDescending(pair => pair.Value)
+                .Select(pair => new
+                {
+                    Class = pair.Key,
+                    Count = pair.Value,
+                    Example = examples.GetValueOrDefault(pair.Key, ""),
+                }).ToList();
+            var summary = new
+            {
+                Filter = filter,
+                Limit = maxPackages,
+                Packages = keys.Count,
+                Scanned = scanned,
+                Assets = assets,
+                Classes = rows.Count,
+                Failed = failures.Count,
+                AnimationOutsideAnimPaths = animOutside.OrderBy(pair => pair.Key)
+                    .Select(pair => new { Package = pair.Key, Asset = pair.Value }).ToList(),
+                ClassRows = rows,
+                Failures = failures.Take(40).ToList(),
+            };
+            Directory.CreateDirectory(outDir);
+            var suffix = string.IsNullOrEmpty(filter) ? "all" : ExportManifest.SafeName(filter.Replace('/', '_'));
+            var outputPath = Path.Combine(outDir, "classscan-" + suffix + ".json");
+            File.WriteAllText(outputPath, JsonConvert.SerializeObject(summary, Formatting.Indented));
+            Console.WriteLine("CLASSCAN packages=" + keys.Count + " scanned=" + scanned + " assets=" + assets +
+                              " classes=" + rows.Count + " failed=" + failures.Count +
+                              " anim_outside_anim=" + animOutside.Count + " wrote=" + outputPath);
+            foreach (var row in rows.Take(40)) Console.WriteLine("CLASSCAN_CLASS " + row.Class + " " + row.Count + " | " + row.Example);
+            foreach (var item in animOutside.Take(20)) Console.WriteLine("CLASSCAN_ANIM_OUTSIDE " + item.Key + " | " + item.Value);
+            return failures.Count == 0 ? 0 : 1;
         }
 
         if (Environment.GetCommandLineArgs().Contains("charcount"))
@@ -1846,6 +2187,49 @@ internal static class Program
                               " map_world_packages=" + summary.MapWorldPackages + " anim_registry=" + summary.AnimationRegistrySequences +
                               " anim_packages=" + summary.AnimationPackages);
             Console.WriteLine("INVENTORY_WROTE " + inventoryPath);
+            return 0;
+        }
+
+        if (args.Contains("tabaudit"))
+        {
+            var indexPath = Path.Combine(outDir, "animation-index.json");
+            var index = AnimationIndex.TryLoadCurrent(indexPath, vm.Provider, MapExport.LastGameUpdate());
+            var animationCatalog = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers, index?.Entries);
+            var abilityModel = new System.Text.RegularExpressions.Regex(
+                @"^ShooterGame/Content/Characters/[^_/][^/]*/S0/Ability_[^/]+/.*(Skelmesh|Staticmesh)\.uasset$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            var abilityFiles = vm.Provider.Files.Keys.Count(path => abilityModel.IsMatch(path));
+            var soundCount = 0;
+            try { soundCount = GameSounds.List(vm.Provider).Count; }
+            catch (Exception ex) { Console.WriteLine("TABAUDIT_SOUND_FAIL " + ex.Message); }
+            var finisherCount = 0;
+            try { finisherCount = FinisherExport.List(vm.Provider).Count; }
+            catch (Exception ex) { Console.WriteLine("TABAUDIT_FINISHER_FAIL " + ex.Message); }
+            var rows = new[]
+            {
+                new { Tab = "Agents", Count = AssetCatalog.Characters(vm.AssetDataBuffers).Count, Source = "CharacterDataAsset (normalized)" },
+                new { Tab = "Weapon Skins", Count = AssetCatalog.WeaponSkins(vm.AssetDataBuffers).Count, Source = "EquippableSkinDataAsset (normalized)" },
+                new { Tab = "Weapon Families", Count = AssetCatalog.WeaponFamilies(vm.AssetDataBuffers).Count, Source = "Guns/<category>/<gun>" },
+                new { Tab = "Gun Buddies", Count = AssetCatalog.Charms(vm.AssetDataBuffers).Count, Source = "EquippableCharmDataAsset (normalized)" },
+                new { Tab = "Flexes", Count = AssetCatalog.NormalizedPrimaryAssets(vm.AssetDataBuffers, "TotemDataAsset").Count, Source = "TotemDataAsset (normalized)" },
+                new { Tab = "Abilities (model files)", Count = abilityFiles, Source = "AbilityModel.IsMatch" },
+                new { Tab = "Animations (union catalog)", Count = animationCatalog.Count, Source = "AnimationCatalog.Build (registry + path + index)" },
+                new { Tab = "Animations (class index)", Count = index?.Entries.Count ?? 0, Source = "AnimationIndex cache" },
+                new { Tab = "Maps (.umap packages)", Count = vm.Provider.Files.Keys.Count(path => path.EndsWith(".umap", StringComparison.OrdinalIgnoreCase)), Source = "provider files" },
+                new { Tab = "Map DataAssets", Count = AssetCatalog.MapAssets(vm.AssetDataBuffers).Count, Source = "MapDataAsset (normalized)" },
+                new { Tab = "Sounds", Count = soundCount, Source = "GameSounds.List" },
+                new { Tab = "Finishers (source folders)", Count = finisherCount, Source = "FinisherExport.List" },
+            };
+            var outputPath = Path.Combine(outDir, "tabaudit.json");
+            File.WriteAllText(outputPath, JsonConvert.SerializeObject(new
+            {
+                Rows = rows,
+                AnimationIndex = index?.Entries.Count ?? 0,
+                AnimationPathCatalog = animationCatalog.Count,
+                Note = "Counts are source catalogs, not proof that every UI row loaded; the UI applies model/effect filters.",
+            }, Formatting.Indented));
+            foreach (var row in rows) Console.WriteLine("TABAUDIT " + row.Tab + " " + row.Count + " | " + row.Source);
+            Console.WriteLine("TABAUDIT_WROTE " + outputPath);
             return 0;
         }
 
@@ -2220,6 +2604,55 @@ internal static class Program
             Console.WriteLine("ANIMSET agent=" + agent + " weapon=" + weapon + " skin=" + (string.IsNullOrEmpty(skin) ? "-" : skin) +
                               " actions=" + rows.Count + " psas=" + psaCache.Values.Count(path => path != null) + " wrote=" + bundlePath);
             return rows.Count > 0 ? 0 : 1;
+        }
+
+        if (args.Contains("animindex"))
+        {
+            var indexPath = Path.Combine(outDir, "animation-index.json");
+            var result = AnimationIndex.LoadOrBuild(vm.Provider, indexPath, MapExport.LastGameUpdate(),
+                (done, total) =>
+                {
+                    if (done % 10000 == 0 || done == total)
+                        Console.WriteLine("ANIMINDEX_PROGRESS " + done + "/" + total);
+                });
+            var pathOnly = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers);
+            var pathKeys = pathOnly.Select(item =>
+                    AssetIndex.NormalizePackagePath(item.ObjectPath) + "|" + item.Name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var indexed = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers, result.Index.Entries);
+            var missing = result.Index.Entries.Where(entry =>
+                    !pathKeys.Contains(AssetIndex.NormalizePackagePath(entry.Package) + "|" + entry.Name))
+                .OrderBy(entry => entry.Package, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var summary = new
+            {
+                Packages = result.Packages,
+                Scanned = result.Scanned,
+                Failed = result.Failed,
+                FromCache = result.FromCache,
+                IndexedAssets = result.Index.Entries.Count,
+                PathCatalogAssets = pathOnly.Count,
+                IndexedCatalogAssets = indexed.Count,
+                MissingFromPathScan = missing.Count,
+                Missing = missing.Select(entry => new
+                {
+                    entry.Package,
+                    entry.Name,
+                    entry.Class,
+                }).ToList(),
+                Failures = result.Failures,
+            };
+            var outputPath = Path.Combine(outDir, "animindex.json");
+            File.WriteAllText(outputPath, JsonConvert.SerializeObject(summary, Formatting.Indented));
+            Console.WriteLine("ANIMINDEX packages=" + result.Packages + " scanned=" + result.Scanned +
+                              " failed=" + result.Failed + " from_cache=" + result.FromCache +
+                              " indexed=" + result.Index.Entries.Count + " path_catalog=" + pathOnly.Count +
+                              " indexed_catalog=" + indexed.Count + " missing_from_path=" + missing.Count +
+                              " wrote=" + outputPath);
+            foreach (var entry in missing.Take(40))
+                Console.WriteLine("ANIMINDEX_MISSING " + entry.Class + " " + entry.Package + "." + entry.Name);
+            return result.Failed == 0 ? 0 : 1;
         }
 
         if (Environment.GetCommandLineArgs().Contains("animregistry"))
