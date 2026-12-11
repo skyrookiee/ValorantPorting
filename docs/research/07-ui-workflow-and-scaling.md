@@ -20,6 +20,7 @@
 - The Agents/Weapons/Buddies/Flexes detail panel now shows the source package path.
 - Agents and weapons also show a summary of their explicit source animation slots (face/lower body for agents;
   1P/3P upper/lower for weapons), with the full slot list in the tooltip.
+- Agents show role/codename/shipping name; weapon skins show theme and content tier.
 - The Animation detail panel now shows the source object path.
 - The Ability, Map and Finisher detail panels now show their source object/finisher path.
 

@@ -41,12 +41,61 @@ public partial class MainViewModel : ObservableObject
     public Visibility RelationshipVisibility =>
         string.IsNullOrEmpty(RelationshipSummary) ? Visibility.Collapsed : Visibility.Visible;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SourceMetadataVisibility))]
+    private string sourceMetadata = "";
+    public Visibility SourceMetadataVisibility =>
+        string.IsNullOrEmpty(SourceMetadata) ? Visibility.Collapsed : Visibility.Visible;
+
     partial void OnCurrentAssetChanged(IExportableAsset? value)
     {
         RelationshipSummary = "";
         RelationshipDetails = "";
+        SourceMetadata = "";
         if (value is not AssetSelectorItem tile ||
             CurrentAssetType is not (EAssetType.Character or EAssetType.Weapon)) return;
+
+        try
+        {
+            var main = tile.MainAsset;
+            static string? ShortAssetName(CUE4Parse.UE4.Objects.UObject.FSoftObjectPath path)
+            {
+                var text = path.AssetPathName.Text;
+                if (string.IsNullOrEmpty(text)) return null;
+                var name = text[(text.LastIndexOf('.') + 1)..];
+                foreach (var suffix in new[] { "_PrimaryDataAsset", "_PrimaryAsset", "_C" })
+                    if (name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) name = name[..^suffix.Length];
+                return name.Replace('_', ' ');
+            }
+
+            if (CurrentAssetType == EAssetType.Character)
+            {
+                var role = ShortAssetName(main.GetOrDefault<CUE4Parse.UE4.Objects.UObject.FSoftObjectPath>("Role"));
+                var developer = main.GetOrDefault<CUE4Parse.UE4.Objects.UObject.FName>("DeveloperName").Text;
+                var shipping = main.GetOrDefault<CUE4Parse.UE4.Objects.UObject.FName>("ShippingName").Text;
+                var parts = new List<string>();
+                if (!string.IsNullOrEmpty(role)) parts.Add("Role " + role);
+                if (!string.IsNullOrEmpty(developer)) parts.Add("Codename " + developer);
+                if (!string.IsNullOrEmpty(shipping) && !shipping.Equals(developer, StringComparison.OrdinalIgnoreCase))
+                    parts.Add("Shipping " + shipping);
+                SourceMetadata = string.Join("  |  ", parts);
+            }
+            else
+            {
+                var theme = ShortAssetName(main.GetOrDefault<CUE4Parse.UE4.Objects.UObject.FSoftObjectPath>("Theme"));
+                var tier = ShortAssetName(main.GetOrDefault<CUE4Parse.UE4.Objects.UObject.FSoftObjectPath>("ContentTier"));
+                if (theme != null && theme.StartsWith("Theme ", StringComparison.OrdinalIgnoreCase)) theme = theme[6..];
+                var parts = new List<string>();
+                if (!string.IsNullOrEmpty(theme)) parts.Add("Theme " + theme);
+                if (!string.IsNullOrEmpty(tier)) parts.Add("Tier " + tier);
+                SourceMetadata = string.Join("  |  ", parts);
+            }
+        }
+        catch (Exception)
+        {
+            SourceMetadata = "";
+        }
+        if (CurrentAssetType is not (EAssetType.Character or EAssetType.Weapon)) return;
         var provider = AppVM.CUE4ParseVM?.Provider;
         if (provider == null) return;
         var type = CurrentAssetType;
