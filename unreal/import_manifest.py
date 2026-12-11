@@ -227,6 +227,16 @@ def assemble_lods(manifest, root):
                            " count=" + str(actual))
             except Exception as error:
                 unreal.log_warning("VP_LOD_FAILED " + hint + " LOD" + str(index) + " " + str(error))
+        try:
+            if isinstance(mesh, unreal.SkeletalMesh):
+                persisted = unreal.SkeletalMeshEditorSubsystem.reimport_all_custom_lods(mesh)
+                actual = unreal.SkeletalMeshEditorSubsystem.get_lod_count(mesh)
+            else:
+                persisted = unreal.EditorStaticMeshLibrary.reimport_all_custom_lods(mesh)
+                actual = unreal.EditorStaticMeshLibrary.get_lod_count(mesh)
+            unreal.log("VP_LOD_PERSIST " + hint + " result=" + str(persisted) + " count=" + str(actual))
+        except Exception as error:
+            unreal.log_warning("VP_LOD_PERSIST_FAILED " + hint + " " + str(error))
         mesh.modify()
         unreal.EditorAssetLibrary.save_asset(mesh.get_path_name(), only_if_is_dirty=False)
     return assembled

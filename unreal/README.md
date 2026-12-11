@@ -141,9 +141,10 @@ VP_LOD TP_Wushu_S0_Skelmesh index=1 result=1 count=3
 VP_LOD TP_Wushu_S0_Skelmesh index=2 result=2 count=3
 ```
 
-Caveat: a separate reload showed the LOD0 mesh with `lod_count 1` again; the chain does not persist with this
-Python/commandlet path. The separate LOD meshes persist, so no LOD data is lost. A C++/editor-utility pass is needed
-for a persistent single-mesh LOD chain.
+Caveat: a separate reload showed the LOD0 mesh with `lod_count 1` again; the chain does not persist reliably with
+this Python/commandlet path. `reimport_all_custom_lods` was also tried (in-session count 3) and a fresh import still
+reloaded at 1, so a C++/editor-utility pass is needed for a persistent single-mesh LOD chain. The separate LOD meshes
+persist, so no LOD data is lost.
 
 ## Current limits
 

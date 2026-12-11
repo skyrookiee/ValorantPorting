@@ -220,5 +220,6 @@ Success - 0 error(s), 4 warning(s)
 ```
 
 After a separate reload, the three meshes still exist but the LOD0 mesh reports `lod_count 1`; the native chain
-does not persist with this Python/commandlet path. No LOD data is lost (the separate `_LOD1`/`_LOD2` meshes persist),
-but a persistent single-mesh LOD chain needs a C++/editor-utility pass.
+does not persist with this Python/commandlet path. `reimport_all_custom_lods` was also tried (in-session count 3)
+and a fresh import still reloaded at 1. No LOD data is lost (the separate `_LOD1`/`_LOD2` meshes persist), but a
+persistent single-mesh LOD chain needs a C++/editor-utility pass.
