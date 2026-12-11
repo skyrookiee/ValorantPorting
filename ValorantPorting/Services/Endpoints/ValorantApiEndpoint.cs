@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
@@ -10,7 +11,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using CUE4Parse.UE4.Exceptions;
 using CUE4Parse.UE4.Readers;
-using Ionic.Zlib;
 using RestSharp;
 
 namespace ValorantPorting.Services.Endpoints;
@@ -27,7 +27,10 @@ public class ValorantApiEndpoint : AbstractApiProvider
     {
         var request = new RestRequest(_URL);
         var response = await _client.ExecuteAsync(request, token).ConfigureAwait(false);
-        return new VManifest(response.RawBytes);
+        if (response.RawBytes is not { Length: > 0 } bytes)
+            throw new InvalidOperationException(
+                $"Valorant manifest download failed: {(int) response.StatusCode} {response.StatusCode} {response.ErrorMessage}");
+        return new VManifest(bytes);
     }
 
     public VManifest GetManifest(CancellationToken token)
@@ -53,7 +56,7 @@ public class VManifest
         {
             Header = new VHeader(Ar);
             var compressedBuffer = Ar.ReadBytes((int)Header.CompressedSize);
-            var uncompressedBuffer = ZlibStream.UncompressBuffer(compressedBuffer);
+            var uncompressedBuffer = UncompressZlib(compressedBuffer);
             if (uncompressedBuffer.Length != Header.UncompressedSize)
                 throw new ParserException(Ar,
                     $"Decompression failed, {uncompressedBuffer.Length} != {Header.UncompressedSize}");
@@ -77,6 +80,15 @@ public class VManifest
             UseDefaultCredentials = false,
             AllowAutoRedirect = false
         });
+    }
+
+    private static byte[] UncompressZlib(byte[] data)
+    {
+        using var input = new MemoryStream(data);
+        using var zlib = new ZLibStream(input, CompressionMode.Decompress);
+        using var output = new MemoryStream();
+        zlib.CopyTo(output);
+        return output.ToArray();
     }
 
     public async ValueTask PrefetchChunk(VChunk chunk, CancellationToken cancellationToken)

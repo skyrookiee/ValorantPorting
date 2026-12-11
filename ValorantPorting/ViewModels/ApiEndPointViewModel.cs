@@ -11,7 +11,7 @@ public class ApiEndpointViewModel
     private readonly RestClient _client = new(new RestClientOptions
     {
         UserAgent = $"FModel/{Globals.APP_VERSION}",
-        MaxTimeout = 3 * 1000
+        Timeout = TimeSpan.FromSeconds(3)
     });
 
     public ApiEndpointViewModel()

@@ -19,8 +19,9 @@ exports with zero failures, and a full Ascent native map with 3,965 actors and 6
 
 The main risks are not missing basic functionality; they are **platform risks**:
 
-1. **Known vulnerable dependencies** are still shipped (DotNetZip high, ImageSharp high/moderate transitive,
-   RestSharp moderate).
+1. **Known vulnerable dependencies**: DotNetZip was removed and RestSharp was upgraded in this audit; one transitive
+   ImageSharp 3.1.12 advisory remains because CUE4Parse-Conversion pins it and the patched 3.2.x line is
+   license-gated.
 2. **The in-app updater was hardcoded to the upstream fork's release repository**, not this fork's release channel.
    This audit makes the repository a build-time setting and points it at `skyrvkh/ValorantPorting`.
 3. **There was no automated build/test gate**. A CI workflow and a dependency-free harness selftest were added.
@@ -250,11 +251,11 @@ not imply 1:1 parity where the reports still declare an approximation.
 | Item | Result |
 |---|---|
 | Solution build | `dotnet build ValorantPorting.sln -c Release`, 0 errors, 6.29 s |
-| App project warnings | 614 warning lines: 294 `CS8618`, 122 `CS8600`, 30 `CS8602`, 26 `CS8604`, 20 `CS8625`, 20 `NU1903`, 16 `CS0649`, 12 `NU1902`, 12 `CS8601`, 12 `CS8603`, 12 `CS0108`, 10 `CS0618`, plus smaller groups |
+| App project warnings | 590 unique warning lines: 280 `CS8618`, 122 `CS8600`, 30 `CS8602`, 24 `CS8604`, 20 `CS8625`, 16 `NU1903`, 16 `CS0649`, 12 `CS8601`, 12 `CS8603`, 12 `CS0108`, 10 `CS0618`, 8 `NU1902`, plus smaller groups |
 | Native note | `CUE4Parse-Natives` build prints `cmake` not found and continues; the NuGet package still supplies the native decompressor used by the app |
 | Harness | Builds separately; `GoldExport.exe selftest` passes 11/11 |
 
-The 614 warnings are not just noise: `CS8618`/`CS8600`/`CS8602` indicate nullability assumptions in a codebase that
+The 590 warnings are not just noise: `CS8618`/`CS8600`/`CS8602` indicate nullability assumptions in a codebase that
 loads optional game data, and `CS0649` indicates fields that are never assigned. There is no warnings-as-errors gate.
 
 ### 7.2 Tests
@@ -301,23 +302,29 @@ suite that would catch regressions in these numbers.
 
 ### 9.1 Known vulnerable packages
 
-`dotnet list ValorantPorting/ValorantPorting.csproj package --vulnerable --include-transitive`:
+`dotnet list ValorantPorting/ValorantPorting.csproj package --vulnerable --include-transitive` after the dependency
+cleanup in this audit:
 
 | Package | Resolved | Severity | Advisory |
 |---|---:|---|---|
-| DotNetZip | 1.16.0 | High | GHSA-xhg6-9j5j-w4vf |
-| RestSharp | 108.0.3-alpha.0.5 | Moderate | GHSA-4rr6-2v9v-wcpc |
 | SixLabors.ImageSharp | 3.1.12 (transitive) | High / Moderate | GHSA-v76p-62qx-wwq2, GHSA-j3p4-wp97-rph4, GHSA-j9gm-c75j-xc9q, GHSA-jjfr-hcj7-qf5w, GHSA-gwg2-r3hj-4w44, GHSA-wmxv-xphr-5c9g |
 
-Relevance:
+Resolved in this audit:
 
-- DotNetZip is used by `CustomFileProvider` to open user-selected ZIP/PNG containers.
-- RestSharp is used by the API endpoint layer.
-- ImageSharp is used transitively by CUE4Parse-Conversion for texture encoding/decoding.
+- **DotNetZip 1.16.0 (high)** was removed. `CustomFileProvider` now uses `System.IO.Compression.ZipArchive`, and the
+  manifest zlib decompression uses `System.IO.Compression.ZLibStream`.
+- **RestSharp 108.0.3-alpha.0.5 (moderate)** was upgraded to 114.1.0; `MaxTimeout` became `Timeout`, and the manifest
+  request now throws a clear error when the response has no bytes. The unused Newtonsoft serializer package was
+  removed.
 
-Exploitability depends on whether an attacker can supply the archive/image/API response, but a desktop tool that
-opens user files should treat these as actionable. Upgrading DotNetZip/RestSharp and moving ImageSharp through a
-CUE4Parse update are the direct fixes; a CI advisory gate should prevent regressions.
+ImageSharp remains because CUE4Parse-Conversion pins `SixLabors.ImageSharp` to exactly `[3.1.12]`. The patched 3.2.x
+line requires a Six Labors commercial license at build time (`No Six Labors license found`), so this cannot be fixed
+locally without a licensed build or an upstream CUE4Parse-Conversion update to ImageSharp 4.x. The practical exposure
+is texture decode of game/custom images; the main game pak is trusted, but a custom provider can supply untrusted
+images. A CI advisory gate should keep this visible until the upstream fix lands.
+
+Runtime validation of the upgraded RestSharp was limited to compilation and the new error path: the live manifest
+endpoint failed DNS resolution during this audit (`manifestprobe`), so live-install mode still needs a network test.
 
 ### 9.2 Download and update paths
 
@@ -335,18 +342,20 @@ Severity: **High** = can break trust, safety or a primary workflow; **Medium** =
 
 ### F-01 — High — Known vulnerable dependencies
 
-- **Subsystem:** build/release, archive/image/API input.
-- **Evidence:** `dotnet list ... --vulnerable --include-transitive` output above; package references in
-  `ValorantPorting.csproj`.
-- **Root cause:** stale direct pins and a transitive ImageSharp version inherited from CUE4Parse-Conversion.
-- **Impact:** a malicious ZIP/image/API response could trigger a known vulnerability; release builds currently ship
-  the advisories.
-- **Recommendation:** replace/upgrade DotNetZip, upgrade RestSharp, move ImageSharp with a CUE4Parse update, and add a
-  CI advisory check.
+- **Subsystem:** build/release, texture/image input.
+- **Evidence:** `dotnet list ... --vulnerable --include-transitive` now reports only transitive
+  `SixLabors.ImageSharp 3.1.12`; DotNetZip and RestSharp advisories are gone.
+- **Root cause:** CUE4Parse-Conversion pins ImageSharp to exactly `[3.1.12]`; the patched 3.2.x line is gated by a
+  Six Labors commercial license at build time.
+- **Impact:** texture decode of an untrusted custom-provider image could trigger a known ImageSharp advisory; the
+  main game pak is trusted. Release builds still carry the advisory warning.
+- **Recommendation:** update/fork CUE4Parse-Conversion to ImageSharp 4.x (or use a licensed 3.2.x build), then add a
+  blocking CI advisory check.
 - **Complexity:** M.
-- **Dependencies:** CUE4Parse/CUE4Parse-Conversion compatibility; texture and archive regression tests.
-- **Validation:** `dotnet list package --vulnerable` clean; `selftest`; export a skin with textures and a custom ZIP.
-- **Status:** open.
+- **Dependencies:** upstream CUE4Parse-Conversion; texture regression tests.
+- **Validation:** `dotnet list package --vulnerable` clean; export a skin with all texture channels; custom-provider
+  image decode.
+- **Status:** **partially mitigated** (DotNetZip removed, RestSharp upgraded; ImageSharp blocked upstream).
 
 ### F-02 — High — Updater release channel was hardcoded to upstream
 
@@ -436,8 +445,8 @@ Severity: **High** = can break trust, safety or a primary workflow; **Medium** =
 ### F-08 — Medium — Nullability and warning debt
 
 - **Subsystem:** app code quality.
-- **Evidence:** 614 warning lines, dominated by `CS8618` (294), `CS8600` (122), `CS8602` (30), `CS8604` (26),
-  `CS8625` (20); 20 `NU1903` + 12 `NU1902` advisory lines.
+- **Evidence:** 590 unique warning lines, dominated by `CS8618` (280), `CS8600` (122), `CS8602` (30), `CS8604` (24),
+  `CS8625` (20); 16 `NU1903` + 8 `NU1902` advisory lines.
 - **Root cause:** nullable enabled without a cleanup pass; optional game data is treated as non-null in many places.
 - **Impact:** latent null-reference crashes on unusual assets; noisy builds hide new warnings.
 - **Recommendation:** enable warnings-as-errors for new code, fix `CS8618` in models first, then `CS8600/CS8602` in
@@ -515,6 +524,22 @@ Severity: **High** = can break trust, safety or a primary workflow; **Medium** =
 - **Validation:** graph output is byte-identical before/after refactor.
 - **Status:** open.
 
+### F-14 - Medium - Live install mode depends on one third-party manifest endpoint
+
+- **Subsystem:** live installation discovery/API.
+- **Evidence:** `ValorantApiEndpoint` downloads
+  `https://fmodel.fortnite-api.com/valorant/v2/manifest`; `manifestprobe` failed with a DNS resolution error during
+  this audit, while the local install path worked.
+- **Root cause:** the live path inherits a single community endpoint with no fallback.
+- **Impact:** live mode cannot start when the endpoint is unavailable or renamed; local mode is unaffected.
+- **Recommendation:** add a fallback to the local manifest/installed paks, surface the endpoint status in the UI, and
+  keep the error message actionable.
+- **Complexity:** M.
+- **Dependencies:** Riot manifest access; endpoint ownership.
+- **Validation:** `manifestprobe` succeeds against the configured endpoint; a simulated DNS failure produces a clear
+  message and local-mode fallback.
+- **Status:** open (error handling improved in this audit; endpoint not revalidated).
+
 ## 11. Prioritized roadmap
 
 ### P0 — platform safety and reproducibility (this iteration)
@@ -526,7 +551,8 @@ Severity: **High** = can break trust, safety or a primary workflow; **Medium** =
 - [x] Add harness `selftest` and env-configurable paths.
 - [x] Add CI build + selftest + Python syntax workflow.
 - [x] Make the updater release repository a build-time setting.
-- [ ] Upgrade/replace vulnerable dependencies and make the advisory check blocking.
+- [x] Remove DotNetZip and upgrade RestSharp to remove their advisories.
+- [ ] Update CUE4Parse-Conversion/ImageSharp and make the advisory check blocking.
 - [ ] Add superseded banners to stale audit docs and refresh README/plan claims.
 - [x] Add a pak-side map fallback (`AssetCatalog.MapWorlds` + `LoadMaps` union).
 - [ ] Wire `AssetIndex` into app catalogs and the export planner.

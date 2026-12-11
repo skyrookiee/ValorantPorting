@@ -48,6 +48,22 @@ internal static class Program
         if (args.Contains("selftest"))
             return RunSelfTest();
 
+        if (args.Contains("manifestprobe"))
+        {
+            try
+            {
+                var api = new ApiEndpointViewModel();
+                var manifest = api.ValorantApi.GetManifest(CancellationToken.None);
+                Console.WriteLine("MANIFEST_PROBE chunks=" + manifest.Chunks.Length + " paks=" + manifest.Paks.Length);
+                return manifest.Paks.Length > 0 ? 0 : 1;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("MANIFEST_PROBE_FAIL " + ex);
+                return 1;
+            }
+        }
+
         var outDir = Environment.GetEnvironmentVariable("VALORANT_PORTING_AUDIT_OUT")
                      ?? Path.Combine(Path.GetTempPath(), "opencode", "gold-export");
         Directory.CreateDirectory(outDir);

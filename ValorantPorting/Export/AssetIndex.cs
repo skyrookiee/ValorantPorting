@@ -19,13 +19,13 @@ public static class AssetIndex
     public sealed class Index
     {
         public string SchemaName = Schema;
-        public string Stamp;
+        public string Stamp = "";
         public Dictionary<string, PackageRecord> Packages = new(StringComparer.OrdinalIgnoreCase);
     }
 
     public sealed class PackageRecord
     {
-        public string Path;
+        public string Path = "";
         public long Size;
         public int Exports;
         public int Imports;
@@ -38,21 +38,21 @@ public static class AssetIndex
 
     public sealed class AssetRecord
     {
-        public string Name;
-        public string ClassName;
+        public string Name = "";
+        public string ClassName = "";
     }
 
     public sealed class EdgeRecord
     {
-        public string Target;
-        public string Kind;
-        public string ClassName;
-        public string ObjectName;
+        public string Target = "";
+        public string Kind = "";
+        public string ClassName = "";
+        public string ObjectName = "";
     }
 
     public sealed class BuildResult
     {
-        public Index Index;
+        public Index Index = new();
         public int CacheHits;
         public int CacheMisses;
         public int Failed;

@@ -145,6 +145,7 @@ ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe inventory
 ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe graph 0 "Characters/Wushu"
 ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe plan "/Game/Characters/Wushu/S0/3P/Models/TP_Wushu_S0_Skelmesh" 4
 ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe coverage "<export-root>"
+ValorantPorting/bin/Release/net10.0-windows/GoldExport.exe manifestprobe   # network: live manifest endpoint
 ```
 
 `inventory` prints raw vs normalized catalog counts; `graph` builds a cached package dependency graph, reports

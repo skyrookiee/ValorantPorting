@@ -11,7 +11,7 @@ using CUE4Parse.UE4.Pak;
 using CUE4Parse.UE4.Readers;
 using CUE4Parse.UE4.Versions;
 using CUE4Parse.Utils;
-using Ionic.Zip;
+using System.IO.Compression;
 
 namespace ValorantPorting.Services.Endpoints;
 
@@ -148,44 +148,45 @@ public abstract class CustomFileProvider : AbstractVfsFileProvider
         }
         else if (ext.Equals("apk", StringComparison.OrdinalIgnoreCase))
         {
-            var zipfile = new ZipFile(file.FullName);
-            MemoryStream pngstream = new();
+            using var zipfile = ZipFile.OpenRead(file.FullName);
             foreach (var entry in zipfile.Entries)
             {
-                if (!entry.FileName.EndsWith("main.obb.png", StringComparison.OrdinalIgnoreCase)) continue;
-                entry.Extract(pngstream);
-                pngstream.Seek(0, SeekOrigin.Begin);
+                if (!entry.FullName.EndsWith("main.obb.png", StringComparison.OrdinalIgnoreCase)) continue;
+
+                using var pngstream = new MemoryStream();
+                using (var source = entry.Open()) source.CopyTo(pngstream);
+                pngstream.Position = 0;
 
                 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-                var container = ZipFile.Read(pngstream);
+                using var container = new ZipArchive(pngstream, ZipArchiveMode.Read, leaveOpen: false);
 
                 foreach (var fileentry in container.Entries)
                 {
                     var streams = new Stream[2];
-                    if (fileentry.FileName.EndsWith(".pak"))
+                    if (fileentry.FullName.EndsWith(".pak"))
                         try
                         {
                             streams[0] = new MemoryStream();
-                            fileentry.Extract(streams[0]);
-                            streams[0].Seek(0, SeekOrigin.Begin);
+                            using (var source = fileentry.Open()) source.CopyTo(streams[0]);
+                            streams[0].Position = 0;
                         }
                         catch (Exception e)
                         {
                             Log.Warning("{Exception}", e.ToString());
                         }
-                    else if (fileentry.FileName.EndsWith(".utoc"))
+                    else if (fileentry.FullName.EndsWith(".utoc"))
                         try
                         {
                             streams[0] = new MemoryStream();
-                            fileentry.Extract(streams[0]);
-                            streams[0].Seek(0, SeekOrigin.Begin);
+                            using (var source = fileentry.Open()) source.CopyTo(streams[0]);
+                            streams[0].Position = 0;
 
                             foreach (var ucas in container.Entries) // look for ucas file
-                                if (ucas.FileName.Equals(fileentry.FileName.SubstringBeforeLast('.') + ".ucas"))
+                                if (ucas.FullName.Equals(fileentry.FullName.SubstringBeforeLast('.') + ".ucas"))
                                 {
                                     streams[1] = new MemoryStream();
-                                    ucas.Extract(streams[1]);
-                                    streams[1].Seek(0, SeekOrigin.Begin);
+                                    using (var source = ucas.Open()) source.CopyTo(streams[1]);
+                                    streams[1].Position = 0;
                                     break;
                                 }
 
@@ -198,7 +199,7 @@ public abstract class CustomFileProvider : AbstractVfsFileProvider
                     else
                         continue;
 
-                    Initialize(fileentry.FileName, streams);
+                    Initialize(fileentry.FullName, streams);
                 }
             }
         }
