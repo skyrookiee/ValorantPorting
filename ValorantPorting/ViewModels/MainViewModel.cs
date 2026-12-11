@@ -292,12 +292,14 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<AnimationFilterOption> AnimationFilters { get; } = new()
     {
         new AnimationFilterOption("Follow Blender selection", null, isFollow: true),
-        new AnimationFilterOption("All animations", null)
+        new AnimationFilterOption("All animations", null),
+        new AnimationFilterOption("Explicit slots for scene agent + gun", "explicit|scene")
     };
 
     [ObservableProperty] private AnimationFilterOption? selectedAnimationFilter;
     private string? followedFilterKey;
     private (string Folder, string[] Prefixes, bool SharedAgentAnimations)? activeAnimationFilter;
+    private HashSet<string>? explicitFilterKeys;
 
     public event Action? AnimationFilterChanged;
     public event Action? AbilitiesLoaded;
@@ -807,11 +809,52 @@ public partial class MainViewModel : ObservableObject
     {
         var option = SelectedAnimationFilter ?? AnimationFilters[0];
         var key = option.IsFollow ? followedFilterKey : option.Key;
-        activeAnimationFilter = AnimationFilterOption.Parse(key);
+        explicitFilterKeys = null;
+        if (key == "explicit|scene")
+        {
+            activeAnimationFilter = null;
+            explicitFilterKeys = BuildExplicitSceneKeys();
+        }
+        else
+        {
+            activeAnimationFilter = AnimationFilterOption.Parse(key);
+        }
         AnimationFilters[0].Label = followedFilterKey is null
             ? "Follow Blender selection (select a Valorant armature)"
             : $"Follow Blender selection: {AnimationFilterOption.Describe(followedFilterKey)}";
         AnimationFilterChanged?.Invoke();
+    }
+
+    // The game's own slot maps for the scene's selected agent and gun. These are explicit source relationships, not
+    // filename guesses. The set is used by the "Explicit slots for scene" filter.
+    private HashSet<string> BuildExplicitSceneKeys()
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var provider = AppVM.CUE4ParseVM?.Provider;
+        if (provider == null) return keys;
+
+        void Add(AnimationRelationships.Result? result)
+        {
+            if (result == null) return;
+            foreach (var entry in result.Entries)
+                keys.Add(AnimationKey(entry.ObjectPath));
+        }
+
+        if (SceneAgent?.Item is AssetSelectorItem agentTile)
+            Add(AnimationRelationships.ForAgent(provider, agentTile.PackagePath));
+        if (SceneGun?.Item is AssetSelectorItem gunTile)
+            Add(AnimationRelationships.ForWeapon(provider, gunTile.PackagePath));
+        return keys;
+    }
+
+    private static string AnimationKey(AnimationItem item) => AnimationKey(item.ObjectPath);
+
+    private static string AnimationKey(string objectPath)
+    {
+        var dot = objectPath.LastIndexOf('.');
+        var package = dot > 0 ? objectPath[..dot] : objectPath;
+        var name = dot > 0 ? objectPath[(dot + 1)..] : "";
+        return AssetIndex.NormalizePackagePath(package) + "|" + name;
     }
 
     private void AddAnimationFilter(string key)
@@ -973,7 +1016,8 @@ public partial class MainViewModel : ObservableObject
     }
 
     public bool MatchesAnimationContext(AnimationItem item) =>
-        activeAnimationFilter is not { } filter || AnimationMatchesFilter(item, filter);
+        (explicitFilterKeys == null || explicitFilterKeys.Contains(AnimationKey(item))) &&
+        (activeAnimationFilter is not { } filter || AnimationMatchesFilter(item, filter));
 
     // Shared agent animations (e.g. TP_Core_AK_* in weapon folders) apply to every agent, and everything in
     // Characters/_Core belongs to every agent (including older clips whose names do not contain "_Core_", such as

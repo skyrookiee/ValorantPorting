@@ -21,6 +21,9 @@
 - Agents and weapons also show a summary of their explicit source animation slots (face/lower body for agents;
   1P/3P upper/lower for weapons), with the full slot list in the tooltip.
 - Agents show role/codename/shipping name; weapon skins show theme and content tier.
+- The Animations tab has an "Explicit slots for scene agent + gun" filter. It uses the game's own
+  `CharacterAnims*`/`AnimsFace3P`/`AnimsLowerBody3P` maps for the scene's selected agent and gun, not filename
+  matching.
 - The Animation detail panel now shows the source object path.
 - The Ability, Map and Finisher detail panels now show their source object/finisher path.
 

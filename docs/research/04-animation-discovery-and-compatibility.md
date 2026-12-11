@@ -112,7 +112,9 @@ Recommended confidence levels for a resolver:
 | Unknown | No evidence |
 
 A resolver should emit the evidence source with every pairing. This lets the UI show "explicit", "shared",
-"name-only" or "unknown" instead of presenting every pair as equally valid.
+"name-only" or "unknown" instead of presenting every pair as equally valid. The Animations tab now has an
+"Explicit slots for scene agent + gun" filter backed by the source maps; the remaining pairing/filtering code still
+uses names as a fallback.
 
 ## Synchronized animation sets
 

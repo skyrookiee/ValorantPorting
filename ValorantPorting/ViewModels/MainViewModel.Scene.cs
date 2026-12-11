@@ -36,6 +36,16 @@ public partial class MainViewModel
     private SceneAsset? sceneAgent;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(SceneText), nameof(SceneVisibility), nameof(SceneParts))]
     private SceneAsset? sceneGun;
+
+    partial void OnSceneAgentChanged(SceneAsset? value)
+    {
+        if (SelectedAnimationFilter?.Key == "explicit|scene") RefreshAnimationFilter();
+    }
+
+    partial void OnSceneGunChanged(SceneAsset? value)
+    {
+        if (SelectedAnimationFilter?.Key == "explicit|scene") RefreshAnimationFilter();
+    }
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(SceneText), nameof(SceneVisibility), nameof(SceneParts))]
     private SceneAnimation? sceneAgentAnimation;
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(SceneText), nameof(SceneVisibility), nameof(SceneParts))]
