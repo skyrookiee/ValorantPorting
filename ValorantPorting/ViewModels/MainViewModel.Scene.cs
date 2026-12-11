@@ -641,9 +641,10 @@ public partial class MainViewModel
             var upperPath = await Task.Run(() => AnimationExport.ExportPsa(upper));
             if (lowerPath is null || upperPath is null) return null;
             var upperGunPath = await PairedGunPath(animation.Item ?? upper, target);
+            var metadata = await AnimationMetadata.FromItemsAsync(new[] { upper, lower });
             return BlenderService.AnimationMessage(animation.Name, lowerPath, upperPath, animation.Repeat, lower!.IsLoop, upper.IsLoop, sceneTarget: target,
                 sounds: await AppVM.MainVM.SoundsFor(upper, lower), mode: mode, preset: preset, chainBlend: blend, chainCutFrame: cut,
-                gunAnimationPath: upperGunPath);
+                gunAnimationPath: upperGunPath, metadata: metadata);
         }
 
         var item = animation.Item!;
@@ -657,8 +658,10 @@ public partial class MainViewModel
         var gunPath = item.Kind == EAnimationKind.Single ? await PairedGunPath(item, target) : null;
 
         var additive = mode == "Layer" && paths.Count == 1 ? await AnimationExport.AdditiveBase(item) : null;
+        var sourceMetadata = await AnimationMetadata.FromItemsAsync(item.Kind == EAnimationKind.Sequence ? item.Clips : [item]);
         return BlenderService.AnimationMessage(item.Name, paths[0], repeat: animation.Repeat, lowerLoops: item.IsLoop,
             sequencePaths: paths.Count > 1 ? paths : null, sceneTarget: target, sounds: await AppVM.MainVM.SoundsFor(item),
-            mode: mode, additive: additive, preset: preset, chainBlend: blend, chainCutFrame: cut, gunAnimationPath: gunPath);
+            mode: mode, additive: additive, preset: preset, chainBlend: blend, chainCutFrame: cut, gunAnimationPath: gunPath,
+            metadata: sourceMetadata);
     }
 }

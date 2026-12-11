@@ -100,3 +100,26 @@ times. Logs: `E:\ValorantPortingUE\import_app_scene.log`, `import_scene_ue2_a.lo
 
 This confirms the coordinated agent + weapon animation path. It still does **not** preserve Unreal notifies, curves,
 root motion or montage structure, so the capability matrix keeps those as partial/metadata.
+
+## Animation metadata extraction
+
+`Export/AnimationMetadata.cs` reads the source animation and writes `AnimationSources` into the Unreal scene
+manifest. Measured on two representative animations:
+
+```text
+CS_Wushu_S0_CharSelect_Montage  AnimMontage  13.9667 s  notifies=2 sections=2 slots=1
+  NOTIFY Aud_C  time=0.0000  track=0
+  NOTIFY Aud_C  time=4.5166  track=0
+  SECTION Default -> Loop  time=0.0000
+  SECTION Loop -> Loop     time=5.1667
+  SLOT DefaultSlot
+    SEGMENT CS_Wushu_S0_Intro      0.0000-5.1667
+    SEGMENT CS_Wushu_S0_Idle_Loop  5.1667-13.9667
+
+FP_Core_AK_S0_Reload  AnimSequence  length=2.9333 s  frames=177  rate=1  loop=False
+  rootMotion=False rootLock=RefPose additive=AAT_None notifies=0 curves=0
+```
+
+The same metadata was written into a scene manifest (`AnimationSources`: 2 notifies, 2 sections, 1 slot) and the
+scene still exported 5 glTF + 2 FBX with 0 failures. This preserves the source structure as structured metadata;
+native UE notifies/montages are not rebuilt yet.

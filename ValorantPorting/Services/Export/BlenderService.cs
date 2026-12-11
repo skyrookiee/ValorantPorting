@@ -65,7 +65,8 @@ public class BlenderService : SocketServiceBase
         bool lowerLoops = false, bool upperLoops = false, IReadOnlyList<string>? sequencePaths = null, string? sceneTarget = null,
         IReadOnlyList<AnimationSounds.Placed>? sounds = null, string? mode = null, AnimationExport.AdditiveInfo? additive = null,
         SavedScenes.Animation? preset = null, double? chainBlend = null, double? chainCutFrame = null,
-        IReadOnlyList<AgentEffects.Spawn>? effects = null, string? gunAnimationPath = null) => new
+        IReadOnlyList<AgentEffects.Spawn>? effects = null, string? gunAnimationPath = null,
+        IReadOnlyList<ExportManifest.ManifestAnimationSource>? metadata = null) => new
     {
         AssetsRoot = App.AssetsFolder.FullName.Replace("\\", "/"),
         SceneTarget = sceneTarget,
@@ -91,7 +92,9 @@ public class BlenderService : SocketServiceBase
             SequencePaths = sequencePaths?.Select(p => p.Replace("\\", "/")).ToList(),
             Sounds = sounds?.Select(s => new { Path = s.Path.Replace("\\", "/"), s.Time, s.Name, s.Loop, s.Voice }).ToList(),
             // the particle effects it plays (character select intros, casts), each at its moment on its bone
-            Effects = effects
+            Effects = effects,
+            // recoverable source animation properties (notifies, sections, curves, root motion) for the manifest
+            Metadata = metadata
         }
     };
 

@@ -68,6 +68,10 @@ imported actions keep fake users, so Idle/Reload/Fire survive save/reopen. Sendi
 **5 armatures before / 5 after**, the gun stayed attached and the reload action persisted
 (`tests/blender/test_scene_reuse.py`, `test_action_persistence.py`).
 
+Animation metadata extraction now records source frames, rate, loop, root motion, additive/ref pose, retarget source,
+notifies, sections, slot segments and curve keys in the manifest's `AnimationSources`. The Wushu char-select montage
+yielded 2 notifies, 2 sections, 1 slot and 2 segments; the Vandal reload yielded 177 frames / 2.9333 s.
+
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
 (the fixture is mislabeled "Primordium") is the first acceptance fixture, not a special case.  
 Constraints: CUE4Parse stays **read-only** (no parser changes, no branch/commit). Changes belong in the app export

@@ -49,7 +49,8 @@ scene with the ValorantPorting add-on, applies every animation step in order (in
 gun clips), resamples the final action of each armature to whole frames at **60 fps**, and exports one FBX per
 armature. The glTF meshes go through the normal Unreal exporter; the manifest records each clip's armature, skeleton
 hint, source PSA, FBX, frame range, FPS and length. `AnimationSteps` keeps the source steps in order with their
-mode, additive flag and PSA paths.
+mode, additive flag and PSA paths; `AnimationSources` records the recoverable source properties (frames, rate, loop,
+root motion, additive/ref pose, retarget source, notifies, sections, slot segments and curves).
 
 `import_manifest.py` imports the glTF meshes first, then imports each FBX with `FBXIT_ANIMATION` and the manifest's
 sample rate onto the matching `*_Skeleton`. This keeps one skeleton per mesh instead of creating a second skeleton

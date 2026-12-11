@@ -23,6 +23,9 @@ public sealed class ExportManifest
     // The scene's source animation steps, in application order: mode, additive flag and PSA paths. AnimationClips
     // below describe the composed action that was written for the destination.
     public List<ManifestAnimationStep> AnimationSteps = new();
+    // Recoverable source animation properties (length, rate, additive/root-motion flags, notifies, sections, slot
+    // segments and curves) for the animations behind those steps.
+    public List<ManifestAnimationSource> AnimationSources = new();
     public List<string> Missing = new();
     public List<string> Unsupported = new();
     public Dictionary<string, List<string>> Files = new();
@@ -88,6 +91,88 @@ public sealed class ExportManifest
         public string? UpperPsa;
         public string? GunPsa;
         public List<string> SequencePsas = new();
+    }
+
+    public sealed class ManifestAnimationSource
+    {
+        public string Name;
+        public string ObjectPath;
+        public string Type;
+        public double SequenceLength;
+        public int NumFrames;
+        public double RateScale;
+        public bool Loop;
+        public bool RootMotion;
+        public string RootMotionRootLock;
+        public bool ForceRootLock;
+        public string AdditiveAnimType;
+        public string RefPoseType;
+        public string RefPoseSequence;
+        public int RefFrameIndex;
+        public string RetargetSource;
+        public List<string> CompressedCurveNames = new();
+        public List<ManifestCurve> Curves = new();
+        public List<ManifestNotify> Notifies = new();
+        public List<ManifestSection> Sections = new();
+        public List<ManifestSlot> Slots = new();
+    }
+
+    public sealed class ManifestNotify
+    {
+        public string Name;
+        public string Class;
+        public string ClassPath;
+        public double Time;
+        public double Duration;
+        public int TrackIndex;
+        public string TickType;
+        public double TriggerChance;
+        public string FilterType;
+        public int FilterLOD;
+        public bool TriggerOnDedicatedServer;
+        public bool TriggerOnFollower;
+        public bool ConvertedFromBranchingPoint;
+    }
+
+    public sealed class ManifestSection
+    {
+        public string Name;
+        public string NextSection;
+        public double Time;
+        public string LinkMethod;
+    }
+
+    public sealed class ManifestSlot
+    {
+        public string Name;
+        public List<ManifestSegment> Segments = new();
+    }
+
+    public sealed class ManifestSegment
+    {
+        public string Animation;
+        public string AnimationPath;
+        public double StartPos;
+        public double AnimStartTime;
+        public double AnimEndTime;
+        public double PlayRate;
+        public int LoopingCount;
+    }
+
+    public sealed class ManifestCurve
+    {
+        public string Name;
+        public List<ManifestCurveKey> Keys = new();
+    }
+
+    public sealed class ManifestCurveKey
+    {
+        public double Time;
+        public double Value;
+        public double ArriveTangent;
+        public double LeaveTangent;
+        public string InterpMode;
+        public string TangentMode;
     }
 
     public static ExportManifest From(ExportData data, string destination, string? sourceAsset = null,

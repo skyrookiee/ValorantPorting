@@ -18,7 +18,7 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | PSA animations | full | partial | Blender split FBX at 60 fps; UE 5.8 imported agent + gun reload onto their glTF skeletons, 2.9333 s each, 0 errors / 0 warnings |
 | Imported action persistence | full | n/a | fake users keep Idle/Reload/Fire after save/reopen (3/3 in `test_action_persistence.py`) |
 | Model reuse across scenes | full (Blender scene sends) | partial (glTF/FBX only) | same scene twice: 5 armatures before/after, gun still attached, reload persists; Unreal still writes per-scene mesh copies |
-| Animation notifies/curves/root motion | metadata only | metadata only | not yet exported as structured metadata; scene steps keep mode/additive/source PSA in the manifest |
+| Animation notifies/curves/root motion | metadata only | metadata only | `AnimationSources` records frames, rate, loop, root motion, additive/ref pose, retarget source, notifies, sections, slot segments and curves; not yet rebuilt as UE assets. Wushu char-select montage: 2 notifies, 2 sections, 1 slot, 2 segments; reload: 177 frames / 2.9333 s |
 | Agent + weapon synchronized scene | full | partial | scene manifest + glTF + animation-only FBX; coordinated reload tested, montage/notify semantics not rebuilt |
 | Weapon attachments/sockets | full | partial | glTF hierarchy; UE sockets not reconstructed yet |
 | Maps | partial | none | Blender USD path only |

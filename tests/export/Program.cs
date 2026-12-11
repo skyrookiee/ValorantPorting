@@ -185,6 +185,112 @@ internal static class Program
             return result.Gltf.Count > 0 ? 0 : 1;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("dumpanim"))
+        {
+            var objectPath = Environment.GetCommandLineArgs().SkipWhile(a => a != "dumpanim").Skip(1).FirstOrDefault();
+            if (objectPath is null) { Console.WriteLine("DUMPANIM needs an object path"); return 1; }
+            var anim = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.Animation.UAnimationAsset>(objectPath);
+            Console.WriteLine("DUMPANIM " + objectPath + " :: " + anim.GetType().FullName);
+            foreach (var field in anim.GetType().GetFields(System.Reflection.BindingFlags.Public |
+                                                           System.Reflection.BindingFlags.NonPublic |
+                                                           System.Reflection.BindingFlags.Instance))
+            {
+                object? value = null;
+                try { value = field.GetValue(anim); } catch { }
+                var text = value switch
+                {
+                    null => "null",
+                    System.Collections.IEnumerable items and not string => "[" + string.Join(", ",
+                        items.Cast<object?>().Take(8).Select(i => i?.ToString() ?? "null")) + "]",
+                    _ => value.ToString(),
+                };
+                Console.WriteLine($"  FIELD {field.Name} ({field.FieldType.Name}) = {text}");
+            }
+            foreach (var property in anim.GetType().GetProperties(System.Reflection.BindingFlags.Public |
+                                                                  System.Reflection.BindingFlags.NonPublic |
+                                                                  System.Reflection.BindingFlags.Instance))
+            {
+                if (property.GetIndexParameters().Length > 0) continue;
+                object? value = null;
+                try { value = property.GetValue(anim); } catch { }
+                var text = value switch
+                {
+                    null => "null",
+                    System.Collections.IEnumerable items and not string => "[" + string.Join(", ",
+                        items.Cast<object?>().Take(8).Select(i => i?.ToString() ?? "null")) + "]",
+                    _ => value.ToString(),
+                };
+                Console.WriteLine($"  PROPERTY {property.Name} ({property.PropertyType.Name}) = {text}");
+            }
+            if (anim is CUE4Parse.UE4.Assets.Exports.Animation.UAnimMontage montage)
+            {
+                void Dump(string label, object? value, int depth)
+                {
+                    var indent = new string(' ', depth * 2);
+                    if (value is null) { Console.WriteLine($"{indent}{label} = null"); return; }
+                    if (value is string || value.GetType().IsPrimitive || value.GetType().IsEnum)
+                    { Console.WriteLine($"{indent}{label} = {value}"); return; }
+                    if (value is System.Collections.IEnumerable items)
+                    {
+                        var index = 0;
+                        foreach (var item in items) { Dump($"{label}[{index++}]", item, depth + 1); if (index > 50) break; }
+                        return;
+                    }
+                    Console.WriteLine($"{indent}{label} ({value.GetType().Name})");
+                    if (depth >= 6) return;
+                    foreach (var field in value.GetType().GetFields(System.Reflection.BindingFlags.Public |
+                                                                  System.Reflection.BindingFlags.NonPublic |
+                                                                  System.Reflection.BindingFlags.Instance))
+                    {
+                        object? fieldValue = null;
+                        try { fieldValue = field.GetValue(value); } catch { }
+                        if (fieldValue is not null && fieldValue.GetType().Name.Contains("ResolvedObject"))
+                        {
+                            Console.WriteLine($"{new string(' ', (depth + 1) * 2)}{field.Name} = {fieldValue}");
+                            continue;
+                        }
+                        Dump(field.Name, fieldValue, depth + 1);
+                    }
+                }
+                Dump("Notifies", montage.Notifies, 0);
+                Dump("CompositeSections", montage.CompositeSections, 0);
+                Dump("SlotAnimTracks", montage.SlotAnimTracks, 0);
+            }
+            return 0;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("animmetadata"))
+        {
+            var objectPath = Environment.GetCommandLineArgs().SkipWhile(a => a != "animmetadata").Skip(1).FirstOrDefault();
+            if (objectPath is null) { Console.WriteLine("ANIMMETADATA needs an object path"); return 1; }
+            var package = objectPath[..objectPath.LastIndexOf('.')].Replace("/Game/", "ShooterGame/Content/");
+            var item = new AnimationItem(package, objectPath[(objectPath.LastIndexOf('.') + 1)..]);
+            var metadata = await AnimationMetadata.FromItemsAsync(new[] { item });
+            foreach (var source in metadata)
+            {
+                Console.WriteLine($"ANIMMETADATA {source.Name} type={source.Type} length={source.SequenceLength:0.####} " +
+                                  $"frames={source.NumFrames} rate={source.RateScale} loop={source.Loop} root={source.RootMotion} " +
+                                  $"rootLock={source.RootMotionRootLock} additive={source.AdditiveAnimType} " +
+                                  $"notifies={source.Notifies.Count} sections={source.Sections.Count} slots={source.Slots.Count} " +
+                                  $"curves={source.Curves.Count}");
+                foreach (var notify in source.Notifies)
+                    Console.WriteLine($"  NOTIFY {notify.Name} class={notify.Class} time={notify.Time:0.####} " +
+                                      $"duration={notify.Duration:0.####} track={notify.TrackIndex} tick={notify.TickType}");
+                foreach (var section in source.Sections)
+                    Console.WriteLine($"  SECTION {section.Name} next={section.NextSection} time={section.Time:0.####} link={section.LinkMethod}");
+                foreach (var slot in source.Slots)
+                {
+                    Console.WriteLine($"  SLOT {slot.Name} segments={slot.Segments.Count}");
+                    foreach (var segment in slot.Segments)
+                        Console.WriteLine($"    SEGMENT {segment.Animation} start={segment.StartPos:0.####} " +
+                                          $"anim={segment.AnimStartTime:0.####}-{segment.AnimEndTime:0.####} rate={segment.PlayRate} loops={segment.LoopingCount}");
+                }
+                foreach (var curve in source.Curves)
+                    Console.WriteLine($"  CURVE {curve.Name} keys={curve.Keys.Count}");
+            }
+            return metadata.Count > 0 ? 0 : 1;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("listexports"))
         {
             var packages = Environment.GetCommandLineArgs().SkipWhile(a => a != "listexports").Skip(1).ToList();

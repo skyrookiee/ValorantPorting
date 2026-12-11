@@ -123,6 +123,8 @@ public static class UnrealSceneExport
 
         var sourceSteps = AnimationSteps(steps);
         manifest.AnimationSteps.AddRange(sourceSteps);
+        manifest.AnimationSources.AddRange(AnimationSources(steps)
+            .DistinctBy(source => source.ObjectPath + "|" + source.Name));
         var psas = sourceSteps
             .SelectMany(s => new[] { s.SourcePsa, s.UpperPsa, s.GunPsa }.Concat(s.SequencePsas))
             .Where(p => !string.IsNullOrEmpty(p))
@@ -196,6 +198,27 @@ public static class UnrealSceneExport
         catch (JsonException)
         {
             // the manifest still records the action names; source step details are a bonus
+        }
+        return result;
+    }
+
+    // The source properties the app attached to each animation step (notifies, sections, curves, root motion).
+    private static List<ExportManifest.ManifestAnimationSource> AnimationSources(IReadOnlyList<object> steps)
+    {
+        var result = new List<ExportManifest.ManifestAnimationSource>();
+        try
+        {
+            foreach (var step in JArray.FromObject(steps))
+            {
+                var metadata = step["Data"]?["Metadata"];
+                if (metadata is null || metadata.Type == JTokenType.Null) continue;
+                if (metadata.ToObject<List<ExportManifest.ManifestAnimationSource>>() is { } sources)
+                    result.AddRange(sources);
+            }
+        }
+        catch (JsonException)
+        {
+            // the step/clip records remain; source metadata is a bonus
         }
         return result;
     }
