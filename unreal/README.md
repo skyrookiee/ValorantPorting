@@ -226,6 +226,25 @@ VP_EFFECTS_UNSUPPORTED count=16 (source spawn/module data kept in the manifest; 
 
 This is metadata-only on the Unreal side, not a particle reconstruction.
 
+## Maps (USD stage)
+
+The Maps tab's **Export map for Unreal** runs the same CUE4Parse USD world export as Blender and writes
+`Exports/Unreal/Maps/<map>/<map>.manifest.json` (`Files.scene` = the root `.usda`, `Files.materials` = the source
+material summary). `unreal/import_map.py` creates `/Game/ValorantPorting/Maps/<map>` and adds a `UsdStageActor` that
+references the root layer:
+
+```text
+VP_MAP_LEVEL_NEW /Game/ValorantPorting/Maps/Ascent
+VP_MAP Ascent level=/Game/ValorantPorting/Maps/Ascent usd=.../Ascent.usda state=<UsdStageState.OPENED_AND_LOADED: 2> saved=True
+```
+
+Requires the **USDImporter** plugin. Sub-levels, transforms, instanced meshes, lights and USD materials stay in the
+USD scene; UE loads it through its native USD stage. This is **not** a static-mesh bake: gameplay actors, collision
+and converted material graphs are not rebuilt as native UE assets. The Ascent export wrote 32 level `.usda` files and
+1,737 referenced mesh/material `.usda` files (~198 MB) under the Assets folder; the USD stage resolves them relative
+to the root scene, so that folder must stay in place. The stage loaded in 56.5 s and a separate process reload found
+exactly one stage actor at `OPENED_AND_LOADED`.
+
 ## Current limits
 
 - glTF carries geometry, skin weights, skeleton and material slots. It does **not** carry the original Unreal

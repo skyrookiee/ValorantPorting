@@ -104,6 +104,11 @@ Source VFX spawns are now preserved for Unreal as well: the manifest's `Effects`
 delay, flags and full emitter module tables (Grenadier FP: 16 spawns). The importer logs them and reports
 `VP_EFFECTS_UNSUPPORTED`; a Niagara/Cascade adapter is still missing. Blender already rebuilds them as particle proxies.
 
+Maps now have an Unreal path too: the Maps tab exports the CUE4Parse USD world plus a map manifest, and
+`unreal/import_map.py` creates a level with a native `UsdStageActor` (USDImporter plugin required). Ascent produced
+32 level USD files and 1,737 referenced mesh/material USD files (~198 MB); the stage loaded in 56.5 s, saved, and a
+separate reload found one stage actor at `OPENED_AND_LOADED`. This is a USD stage, not a static-mesh/collision bake.
+
 Both destinations now use the shared `SceneManifest` builder. Blender scene sends write `Exports/Blender/<scene>/scene.json`
 plus a manifest with parts/materials/`AnimationSteps`/`AnimationSources` and the PSA list; Unreal adds glTF/FBX and
 per-armature clips. Validated Blender scene manifest: 2 steps, 1 source, 2 PSAs, 2 notifies, 2 sections.

@@ -82,6 +82,39 @@ public static class MapExport
         return (worldFile, WriteMaterialSummary(results, worldFile));
     }
 
+    // Map export for Unreal: the same USD scene, plus a manifest the USD Stage importer reads. The level references
+    // the USD stage natively, so sub-levels, transforms, instanced meshes, lights and materials stay in one scene.
+    public static async Task<string?> ExportUnreal(MapItem map)
+    {
+        var files = await ExportUsd(map);
+        if (files is not { } exported) return null;
+
+        var manifest = new ExportManifest
+        {
+            Destination = "unreal",
+            Name = map.Name,
+            AssetType = "Map",
+            SourceAsset = map.ObjectPath,
+        };
+        manifest.Files["scene"] = [exported.Scene];
+        if (exported.Materials is { } materials)
+        {
+            manifest.Files["materials"] = [materials];
+        }
+        else
+        {
+            manifest.Unsupported.Add("materials: the map material summary was not written");
+        }
+
+        var folder = Path.Combine(App.ExportsFolder.FullName, "Unreal", "Maps", ExportManifest.SafeName(map.Name));
+        Directory.CreateDirectory(folder);
+        var manifestPath = Path.Combine(folder, ExportManifest.SafeName(map.Name) + ".manifest.json");
+        File.WriteAllText(manifestPath, Newtonsoft.Json.JsonConvert.SerializeObject(manifest,
+            Newtonsoft.Json.Formatting.Indented));
+        AppLog.Information($"Unreal map manifest: {manifestPath}");
+        return manifestPath;
+    }
+
     // When the installed game files last changed (newest archive); null if unknown, which disables texture reuse.
     internal static DateTime? LastGameUpdate()
     {

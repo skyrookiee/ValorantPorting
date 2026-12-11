@@ -112,6 +112,16 @@ internal static class Program
             return 0;
         }
 
+        if (args.Contains("mapprobe"))
+        {
+            var terms = args.SkipWhile(a => a != "mapprobe").Skip(1).ToList();
+            if (terms.Count < 2) { Console.WriteLine("MAPPROBE needs <name> <mapUrl>"); return 1; }
+            var map = new MapItem(terms[0], terms[1], null);
+            var manifest = MapExport.ExportUnreal(map).GetAwaiter().GetResult();
+            Console.WriteLine("MAPPROBE " + (manifest ?? "FAILED"));
+            return manifest is null ? 1 : 0;
+        }
+
         if (args.Contains("tejoagent"))
         {
             var primary = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(

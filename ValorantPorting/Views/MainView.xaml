@@ -1015,11 +1015,19 @@
                                         <TextBlock Text="Export map to Blender" VerticalAlignment="Center" Margin="6 0 0 0" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Button>
+                                <Button Command="{Binding ExportMapUnrealCommand}" Margin="0 6 0 0" Padding="8 7">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Image Source="/ValorantPorting;component/Resources/Unreal.png" VerticalAlignment="Center" Width="16" Height="16"
+                                                       RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <TextBlock Text="Export map for Unreal" VerticalAlignment="Center" Margin="6 0 0 0" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
                                 <Border Background="#161C24" CornerRadius="4" Padding="10 8" Margin="0 12 0 0">
                                     <StackPanel>
                                         <TextBlock TextWrapping="Wrap" Margin="0 0 0 6" Text="• Experimental." />
                                         <TextBlock TextWrapping="Wrap" Margin="0 0 0 6" Text="• The first export of a map can take several minutes and a few GB of disk space; later ones are faster." />
-                                        <TextBlock TextWrapping="Wrap" Text="• Blender freezes while it imports a map: that's normal, give it a minute." />
+                                        <TextBlock TextWrapping="Wrap" Margin="0 0 0 6" Text="• Blender freezes while it imports a map: that's normal, give it a minute." />
+                                        <TextBlock TextWrapping="Wrap" Text="• Unreal needs the USDImporter plugin; use unreal/import_map.py to create the map level from the exported manifest." />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

@@ -309,3 +309,35 @@ Success - 0 error(s), 0 warning(s)
 
 Log: `import_effects_metadata.log`. Blender rebuilds these spawns as particle proxies; Unreal reconstruction remains
 metadata-only until a Niagara/Cascade adapter is added.
+
+## Maps
+
+The Maps tab's **Export map for Unreal** writes the CUE4Parse USD world plus a manifest:
+
+```text
+Name: Ascent
+Files.scene: .../Assets/ShooterGame/Content/Maps/Ascent/Ascent.usda
+Files.materials: .../Ascent.materials.json
+```
+
+`unreal/import_map.py` creates `/Game/ValorantPorting/Maps/Ascent` and a `UsdStageActor` referencing the root layer.
+The USDImporter plugin is required. Sub-levels are USD sublayers; static meshes, materials and lights are referenced
+USD assets. The export wrote 32 level `.usda` files and 1,737 referenced `.usda` files (~198 MB).
+
+Validated first on a synthetic `cube.usda`: the level was created, the stage reported
+`UsdStageState.OPENED_AND_LOADED`, the level saved, and a re-import reused the level with exactly one stage actor.
+
+Ascent loaded as a real stage:
+
+```text
+VP_MAP_LEVEL_NEW /Game/ValorantPorting/Maps/Ascent
+LogUsd: Stage loaded Ascent in [0 min 56.536 s]
+VP_MAP Ascent level=/Game/ValorantPorting/Maps/Ascent ... state=<UsdStageState.OPENED_AND_LOADED: 2> saved=True
+Success - 0 error(s), 3 warning(s)
+```
+
+A separate reload reported `VP_VERIFY_ACTORS 1 stages 1` with the same root layer and `OPENED_AND_LOADED` state
+(`verify_map_ascent.log`).
+
+This is a USD-stage map, not a static-mesh/Nanite bake: UE renders the stage natively, but collision, gameplay
+actors and the original material graph are not converted.

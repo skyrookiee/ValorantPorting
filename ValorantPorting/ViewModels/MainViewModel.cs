@@ -1051,6 +1051,33 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    public async Task ExportMapUnreal()
+    {
+        if (SelectedMap is not { } map)
+        {
+            AppLog.Warning("Select a map first.");
+            return;
+        }
+
+        if (mapExportRunning) return;
+        mapExportRunning = true;
+        try
+        {
+            var manifest = await Task.Run(() => MapExport.ExportUnreal(map));
+            if (manifest is null) return;
+
+            UserLibrary.AddRecent(map.LibraryId);
+            AppLog.Information($"Exported map {map.Name} for UNREAL: {manifest}. " +
+                               "Enable the USDImporter plugin, then run unreal/import_map.py -Manifest=<manifest>.");
+        }
+        finally
+        {
+            mapExportRunning = false;
+            _ = Task.Run(() => MemoryHelper.ReleaseAfterLoading("After Unreal map export"));
+        }
+    }
+
     // Lists every animation sequence in the game from the asset registry and the pak file scan (once).
     public void LoadAnimations()
     {
