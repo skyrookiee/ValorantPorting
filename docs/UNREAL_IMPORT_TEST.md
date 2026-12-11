@@ -43,5 +43,8 @@ Created native assets include:
 
 Full log: `E:\ValorantPortingUE\import_manifest.log`.
 
+A second run imported the Standard Vandal manifest: gun, magazine (static mesh), RedDot, materials and textures,
+again with **0 errors / 0 warnings**. Log: `E:\ValorantPortingUE\import_vandal.log`.
+
 This validates geometry, skeleton, skinning, material slots and textures. It does **not** validate the native
 Valorant shader graph or animations; those remain partial/none in the capability matrix.
