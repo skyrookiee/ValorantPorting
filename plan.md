@@ -44,8 +44,9 @@ pak scene match the Kingdom Archives GLBs to millimetres. The remaining visual d
 Hellfire instead of the default Vandal and the gun material/lighting pass; the preview camera and the FP
 `HiddenOutline` shells are fixed. The FP + GN animation composition is implemented and measured.
 
-Remaining work: the 18 self-based additive clips (no stored base pose; decision needed) and the app/installer build
-refresh. Phase 6 regressions, 40/40 family idles, 1,443/1,443 skin base exports and 30/30 agent exports pass.
+Remaining work: only the user decision on the 18 self-based additive clips (no stored base pose). Phase 6
+regressions, 40/40 family idles, 60/60 agent idles, 1,443/1,443 skins (7,186 level/chroma exports) and 30/30 agents
+pass; the app and installed Blender add-on build hashes match.
 Phase 2's trigger criterion is resolved by the actual finger-surface/trigger-surface measurement (11.8–29.8 mm);
 Phase 3's selected chroma/level materials pass 6/6 in Blender slots; Phase 5 is 18/18 animated, 18/18 idle,
 78 locomotion scenes, melee/buddy 3/3 and the sidearm barrel resolved at 0.99945/1.0. Character animation coverage:
