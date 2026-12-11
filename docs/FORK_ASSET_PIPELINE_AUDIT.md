@@ -25,7 +25,7 @@ Scope: the actual `F:\ValorantPorting` tree, its fork history, Blender path, Unr
 3. **No shared fidelity manifest.** Before this change, neither destination wrote source package paths, material parameters or missing-dependency reports next to the export.
 4. **Material fidelity is Blender-shaped.** `ExportMaterial` carries blend mode, parent, scalar/vector/texture parameters, but not static switches, material functions, shader permutations or compiled shader data. Blender rebuilds nodes; Unreal has no equivalent path.
 5. **Texture fidelity is now recorded in the manifest.** Textures are decoded to PNG; the manifest records source path, width/height, mip count, pixel format, sRGB and compression settings. Channel packing semantics are still not reconstructed.
-6. **Animation structure is reduced.** PSA preserves sampled bone transforms, but notifies, sync markers, curves, additive flags and root-motion metadata are not written into a destination-neutral manifest.
+6. **Animation structure is reduced.** PSA preserves sampled bone transforms, but notifies, sync markers, curves, additive flags and root-motion metadata are not written into a destination-neutral manifest. A split FBX route now reaches UE 5.8 (5 AnimSequences tested), but montage/notify semantics are not reconstructed.
 7. **Discovery is still heuristic.** Registry tags and `/anim`/name patterns are used; unsupported classes are skipped rather than reported. There is no general reverse-dependency traversal for arbitrary assets.
 8. **Map parity is Blender-only.** Maps are USD; no Unreal level reconstruction.
 9. **No destination capability matrix or fidelity report in the UI.** The app logs counts but does not produce a per-export report.
@@ -65,9 +65,9 @@ animation/audio packages.
 
 ## 5. Next work
 
-1. Complete the UE import test and record the created asset paths.
-2. Add a proper UE importer (Python/Editor Utility or C++ plugin) for the manifest: skeletal meshes, materials, textures, sockets, LODs.
-3. Add animation reconstruction: glTF has no animation in this exporter; use UEFormat/FBX conversion or an importer plugin, and preserve notifies/curves/root motion.
+1. Wire the split FBX animation path into the app UI and a manifest entry (`agent`/`gun`, action names, frame rate).
+2. Add a proper UE importer (Python/Editor Utility or C++ plugin) for the manifest: sockets, LODs, material instances.
+3. Preserve animation notifies/curves/root motion and montage structure in the FBX/manifest route.
 4. Add a discovery census that classifies every asset class and reports unsupported classes instead of silently dropping them.
 5. Extend the manifest to textures (format/mips/colour space) and animations (duration/rate/curves/notifies/root motion).
 6. Add map and VFX/audio destination adapters; document destination capability parity.

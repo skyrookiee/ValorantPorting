@@ -46,5 +46,25 @@ Full log: `E:\ValorantPortingUE\import_manifest.log`.
 A second run imported the Standard Vandal manifest: gun, magazine (static mesh), RedDot, materials and textures,
 again with **0 errors / 0 warnings**. Log: `E:\ValorantPortingUE\import_vandal.log`.
 
-This validates geometry, skeleton, skinning, material slots and textures. It does **not** validate the native
-Valorant shader graph or animations; those remain partial/none in the capability matrix.
+## Animation test
+
+`tests/calibration/export_unreal_fbx.py` produced two FBX files from the Wushu FP + Standard Vandal scene:
+`Wushu_Vandal_FP_split_agent.fbx` and `Wushu_Vandal_FP_split_gun.fbx`. Every action was resampled to whole frames
+and stashed on its armature's NLA track. UE 5.8 imported both with **0 errors / 0 warnings** and created exactly
+**5 AnimSequences**:
+
+```text
+3 FP animations on Wushu_Vandal_FP_split_agent_Skeleton:
+  FP_Core_AK_S0_IdlePose_baked  0.0417 s
+  FP_Core_AK_S0_Reload_baked    2.9583 s
+  FP_Core_AK_S0_Fire_baked      0.3333 s
+2 gun animations on Wushu_Vandal_FP_split_gun_Skeleton:
+  GN_Core_AK_S0_Reload_baked    2.9583 s
+  GN_Core_AK_S0_Fire_baked      0.3333 s
+```
+
+Logs: `E:\ValorantPortingUE\import_split.log`, `list_anims3.log`.
+
+This validates geometry, skeleton, skinning, material slots, textures and animation transfer. It does **not**
+validate the native Valorant shader graph, Unreal notifies/curves/root-motion semantics, or montage structure;
+those remain partial/none in the capability matrix.
