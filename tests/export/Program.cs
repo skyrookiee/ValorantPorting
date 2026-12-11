@@ -2082,6 +2082,146 @@ internal static class Program
             return 0;
         }
 
+        if (args.Contains("animset"))
+        {
+            var terms = args.SkipWhile(a => a != "animset").Skip(1).ToList();
+            if (terms.Count < 2)
+            {
+                Console.WriteLine("ANIMSET needs <agent> <weapon> [skin] [maxActions]");
+                return 1;
+            }
+            var agent = terms[0];
+            var weapon = terms[1];
+            var skin = terms.Count > 2 ? terms[2] : "";
+            if (skin is "-" or "none" or "base") skin = "";
+            var maxActions = terms.Count > 3 && int.TryParse(terms[3], out var parsedActions) ? parsedActions : 12;
+
+            static bool HasAction(string name, string action) =>
+                name.Split('_').Any(part => part.Equals(action, StringComparison.OrdinalIgnoreCase));
+            static bool MatchesWeapon(AnimationItem item, string weapon) =>
+                item.Name.Contains("_" + weapon + "_", StringComparison.OrdinalIgnoreCase) ||
+                item.ObjectPath.Contains("/" + weapon + "/", StringComparison.OrdinalIgnoreCase);
+            var all = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers)
+                .Where(item => item.Kind == EAnimationKind.Single)
+                .ToList();
+            var agentItems = all.Where(item =>
+                    item.ObjectPath.Contains("/Characters/" + agent + "/", StringComparison.OrdinalIgnoreCase) ||
+                    item.Name.Contains("_" + agent + "_", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var coreItems = all.Where(item =>
+                    item.ObjectPath.Contains("/Characters/_Core/", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var weaponItems = all.Where(item =>
+                    item.ObjectPath.Contains("/Equippables/Guns/", StringComparison.OrdinalIgnoreCase) &&
+                    (item.ObjectPath.Contains("/" + weapon + "/", StringComparison.OrdinalIgnoreCase) ||
+                     item.Name.Contains("_" + weapon + "_", StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+            var baseWeaponItems = weaponItems.Where(item =>
+                    item.ObjectPath.Contains("/S0/", StringComparison.OrdinalIgnoreCase) ||
+                    item.Name.Contains("_S0_", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (!string.IsNullOrEmpty(skin))
+                weaponItems = weaponItems.Where(item =>
+                        item.ObjectPath.Contains("/" + skin + "/", StringComparison.OrdinalIgnoreCase) ||
+                        item.Name.Contains("_" + skin + "_", StringComparison.OrdinalIgnoreCase))
+                    .Concat(baseWeaponItems)
+                    .DistinctBy(item => item.ObjectPath)
+                    .ToList();
+            else if (baseWeaponItems.Count > 0)
+                weaponItems = baseWeaponItems;
+
+            static int ArmRank(AnimationItem item, string agent, string skin)
+            {
+                var rank = item.Name.Length;
+                if (!string.IsNullOrEmpty(skin) &&
+                    (item.ObjectPath.Contains("/" + skin + "/", StringComparison.OrdinalIgnoreCase) ||
+                     item.Name.Contains("_" + skin + "_", StringComparison.OrdinalIgnoreCase)))
+                    rank -= 2000;
+                if (item.Name.Contains("_Core_", StringComparison.OrdinalIgnoreCase)) rank -= 1000;
+                if (item.ObjectPath.Contains("/Ability_", StringComparison.OrdinalIgnoreCase)) rank += 500;
+                if (item.ObjectPath.Contains("/Characters/" + agent + "/", StringComparison.OrdinalIgnoreCase)) rank -= 10;
+                return rank;
+            }
+
+            var actions = new[]
+            {
+                "EquipFast", "Equip", "ReloadEmpty", "Reload", "FireZoomed", "FireAdd", "Fire",
+                "InspectLoop", "InspectIn", "Inspect", "IdlePose", "Idle", "GunDown"
+            };
+            var psaCache = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            async Task<string?> Psa(AnimationItem? item)
+            {
+                if (item is null) return null;
+                if (psaCache.TryGetValue(item.ObjectPath, out var cached)) return cached;
+                var path = await AnimationExport.ExportPsa(item);
+                psaCache[item.ObjectPath] = path;
+                return path;
+            }
+
+            var rows = new List<object>();
+            foreach (var action in actions.Take(maxActions))
+            {
+                var arm = agentItems.Concat(coreItems).Concat(weaponItems)
+                    .Where(item => item.Name.StartsWith("FP_", StringComparison.OrdinalIgnoreCase) &&
+                                   MatchesWeapon(item, weapon) && HasAction(item.Name, action))
+                    .OrderBy(item => ArmRank(item, agent, skin))
+                    .ThenBy(item => item.Name.Length)
+                    .FirstOrDefault();
+                var tp = agentItems.Concat(coreItems).Concat(weaponItems)
+                    .Where(item => item.Name.StartsWith("TP_", StringComparison.OrdinalIgnoreCase) &&
+                                   MatchesWeapon(item, weapon) && HasAction(item.Name, action))
+                    .OrderBy(item => ArmRank(item, agent, skin))
+                    .ThenBy(item => item.Name.Length)
+                    .ToList();
+                var upper = tp.FirstOrDefault(item => item.Name.EndsWith("_UB", StringComparison.OrdinalIgnoreCase));
+                var lower = tp.FirstOrDefault(item => item.Name.EndsWith("_LB", StringComparison.OrdinalIgnoreCase));
+                var full = tp.FirstOrDefault(item => !item.Name.EndsWith("_UB", StringComparison.OrdinalIgnoreCase) &&
+                                                     !item.Name.EndsWith("_LB", StringComparison.OrdinalIgnoreCase));
+                var gunFp = arm is null ? null : AnimationPairs.GunClipFor(arm, weaponItems)
+                    ?? weaponItems.FirstOrDefault(item => item.Name.StartsWith("GN_", StringComparison.OrdinalIgnoreCase) && HasAction(item.Name, action));
+                var gunTp = upper is null && lower is null && full is null ? null :
+                    AnimationPairs.GunClipFor(upper ?? lower ?? full!, weaponItems)
+                    ?? weaponItems.FirstOrDefault(item => item.Name.StartsWith("GNTP_", StringComparison.OrdinalIgnoreCase) && HasAction(item.Name, action));
+
+                var fpPsa = await Psa(arm);
+                var upperPsa = await Psa(upper ?? full);
+                var lowerPsa = await Psa(lower);
+                var gunFpPsa = await Psa(gunFp);
+                var gunTpPsa = await Psa(gunTp);
+                if (fpPsa is null && upperPsa is null && lowerPsa is null && gunFpPsa is null && gunTpPsa is null) continue;
+                rows.Add(new
+                {
+                    Action = action,
+                    FP = arm?.Name,
+                    FPPsa = fpPsa,
+                    TPUpper = (upper ?? full)?.Name,
+                    TPUpperPsa = upperPsa,
+                    TPLower = lower?.Name,
+                    TPLowerPsa = lowerPsa,
+                    GunFP = gunFp?.Name,
+                    GunFPPsa = gunFpPsa,
+                    GunTP = gunTp?.Name,
+                    GunTPPsa = gunTpPsa,
+                });
+            }
+
+            var bundle = new
+            {
+                Name = ExportManifest.SafeName(agent + "_" + weapon + (string.IsNullOrEmpty(skin) ? "" : "_" + skin) + "_AnimSet"),
+                Agent = agent,
+                Weapon = weapon,
+                Skin = skin,
+                GeneratedUtc = DateTime.UtcNow.ToString("O"),
+                Actions = rows,
+            };
+            Directory.CreateDirectory(outDir);
+            var bundlePath = Path.Combine(outDir, "animset-" + bundle.Name + ".json");
+            File.WriteAllText(bundlePath, JsonConvert.SerializeObject(bundle, Formatting.Indented));
+            Console.WriteLine("ANIMSET agent=" + agent + " weapon=" + weapon + " skin=" + (string.IsNullOrEmpty(skin) ? "-" : skin) +
+                              " actions=" + rows.Count + " psas=" + psaCache.Values.Count(path => path != null) + " wrote=" + bundlePath);
+            return rows.Count > 0 ? 0 : 1;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("animregistry"))
         {
             var registry = vm.AssetDataBuffers.Where(a => a is not null).ToList();

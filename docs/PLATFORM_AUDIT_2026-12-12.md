@@ -209,6 +209,23 @@ and the fidelity report. Map exports add each visual sublevel as a root, because
 missing engine packages and 11,035 back edges, without truncation. The app's export buttons still do not show the
 planner before export; the summary is provenance written after the fact.
 
+### 5.3 Synchronized animation set builder
+
+`GoldExport.exe animset <agent> <weapon> [skin] [maxActions]` selects the FP arms, TP upper/lower body and gun clips
+for the common actions (equip, reload, fire, inspect, idle, gun down), exports their PSAs and writes
+`animset-<name>.json` with the paired clip paths. It uses the same `AnimationPairs` rules as the app's gun-in-hand
+scenes and prefers skin-specific clips when a skin is named, falling back to the base `S0` clip when the skin has no
+counterpart.
+
+Validated for Wushu + AK:
+
+| Set | Actions | PSAs | Notes |
+|---|---:|---:|---|
+| Base | 3 | 12 | EquipFast, Equip, Reload; Equip/Reload pair FP + TP UB/LB + GN/GNTP |
+| `Circle` skin | 3 | 12 | skin-specific Equip/Reload arm + gun clips; base `S0` fallback where the skin has no GNTP clip |
+
+This is a headless foundation for bulk animation selection; the app UI still exports one animation at a time.
+
 ## 6. Extraction and fidelity status
 
 ### 6.1 What is validated
@@ -567,8 +584,10 @@ Severity: **High** = can break trust, safety or a primary workflow; **Medium** =
 
 ### P1 — destination-independent discovery and reconstruction
 
-- [ ] Export planner: dependency closure from a selected asset, with class counts, missing project packages, cycles
-  and estimated files before export.
+- [x] Dependency-closure planner (`plan`) and per-export dependency provenance in the manifest.
+- [ ] Pre-export UI preflight with estimated files and missing dependencies before the export starts.
+- [x] Headless synchronized animation set builder (`animset`) for FP/TP/gun clip pairs.
+- [ ] Bulk animation selection/export in the app UI.
 - [ ] Per-segment montage layout (native sections/slots/times).
 - [ ] Native level streaming.
 - [ ] Niagara/VFX reconstruction adapter.
