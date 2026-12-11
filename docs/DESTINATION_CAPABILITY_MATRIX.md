@@ -21,7 +21,7 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | Model reuse across scenes | full (Blender scene sends) | partial (Shared library) | Blender 5/5 armatures; Unreal `Shared`: reload then fire -> 4 meshes / 4 skeletons / 4 AnimSequences, 0 errors / 0 warnings |
 | Animation notifies/curves/root motion | partial (action pose markers) | metadata only | Blender adds source notifies/sections as pose markers (`VP Aud_C`, `VP Section: Loop`); Unreal records them in `AnimationSources`; neither rebuilds native UE notifies. Wushu montage: 2 notifies, 2 sections; reload: 177 frames / 2.9333 s |
 | Agent + weapon synchronized scene | full | partial | scene manifest + glTF + animation-only FBX; coordinated reload tested, montage/notify semantics not rebuilt |
-| Weapon attachments/sockets | full (bone-following empties) | partial/experimental | source skeleton sockets are in the manifest; Blender creates bone-following empties; UE `create_sockets` adds mesh sockets in-session but save/reopen persistence is not yet validated |
+| Weapon attachments/sockets | full (bone-following empties) | full (mesh + skeleton sockets) | source skeleton sockets are in the manifest; Blender creates bone-following empties; UE adds each socket to the mesh and skeleton and it persists after reload (`CS_WeaponPoint` on `R_WeaponPoint`, `num_sockets=2`) |
 | Maps | partial | none | Blender USD path only |
 | VFX/particles | partial | none | Blender effect proxies/sounds |
 | Audio | full (WAV/Blender VSE) | partial (native SoundWave) | scene WAV cues import as SoundWave assets; attenuation/cues not reconstructed |

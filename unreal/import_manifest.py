@@ -176,7 +176,7 @@ def find_skeletal_mesh(root, hint):
     if not hint:
         return None
     fallback = None
-    for search in ("/Game/ValorantPorting/Shared/" + safe_name(hint), root, "/Game/ValorantPorting/Shared"):
+    for search in (root, "/Game/ValorantPorting/Shared/" + safe_name(hint), "/Game/ValorantPorting/Shared"):
         for path in unreal.EditorAssetLibrary.list_assets(search, recursive=True):
             asset = unreal.EditorAssetLibrary.load_asset(path)
             if not isinstance(asset, unreal.SkeletalMesh):
@@ -269,7 +269,7 @@ def assemble_lods(manifest, root):
 def find_mesh(root, hint, mesh_class):
     if not hint:
         return None
-    for search in ("/Game/ValorantPorting/Shared/" + safe_name(hint), root, "/Game/ValorantPorting/Shared"):
+    for search in (root, "/Game/ValorantPorting/Shared/" + safe_name(hint), "/Game/ValorantPorting/Shared"):
         for path in unreal.EditorAssetLibrary.list_assets(search, recursive=True):
             asset = unreal.EditorAssetLibrary.load_asset(path)
             if isinstance(asset, mesh_class) and asset.get_name() == hint:
@@ -290,27 +290,39 @@ def create_sockets(manifest, root):
             unreal.log_warning("VP_SOCKET_NO_MESH " + hint)
             continue
         existing = {str(mesh.get_socket_by_index(i).socket_name) for i in range(mesh.num_sockets())}
+        skeleton = mesh.get_editor_property("Skeleton")
         mesh.modify()
+        unreal.log("VP_SOCKET_SCAN " + mesh.get_name() + " count=" + str(mesh.num_sockets()) +
+                   " existing=" + ",".join(sorted(existing)))
         for data in sockets:
             name = safe_name(data.get("Name") or "Socket")
             if name in existing:
+                unreal.log("VP_SOCKET_SKIP " + name + " (already present)")
                 continue
             socket = unreal.new_object(unreal.SkeletalMeshSocket, mesh)
-            socket.rename(name)
+            # Unique object name: renaming onto an existing mesh object name is a fatal UE error. The socket's
+            # user-facing SocketName is set below after it is added.
+            socket.rename(f"VP_Socket_{name}_{created}")
             socket.set_socket_parent(mesh, data.get("Bone") or "None")
             socket.set_socket_local_transform(unreal.Transform(
                 location=unreal.Vector(data.get("LocationX", 0), data.get("LocationY", 0), data.get("LocationZ", 0)),
                 rotation=unreal.Rotator(pitch=data.get("RotationPitch", 0), yaw=data.get("RotationYaw", 0),
                                         roll=data.get("RotationRoll", 0)),
                 scale=unreal.Vector(data.get("ScaleX", 1), data.get("ScaleY", 1), data.get("ScaleZ", 1))))
-            mesh.add_socket(socket)
+            # True adds it to the skeleton too; the skeleton copy is the persistent, game-like socket.
+            mesh.add_socket(socket, True)
             actual = str(mesh.get_socket_by_index(mesh.num_sockets() - 1).socket_name)
             if actual != name:
                 mesh.rename_socket(actual, name)
             existing.add(name)
             created += 1
             unreal.log("VP_SOCKET " + mesh.get_name() + " " + name + " bone=" + str(data.get("Bone") or ""))
+        mesh.modify()
         unreal.EditorAssetLibrary.save_asset(mesh.get_path_name(), only_if_is_dirty=False)
+        skeleton = mesh.get_editor_property("Skeleton")
+        if skeleton:
+            skeleton.modify()
+            unreal.EditorAssetLibrary.save_asset(skeleton.get_path_name(), only_if_is_dirty=False)
     return created
 
 

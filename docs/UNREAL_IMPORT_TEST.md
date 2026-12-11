@@ -173,9 +173,9 @@ Success - 0 error(s), 0 warning(s)  (both imports)
 
 Logs: `E:\ValorantPortingUE\import_shared_reload.log`, `import_shared_fire.log`, `list_shared.log`.
 
-## Sockets (experimental)
+## Sockets
 
-The source audit found and the manifest now records:
+The source audit found and the manifest records:
 
 ```text
 TP Wushu skeleton: 1 socket
@@ -188,17 +188,25 @@ Vandal gun skeleton: 7 sockets
 The Blender side creates bone-following empties and passed `test_sockets.py`
 (`SOCKET_CS_WeaponPoint` constrained to `R_WeaponPoint`).
 
-The Unreal importer added `CS_WeaponPoint` to the imported TP mesh in-session:
+The Unreal importer adds each socket to the mesh and the skeleton:
 
 ```text
+VP_SOCKET_SCAN TP_Wushu_S0_Skelmesh count=0 existing=
 VP_SOCKET TP_Wushu_S0_Skelmesh CS_WeaponPoint bone=R_WeaponPoint
-"missing": [], "unsupported": [], "sockets": 1
-Success - 0 error(s), 0 warning(s)
+Success - 0 error(s), 6 warning(s)
 ```
 
-Caveat: a separate UE process loaded the same mesh with `num_sockets() == 0`; the mesh-level socket did not
-persist through save/reopen with this Python API. The manifest retains the full socket data for a future
-Skeleton/C++ pass, so Unreal sockets remain **partial/experimental**, not fully reconstructed.
+After a separate reload the sockets are still present:
+
+```text
+VP_VERIFY_SOCKETS 2
+VP_VERIFY_SOCKET 0 CS_WeaponPoint R_WeaponPoint TP_Wushu_S0_Skelmesh
+VP_VERIFY_SOCKET 1 CS_WeaponPoint R_WeaponPoint TP_Wushu_S0_Skelmesh_Skeleton
+VP_FIND <SkeletalMeshSocket ...:VP_Socket_CS_WeaponPoint_0>
+```
+
+The importer uses `add_socket(socket, True)` and saves both the mesh and skeleton; the socket's user-facing name and
+bone are preserved. Logs: `import_socket_persist3.log`, `verify_socket_persist4.log`.
 
 ## LODs (in-session chain)
 

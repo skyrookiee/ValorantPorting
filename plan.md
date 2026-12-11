@@ -82,8 +82,8 @@ BaseColor/Normal/Occlusion/MetallicRoughness texture parameters and blend varian
 graph/static switches are still not recovered.
 
 Skeleton sockets are now extracted into the manifest (TP Wushu: `CS_WeaponPoint`; Vandal: 7 gun sockets). Blender
-creates bone-following empties and the test passes; Unreal mesh socket creation works in-session but its save/reopen
-persistence is still experimental. The exporter now writes every non-empty LOD: TP Wushu's 3 LODs (14,627 / 9,667 /
+creates bone-following empties and the test passes; Unreal adds each socket to both the mesh and skeleton, saves
+both, and `CS_WeaponPoint` persists after reload (`num_sockets=2`). The exporter now writes every non-empty LOD: TP Wushu's 3 LODs (14,627 / 9,667 /
 4,398 vertices) import into Blender as 3 separate armatures/meshes and persist in Unreal as 3 separate meshes.
 `SkeletalMeshEditorSubsystem.import_lod` builds the native LOD0→3 chain in-session, but the chain did not survive a
 separate reload with the Python/commandlet path; a C++/editor-utility pass is needed for a persistent chain.

@@ -113,22 +113,28 @@ This preserves texture parameters and blend variants natively. The original Valo
 functions and static switches are **not** recovered; the parent is Interchange's `MI_Default_*`. The source
 parent/name/blend/scalar/vector parameters remain in the manifest for a later graph pass.
 
-## Sockets (experimental)
+## Sockets
 
-The manifest records source skeleton sockets. The importer recreates them on the imported SkeletalMesh and logs
-`VP_SOCKET`:
+The manifest records source skeleton sockets. The importer recreates them on the imported SkeletalMesh and
+Skeleton and logs `VP_SOCKET`:
 
 ```text
+VP_SOCKET_SCAN TP_Wushu_S0_Skelmesh count=0 existing=
 VP_SOCKET TP_Wushu_S0_Skelmesh CS_WeaponPoint bone=R_WeaponPoint
+```
+
+It creates the socket with the mesh as outer, calls `add_socket(socket, True)` to add it to the skeleton, renames the
+user-facing socket, and saves both the mesh and skeleton. After a separate reload:
+
+```text
+VP_VERIFY_SOCKETS 2
+VP_VERIFY_SOCKET 0 CS_WeaponPoint R_WeaponPoint TP_Wushu_S0_Skelmesh
+VP_VERIFY_SOCKET 1 CS_WeaponPoint R_WeaponPoint TP_Wushu_S0_Skelmesh_Skeleton
 ```
 
 The source audit found 1 socket on the TP Wushu skeleton (`CS_WeaponPoint` on `R_WeaponPoint`, P=90/Y=0/R=-90) and
 7 on the Vandal gun skeleton (`MuzzlePoint`, `Ejection_Shell`, `Magazine`, `Left_Hand_TargetSocket`,
 `Stat_TrackSocket`, `BarrelSocket`, `Bullet1`). Blender gets bone-following empties for them.
-
-UE caveat: the mesh-level socket exists in the importing session, but in the UE 5.8 commandlet test it did not
-survive a save + separate reload with this Python API. The manifest keeps the full source data for a future
-Skeleton/C++ socket pass; this is not yet claimed as persistent Unreal reconstruction.
 
 ## LODs (in-session chain)
 
