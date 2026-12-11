@@ -16,8 +16,10 @@ import unreal
 
 def command_line_value(name, default=None):
     command_line = unreal.SystemLibrary.get_command_line()
-    match = re.search(r"-" + re.escape(name) + r"=\"?([^\"]+)\"?", command_line, re.IGNORECASE)
-    return match.group(1) if match else default
+    match = re.search(r"[-/]" + re.escape(name) + r"=(?:\"([^\"]+)\"|(\S+))", command_line, re.IGNORECASE)
+    if not match:
+        return default
+    return match.group(1) or match.group(2) or default
 
 
 def main():

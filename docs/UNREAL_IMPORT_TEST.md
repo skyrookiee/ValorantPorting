@@ -68,3 +68,35 @@ Logs: `E:\ValorantPortingUE\import_split.log`, `list_anims3.log`.
 This validates geometry, skeleton, skinning, material slots, textures and animation transfer. It does **not**
 validate the native Valorant shader graph, Unreal notifies/curves/root-motion semantics, or montage structure;
 those remain partial/none in the capability matrix.
+
+## App scene export test (60 fps)
+
+The production path was run through `tests/export` (`sceneprobe`), which builds `UnrealSceneExport` exactly as the
+scene button does. The scene contained Wushu FP arms, the Standard Vandal and agent + gun reload clips.
+
+Export result:
+
+```text
+gltf=5  fbx=2  animations=2  failures=0
+FP_Core_AK_S0_Reload_baked  FP_Wushu_S0_Skelmesh
+GN_Core_AK_S0_Reload_baked  GN_AK_S0_Skelmesh
+```
+
+The app-produced manifest was imported into UE 5.8 with:
+
+```text
+VP_ANIMATION .../Wushu_Reload_Test/Animations/FP_Core_AK_S0_Reload_baked length=2.9333
+  skeleton=FP_Wushu_S0_Skelmesh_Skeleton
+VP_ANIMATION .../Wushu_Reload_Test/Animations/GN_Core_AK_S0_Reload_baked length=2.9333
+  skeleton=GN_AK_S0_Skelmesh_Skeleton
+Success - 0 error(s), 0 warning(s)
+```
+
+The import created FP, TP, gun, magazine and RedDot meshes with their skeletons, materials and textures, then bound
+both 60 fps clips to the skeletons the glTF import created. Re-running the importer on the same manifest is
+idempotent: two consecutive imports left exactly the two AnimSequences and reported **0 errors / 0 warnings** both
+times. Logs: `E:\ValorantPortingUE\import_app_scene.log`, `import_scene_ue2_a.log`, `import_scene_ue2_b.log`,
+`list_ue2_anims.log`.
+
+This confirms the coordinated agent + weapon animation path. It still does **not** preserve Unreal notifies, curves,
+root motion or montage structure, so the capability matrix keeps those as partial/metadata.

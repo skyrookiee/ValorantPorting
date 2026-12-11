@@ -400,10 +400,17 @@ public partial class MainViewModel
     private bool sceneExportRunning;
 
     [RelayCommand]
-    public Task SendScene() => SendScene(null);
+    public Task SendScene() => SendScene((SavedScenes.SavedScene?)null);
+
+    [RelayCommand]
+    public Task SendSceneUnreal() => SendScene((SavedScenes.SavedScene?)null, unreal: true);
 
     // withSteps: a preset saved from Blender, whose models each get all their saved animations, in order
-    public async Task SendScene(SavedScenes.SavedScene? withSteps)
+    public Task SendScene(SavedScenes.SavedScene? withSteps) => SendScene(withSteps, unreal: false);
+
+    public async Task SendSceneUnreal(SavedScenes.SavedScene? withSteps) => await SendScene(withSteps, unreal: true);
+
+    private async Task SendScene(SavedScenes.SavedScene? withSteps, bool unreal)
     {
         const string title = "Send scene";
         if (sceneExportRunning) return;
@@ -457,18 +464,30 @@ public partial class MainViewModel
         {
             var timer = Stopwatch.StartNew();
             var steps = new List<object>();
+            var pieces = new List<ValorantPorting.Export.Unreal.UnrealSceneExport.Piece>();
             // only the model the scene animates: all three would leave the others standing at rest next to the gun
             ECharacterModels? sceneModel = SceneAgent != null && agentModels.HasFlag(needed) ? needed : null;
             if (SceneAgent is { } agent)
-                steps.Add(BlenderService.ExportMessage(await ExportSceneAsset(agent, sceneModel), SceneSettings(agent, "agent", null)));
+            {
+                var data = await ExportSceneAsset(agent, sceneModel);
+                var settings = SceneSettings(agent, "agent", null);
+                steps.Add(BlenderService.ExportMessage(data, settings));
+                pieces.Add(new ValorantPorting.Export.Unreal.UnrealSceneExport.Piece(data, settings));
+            }
             if (SceneGun is { } gun)
-                steps.Add(BlenderService.ExportMessage(await ExportSceneAsset(gun), SceneSettings(gun, "gun", SceneAgent != null ? $"agent:{rig}" : null)));
+            {
+                var data = await ExportSceneAsset(gun);
+                var settings = SceneSettings(gun, "gun", SceneAgent != null ? $"agent:{rig}" : null);
+                steps.Add(BlenderService.ExportMessage(data, settings));
+                pieces.Add(new ValorantPorting.Export.Unreal.UnrealSceneExport.Piece(data, settings));
+            }
             if (SceneAbility is { } ability && await ExportAbilityData(ability) is { } abilityData)
             {
                 var settings = await AbilitySettings(ability);
                 settings.SceneRole = "ability";
                 settings.SceneTarget = SceneAgent != null ? $"agent:{rig}" : null; // held by the agent
                 steps.Add(BlenderService.ExportMessage(abilityData, settings));
+                pieces.Add(new ValorantPorting.Export.Unreal.UnrealSceneExport.Piece(abilityData, settings));
             }
             // each model's animations: the scene bar's one, or a saved preset's steps in order
             async Task AddAnimations(SceneAnimation? single, List<SavedScenes.Step>? saved, string? target)
@@ -487,12 +506,29 @@ public partial class MainViewModel
             if (sendGunAnimation) await AddAnimations(SceneGunAnimation, withSteps?.GunSteps, SceneGun != null ? "gun" : null);
             await AddAnimations(SceneAbilityAnimation, withSteps?.AbilitySteps, SceneAbility != null ? "ability" : null);
             if (steps.Count == 0) return;
+            if (unreal && pieces.Count == 0)
+            {
+                AppLog.Warning("The scene has no agent, gun or ability model. Unreal animation needs the model's skeleton; " +
+                               "add one to the scene first.");
+                return;
+            }
 
             var name = SceneAgent?.Name ?? SceneGun?.Name ?? SceneAbility?.Title ?? "Scene";
-            BlenderService.SendScene(name, steps);
+            if (unreal)
+            {
+                var result = await ValorantPorting.Export.Unreal.UnrealSceneExport.Export(name, pieces, steps);
+                AppLog.Information($"Exported scene {name} to UNREAL: {result.Gltf.Count} glTF, {result.Textures.Count} texture(s), " +
+                                   $"{result.Fbx.Count} animation FBX with {result.Animations.Count} clip(s), " +
+                                   $"{result.Failures.Count} failure(s). Manifest: {result.Manifest}");
+                foreach (var failure in result.Failures) AppLog.Warning($"Unreal scene: {failure}");
+            }
+            else
+            {
+                BlenderService.SendScene(name, steps);
+                AppLog.Information($"Sent scene {name} ({steps.Count} steps) to BLENDER in {Math.Round(timer.Elapsed.TotalSeconds, 3)}s.");
+            }
             if (SceneAgent != null) RegisterSentAsset(BuildAnimationFilterKey(EAssetType.Character, SceneAgent.Item));
-            AppLog.Information($"Sent scene {name} ({steps.Count} steps) to BLENDER in {Math.Round(timer.Elapsed.TotalSeconds, 3)}s.");
-            _ = Task.Run(() => MemoryHelper.ReleaseAfterLoading("After sending a scene"));
+            _ = Task.Run(() => MemoryHelper.ReleaseAfterLoading($"After sending a scene"));
         }
         catch (Exception e)
         {

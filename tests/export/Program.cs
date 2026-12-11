@@ -161,6 +161,30 @@ internal static class Program
             return result.Failures.Count == 0 && result.Meshes.Count > 0 ? 0 : 1;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("sceneprobe"))
+        {
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "sceneprobe").Skip(1).ToList();
+            var scenePath = terms.FirstOrDefault() ?? Path.Combine(outDir, "matrix", "Agent30_Wushu_fp.json");
+            var scene = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(scenePath));
+            var steps = scene["Data"]!["Steps"]!.ToList();
+            var pieces = new List<ValorantPorting.Export.Unreal.UnrealSceneExport.Piece>();
+            foreach (var step in steps.Where(s => s["Data"]?["Type"]?.ToString() != "Animation"))
+            {
+                var exportData = step["Data"]!.ToObject<ValorantPorting.Export.ExportData>()!;
+                var stepSettings = step["Settings"]!.ToObject<ValorantPorting.Export.Blender.BlenderExportSettings>()!;
+                pieces.Add(new ValorantPorting.Export.Unreal.UnrealSceneExport.Piece(exportData, stepSettings));
+            }
+            var sceneName = scene["Data"]!["Name"]!.ToString();
+            var result = await ValorantPorting.Export.Unreal.UnrealSceneExport.Export(sceneName, pieces,
+                steps.Cast<object>().ToList());
+            Console.WriteLine("SCENEPROBE folder=" + result.Folder + " gltf=" + result.Gltf.Count +
+                              " fbx=" + result.Fbx.Count + " animations=" + result.Animations.Count +
+                              " failures=" + result.Failures.Count + " manifest=" + result.Manifest);
+            foreach (var failure in result.Failures) Console.WriteLine("SCENEPROBE_FAIL " + failure);
+            foreach (var animation in result.Animations) Console.WriteLine("SCENEPROBE_ANIM " + animation);
+            return result.Gltf.Count > 0 ? 0 : 1;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("listexports"))
         {
             var packages = Environment.GetCommandLineArgs().SkipWhile(a => a != "listexports").Skip(1).ToList();

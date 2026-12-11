@@ -1,6 +1,6 @@
 # Unreal destination
 
-The app writes a file package under `Exports/Unreal/<asset>/`:
+The app writes file packages under `Exports/Unreal/<asset>/`:
 
 ```text
 <asset>.manifest.json
@@ -8,8 +8,8 @@ Meshes/.../<mesh>.glb
 Meshes/.../Textures/*.png
 ```
 
-The manifest keeps the source package paths, material paths/parents/blend modes and texture/scalar/vector
-parameters that glTF cannot carry. The `.glb` files are binary glTF 2.0 with materials and PNG textures.
+The manifest keeps the source package paths, material paths/parents/blend modes, texture/scalar/vector parameters and
+texture format metadata that glTF cannot carry. The `.glb` files are binary glTF 2.0 with materials and PNG textures.
 
 ## Import into Unreal Engine 5.8
 
@@ -26,33 +26,60 @@ parameters that glTF cannot carry. The `.glb` files are binary glTF 2.0 with mat
 ```
 
 The importer creates `/Game/ValorantPorting/<asset>/<mesh>/` assets: SkeletalMesh (with Skeleton and PhysicsAsset),
-StaticMesh where applicable, Materials and Textures. It logs `VP_IMPORTED` and `VP_IMPORT_SUMMARY`.
+StaticMesh where applicable, Materials and Textures. If the manifest has `AnimationClips`, it then imports each
+animation FBX onto the skeleton the glTF import created. It logs `VP_IMPORTED`, `VP_ANIMATION` and
+`VP_IMPORT_SUMMARY`.
 
-## Animation path (experimental)
+## Scene animation path
 
-`tests/calibration/export_unreal_fbx.py` imports a scene, applies the requested agent/gun PSAs to the existing
-armatures, resamples each action to whole frames (Unreal rejects sub-frame lengths), puts every action on an NLA
-track and writes **two FBX files** (`*_agent.fbx`, `*_gun.fbx`) so UE does not duplicate the actions onto both
-skeletons. Import them with:
+The scene bar's **Send scene to Unreal** button builds one destination package from the agent, gun and animations
+already assembled in the scene:
 
-```powershell
-UnrealEditor-Cmd.exe <project>.uproject -run=pythonscript `
-  -script="F:\ValorantPorting\unreal\import_fbx.py" `
-  -Fbx="F:\tests\ValorantPorting_UnrealFBX_20261211\Wushu_Vandal_FP_split_agent.fbx" `
-  -Destination="/Game/ValorantPorting/AnimTest3" `
-  -unattended -nop4 -nosplash
+```text
+Exports/Unreal/<scene>/
+  <scene>.manifest.json
+  scene.json                         # the same coordinated scene the Blender destination receives
+  <scene>_agent.fbx                  # animation-only, agent skeleton
+  <scene>_gun.fbx                    # animation-only, gun skeleton
+  <scene>_ability.fbx                # when the scene has an ability model with an action
 ```
 
-UE 5.8 imported the split Wushu FP arms + Standard Vandal with **0 errors / 0 warnings**:
-3 FP AnimSequences on `Wushu_Vandal_FP_split_agent_Skeleton` and 2 gun AnimSequences on
-`Wushu_Vandal_FP_split_gun_Skeleton` (idle 0.0417 s, reload 2.9583 s, fire 0.3333 s). This path is not yet wired
-into the app UI and does not preserve Unreal notifies or montage structure.
+The app runs `unreal/export_scene_fbx.py` in headless Blender (the script is embedded in the app). It imports the
+scene with the ValorantPorting add-on, applies every animation step in order (including layers, chains and paired
+gun clips), resamples the final action of each armature to whole frames at **60 fps**, and exports one FBX per
+armature. The glTF meshes go through the normal Unreal exporter; the manifest records each clip's armature, skeleton
+hint, source PSA, FBX, frame range, FPS and length. `AnimationSteps` keeps the source steps in order with their
+mode, additive flag and PSA paths.
+
+`import_manifest.py` imports the glTF meshes first, then imports each FBX with `FBXIT_ANIMATION` and the manifest's
+sample rate onto the matching `*_Skeleton`. This keeps one skeleton per mesh instead of creating a second skeleton
+per animation file.
+
+### Verified result
+
+Wushu FP arms + Standard Vandal, agent and gun reload animations:
+
+```text
+glTF:    FP_Wushu_S0_Skelmesh, GN_AK_S0_Skelmesh (+ LOD/attachment parts), textures
+FBX:     Wushu Reload Test_agent.fbx, Wushu Reload Test_gun.fbx
+UE 5.8:  FP_Core_AK_S0_Reload_baked   2.9333 s   FP_Wushu_S0_Skelmesh_Skeleton
+         GN_Core_AK_S0_Reload_baked   2.9333 s   GN_AK_S0_Skelmesh_Skeleton
+         0 errors, 0 warnings
+```
+
+Re-running the importer on the same manifest is idempotent: two consecutive imports left exactly the two
+AnimSequences (no duplicates) and both runs reported 0 errors / 0 warnings.
+
+Logs: `E:\ValorantPortingUE\import_scene_manifest2.log`, `import_scene_ue2_a.log`, `import_scene_ue2_b.log`.
 
 ## Current limits
 
 - glTF carries geometry, skin weights, skeleton and material slots. It does **not** carry the original Unreal
   material graph, static switches, shader permutations or animation tracks.
-- The manifest preserves the source material parameters and texture paths for a later native material pass.
-- Animations are currently PSA for Blender; Unreal animation reconstruction needs a separate importer and is not
-  claimed complete.
+- Animation clips are validated for timing and skeleton binding. Unreal notifies, curves, sync markers, root-motion
+  flags and montage structure are **not** reconstructed yet; additive clips use the Blender-side composition only.
+- The FBX contains the scene's final composed action, not one file per source PSA. The manifest keeps each source PSA
+  path for traceability.
+- Re-importing the same manifest replaces its clips in place. Different scenes that use the same agent/gun still
+  write their own mesh copies; a shared agent/weapon asset library is the next step for full reuse.
 - Maps, VFX, audio and gameplay data have no Unreal adapter yet.

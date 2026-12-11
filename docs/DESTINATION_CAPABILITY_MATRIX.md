@@ -15,9 +15,9 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | Native material graph | partial | none | Blender rebuilds nodes; UE graph/static switches/functions not reconstructed |
 | Textures (PNG) | full | full | exported PNGs; UE imports them |
 | Original texture format/mips/colour space | metadata | metadata | manifest records size, mip count, pixel format, sRGB, compression |
-| PSA animations | full | partial | Blender exports split FBX; UE 5.8 imported 5 AnimSequences (3 FP + 2 gun), 0 errors |
-| Animation notifies/curves/root motion | metadata only | metadata only | not yet exported as structured metadata |
-| Agent + weapon synchronized scene | full | none | UE importer currently mesh-only |
+| PSA animations | full | partial | Blender split FBX at 60 fps; UE 5.8 imported agent + gun reload onto their glTF skeletons, 2.9333 s each, 0 errors / 0 warnings |
+| Animation notifies/curves/root motion | metadata only | metadata only | not yet exported as structured metadata; scene steps keep mode/additive/source PSA in the manifest |
+| Agent + weapon synchronized scene | full | partial | scene manifest + glTF + animation-only FBX; coordinated reload tested, montage/notify semantics not rebuilt |
 | Weapon attachments/sockets | full | partial | glTF hierarchy; UE sockets not reconstructed yet |
 | Maps | partial | none | Blender USD path only |
 | VFX/particles | partial | none | Blender effect proxies/sounds |
@@ -40,4 +40,6 @@ UE 5.8 Interchange imported the Wushu FP mesh from the generated manifest with *
 ```
 
 This is a **partial** Unreal reconstruction: geometry/skeleton/material slots/textures are native assets, but the
-Valorant material graph and animations are not yet reconstructed natively.
+Valorant material graph is not reconstructed natively. The scene animation path now also imports composed 60 fps
+clips onto those skeletons (see `docs/UNREAL_IMPORT_TEST.md`); notifies, curves, root motion and montage structure
+remain partial.

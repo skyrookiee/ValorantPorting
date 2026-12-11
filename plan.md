@@ -54,6 +54,15 @@ Phase 3's selected chroma/level materials pass 6/6 in Blender slots; Phase 5 is 
 are in `docs/CHARACTER_ANIMATION_COVERAGE.md`.
 The old status table and its "0.0000" contacts are retained only as history below.
 
+Unreal destination (2026-12-11): the first file-based path is implemented and validated on UE 5.8. Per-asset
+exports write binary glTF meshes, PNG textures and a destination-neutral manifest. The scene bar's **Send scene to
+Unreal** runs the same coordinated scene through headless Blender at 60 fps and writes animation-only FBX per
+armature; `unreal/import_manifest.py` imports the meshes and binds the FBX clips to the skeletons the glTF import
+created. Wushu FP + Standard Vandal agent/gun reload produced 2 AnimSequences at 2.9333 s each with 0 errors / 0
+warnings, and re-import is idempotent. Remaining Unreal work: native material graphs, notifies/curves/root
+motion/montages, map/VFX/audio adapters and the shared reusable-model library. Details:
+`docs/DESTINATION_CAPABILITY_MATRIX.md`, `docs/UNREAL_IMPORT_TEST.md`, `unreal/README.md`.
+
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
 (the fixture is mislabeled "Primordium") is the first acceptance fixture, not a special case.  
 Constraints: CUE4Parse stays **read-only** (no parser changes, no branch/commit). Changes belong in the app export

@@ -19,6 +19,10 @@ public sealed class ExportManifest
     public string SourceAsset;
     public List<ManifestPart> Parts = new();
     public List<string> Animations = new();
+    public List<ManifestAnimationClip> AnimationClips = new();
+    // The scene's source animation steps, in application order: mode, additive flag and PSA paths. AnimationClips
+    // below describe the composed action that was written for the destination.
+    public List<ManifestAnimationStep> AnimationSteps = new();
     public List<string> Missing = new();
     public List<string> Unsupported = new();
     public Dictionary<string, List<string>> Files = new();
@@ -55,6 +59,37 @@ public sealed class ExportManifest
         public string Compression;
     }
 
+    // One animation clip written for a destination. SourcePsa is the intermediate the clip was built from;
+    // SkeletonHint is the destination mesh/armature the clip belongs to (used to find the UE skeleton).
+    public sealed class ManifestAnimationClip
+    {
+        public string Name;
+        public string Armature;
+        public string SkeletonHint;
+        public string DestinationPath;
+        public string SourcePsa;
+        public string Fbx;
+        public double FrameStart;
+        public double FrameEnd;
+        public double Fps;
+        public double LengthSeconds;
+        public bool Loop;
+        public bool Additive;
+        public string Mode;
+    }
+
+    public sealed class ManifestAnimationStep
+    {
+        public string Name;
+        public string Target;
+        public string Mode;
+        public bool Additive;
+        public string SourcePsa;
+        public string? UpperPsa;
+        public string? GunPsa;
+        public List<string> SequencePsas = new();
+    }
+
     public static ExportManifest From(ExportData data, string destination, string? sourceAsset = null,
         IEnumerable<string>? animations = null)
     {
@@ -66,7 +101,14 @@ public sealed class ExportManifest
             SourceAsset = sourceAsset ?? "",
         };
         if (animations is not null) manifest.Animations.AddRange(animations);
+        manifest.Append(data);
+        return manifest;
+    }
 
+    // Adds one asset's geometry/material records. Scenes call this for the agent, gun and ability so the scene
+    // manifest keeps every source path in one place.
+    public void Append(ExportData data)
+    {
         foreach (var part in data.Parts)
         {
             var entry = new ManifestPart
@@ -76,7 +118,7 @@ public sealed class ExportManifest
                 Part = part.Part,
                 Attachments = part.Attatchments.Select(a => a.AttatchmentName).ToList(),
             };
-            if (string.IsNullOrEmpty(part.MeshPath)) manifest.Missing.Add("mesh:" + part.MeshName);
+            if (string.IsNullOrEmpty(part.MeshPath)) Missing.Add("mesh:" + part.MeshName);
             foreach (var material in part.Materials.Concat(part.OverrideMaterials).Concat(part.StyleMaterials))
             {
                 var item = new ManifestMaterial
@@ -89,14 +131,13 @@ public sealed class ExportManifest
                     Scalars = material.Scalars.Select(s => s.Name + "=" + s.Value).ToList(),
                     Vectors = material.Vectors.Select(v => v.Name + "=" + v.Value).ToList(),
                 };
-                if (string.IsNullOrEmpty(material.MaterialPath)) manifest.Missing.Add("material:" + material.MaterialName);
+                if (string.IsNullOrEmpty(material.MaterialPath)) Missing.Add("material:" + material.MaterialName);
                 foreach (var texture in material.Textures)
-                    if (string.IsNullOrEmpty(texture.Value)) manifest.Missing.Add("texture:" + texture.Name);
+                    if (string.IsNullOrEmpty(texture.Value)) Missing.Add("texture:" + texture.Name);
                 entry.Materials.Add(item);
             }
-            manifest.Parts.Add(entry);
+            Parts.Add(entry);
         }
-        return manifest;
     }
 
     private static ManifestTexture TextureInfo(TextureParameter parameter)

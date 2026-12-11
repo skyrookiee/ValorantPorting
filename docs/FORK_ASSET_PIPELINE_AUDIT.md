@@ -25,7 +25,7 @@ Scope: the actual `F:\ValorantPorting` tree, its fork history, Blender path, Unr
 3. **No shared fidelity manifest.** Before this change, neither destination wrote source package paths, material parameters or missing-dependency reports next to the export.
 4. **Material fidelity is Blender-shaped.** `ExportMaterial` carries blend mode, parent, scalar/vector/texture parameters, but not static switches, material functions, shader permutations or compiled shader data. Blender rebuilds nodes; Unreal has no equivalent path.
 5. **Texture fidelity is now recorded in the manifest.** Textures are decoded to PNG; the manifest records source path, width/height, mip count, pixel format, sRGB and compression settings. Channel packing semantics are still not reconstructed.
-6. **Animation structure is reduced.** PSA preserves sampled bone transforms, but notifies, sync markers, curves, additive flags and root-motion metadata are not written into a destination-neutral manifest. A split FBX route now reaches UE 5.8 (5 AnimSequences tested), but montage/notify semantics are not reconstructed.
+6. **Animation structure is reduced.** PSA preserves sampled bone transforms, but notifies, sync markers, curves, additive flags and root-motion metadata are not written into a destination-neutral manifest. The app's scene path now rebuilds the composed action at 60 fps and UE 5.8 imports it onto the glTF skeleton with 0 errors / 0 warnings, but montage/notify semantics are not reconstructed.
 7. **Discovery is still heuristic.** Registry tags and `/anim`/name patterns are used; unsupported classes are skipped rather than reported. There is no general reverse-dependency traversal for arbitrary assets.
 8. **Map parity is Blender-only.** Maps are USD; no Unreal level reconstruction.
 9. **No destination capability matrix or fidelity report in the UI.** The app logs counts but does not produce a per-export report.
@@ -43,9 +43,12 @@ animation/audio packages.
 
 ## 3. Implemented first increment
 
-- `Export/ExportManifest.cs`: destination-neutral schema (`valorantporting.export/1`) recording source mesh paths, material paths/parents/blend modes, texture/scalar/vector parameters, attachments, missing dependencies and destination files.
+- `Export/ExportManifest.cs`: destination-neutral schema (`valorantporting.export/1`) recording source mesh paths, material paths/parents/blend modes, texture/scalar/vector parameters, attachments, missing dependencies and destination files. `AnimationClips` records armature, skeleton hint, source PSA, FBX, frame range, FPS and length.
 - `Export/Unreal/UnrealGltfExport.cs`: binary glTF 2.0 mesh export with materials and PNG textures, plus the manifest, written under `Exports/Unreal/<asset>/`.
-- Blender asset exports now write the same manifest under `Exports/Blender/<asset>/`.
+- `Export/Unreal/UnrealSceneExport.cs`: agent + gun + animation scene export. It writes the same scene JSON the Blender destination receives, exports the meshes as glTF, runs `unreal/export_scene_fbx.py` in headless Blender and records one animation FBX per armature.
+- `unreal/import_manifest.py`: imports the glTF meshes, then imports each animation FBX with `FBXIT_ANIMATION` onto the skeleton the glTF import created.
+- Validated end-to-end: the app scene export produced 5 glTF, 2 animation FBX and 2 AnimSequences (agent + gun reload, 2.9333 s each); UE 5.8 imported with **0 errors / 0 warnings**, and a second import replaced the clips without duplicates.
+- The scene bar has **Send scene to Unreal**; Blender asset exports write the same manifest under `Exports/Blender/<asset>/`.
 - The Unreal button writes the file package **and** still sends the legacy UDP message.
 
 ## 4. First Unreal validation
@@ -65,9 +68,9 @@ animation/audio packages.
 
 ## 5. Next work
 
-1. Wire the split FBX animation path into the app UI and a manifest entry (`agent`/`gun`, action names, frame rate).
-2. Add a proper UE importer (Python/Editor Utility or C++ plugin) for the manifest: sockets, LODs, material instances.
-3. Preserve animation notifies/curves/root motion and montage structure in the FBX/manifest route.
-4. Add a discovery census that classifies every asset class and reports unsupported classes instead of silently dropping them.
-5. Extend the manifest to textures (format/mips/colour space) and animations (duration/rate/curves/notifies/root motion).
-6. Add map and VFX/audio destination adapters; document destination capability parity.
+1. Preserve animation notifies/curves/root motion and montage structure in the FBX/manifest route, and record additive flags explicitly.
+2. Add a native UE material pass from the manifest parameters: Material Instances, parent relationships, scalar/vector/texture parameters and blend modes.
+3. Assemble LODs into a single UE LOD chain, reconstruct sockets and attachments, and parent material instances.
+4. Implement the reusable-model workflow: import each agent/gun skeleton once, keep its actions across save/reopen, and add more animations without duplicating the scene.
+5. Add map and VFX/audio destination adapters; document destination capability parity.
+6. Obtain the decision for the 18 self-based additive clips (keep refusing or export raw deltas).

@@ -38,6 +38,8 @@
     </ItemGroup>
     <ItemGroup>
         <EmbeddedResource Include="..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
+        <!-- Headless Blender script that rebuilds an Unreal scene and writes split animation FBX files -->
+        <EmbeddedResource Include="..\unreal\export_scene_fbx.py" LogicalName="unreal_export_scene_fbx.py" />
         <!-- Animation decompression (CUE4Parse-Natives) ships inside the CUE4Parse NuGet package; nothing to embed -->
         <!-- vgmstream (github.com/vgmstream/vgmstream, ISC license): turns the game's Wwise sounds into .wav; the release
              workflow downloads a pinned build, the app unpacks it into .data the first time a sound is used -->

@@ -5,7 +5,8 @@ Run with UnrealEditor-Cmd:
     -script="<repo>\\unreal\\import_manifest.py" `
     -Manifest="<...>\\<asset>.manifest.json" -unattended -nop4 -nosplash
 
-Each glTF file in the manifest is imported under /Game/ValorantPorting/<asset>/<mesh>.
+Each glTF file in the manifest is imported under /Game/ValorantPorting/<asset>/<mesh>. Animation FBX files are then
+imported onto the skeletons those glTF imports created, using the manifest's SkeletonHint and FPS.
 """
 import json
 import os
@@ -16,12 +17,107 @@ import unreal
 
 def command_line_value(name):
     command_line = unreal.SystemLibrary.get_command_line()
-    match = re.search(r"-" + re.escape(name) + r"=\"?([^\"]+)\"?", command_line, re.IGNORECASE)
-    return match.group(1) if match else None
+    match = re.search(r"[-/]" + re.escape(name) + r"=(?:\"([^\"]+)\"|(\S+))", command_line, re.IGNORECASE)
+    if not match:
+        return None
+    return match.group(1) or match.group(2)
 
 
 def safe_name(value):
     return re.sub(r"[^A-Za-z0-9_]+", "_", value or "Export")
+
+
+def find_skeleton(root, hint, armature):
+    """The glTF importer names its skeleton <mesh>_Skeleton; the FBX armature is the same mesh plus a LOD suffix."""
+    best = None
+    for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True):
+        asset = unreal.EditorAssetLibrary.load_asset(path)
+        if not isinstance(asset, unreal.Skeleton):
+            continue
+        name = asset.get_name()
+        score = 0
+        if hint and name == hint + "_Skeleton":
+            score = 3
+        elif hint and (name.startswith(hint) or hint.startswith(name.replace("_Skeleton", ""))):
+            score = 2
+        elif armature and name.replace("_Skeleton", "") in armature:
+            score = 1
+        if score and (best is None or score > best[0]):
+            best = (score, asset)
+    return best[1] if best else None
+
+
+def import_animations(manifest, root):
+    animations = []
+    failures = []
+    clips_by_fbx = {}
+    for clip in manifest.get("AnimationClips", []):
+        fbx = clip.get("Fbx")
+        if fbx:
+            clips_by_fbx.setdefault(fbx, []).append(clip)
+    for fbx, clips in clips_by_fbx.items():
+        if not os.path.exists(fbx):
+            failures.append("missing FBX: " + fbx)
+            continue
+        skeleton = find_skeleton(root, clips[0].get("SkeletonHint", ""), clips[0].get("Armature", ""))
+        if skeleton is None:
+            failures.append("no skeleton under " + root + " for " + str(clips[0].get("SkeletonHint")))
+            continue
+        task = unreal.AssetImportTask()
+        task.filename = fbx
+        task.destination_path = root + "/Animations"
+        task.automated = True
+        task.replace_existing = True
+        task.save = True
+        options = unreal.FbxImportUI()
+        options.import_mesh = False
+        options.import_animations = True
+        options.import_materials = False
+        options.import_textures = False
+        options.skeleton = skeleton
+        options.mesh_type_to_import = unreal.FBXImportType.FBXIT_ANIMATION
+        data = options.get_editor_property("anim_sequence_import_data")
+        data.set_editor_property("use_default_sample_rate", False)
+        data.set_editor_property("custom_sample_rate", float(clips[0].get("Fps") or 60))
+        task.options = options
+
+        # Re-importing the same scene must replace the clips, not leave the previous renamed assets behind. The new
+        # FBX lands under its file name first, so the old target path has to be free for the rename.
+        prefix = os.path.splitext(os.path.basename(fbx))[0]
+        targets = []
+        for clip in clips:
+            name = clip.get("Name") or prefix
+            targets.append(root + "/Animations/" + safe_name(name))
+        for target in targets:
+            if unreal.EditorAssetLibrary.does_asset_exist(target):
+                if not unreal.EditorAssetLibrary.delete_asset(target):
+                    unreal.log_warning("VP_ANIMATION_DELETE_FAILED " + target)
+
+        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+
+        imported = []
+        for path in [str(p) for p in task.imported_object_paths]:
+            asset = unreal.EditorAssetLibrary.load_asset(path)
+            if not isinstance(asset, unreal.AnimSequence):
+                continue
+            imported.append((path, asset))
+        for index, (path, asset) in enumerate(imported):
+            if len(imported) == 1 and clips:
+                name = clips[0].get("Name") or asset.get_name()
+            else:
+                name = asset.get_name()
+                if name.startswith(prefix):
+                    name = name[len(prefix):]
+            target_name = safe_name(name or asset.get_name())
+            target = root + "/Animations/" + target_name
+            if not path.rsplit(".", 1)[0].endswith("/" + target_name):
+                try:
+                    if unreal.EditorAssetLibrary.rename_asset(path, target):
+                        path = target + "." + target_name
+                except Exception as error:
+                    unreal.log_warning("VP_ANIMATION_RENAME " + str(error))
+            animations.append(path)
+    return animations, failures
 
 
 def main():
@@ -50,12 +146,24 @@ def main():
         imported.extend(paths)
         unreal.log("VP_IMPORTED " + glb + " -> " + ", ".join(paths))
 
+    animations, failures = import_animations(manifest, root)
+    for path in animations:
+        asset = unreal.EditorAssetLibrary.load_asset(path)
+        skeleton = asset.get_editor_property("Skeleton") if isinstance(asset, unreal.AnimSequence) else None
+        unreal.log("VP_ANIMATION " + path + " length=" + str(round(asset.get_play_length(), 4)) +
+                   " skeleton=" + (skeleton.get_name() if skeleton else "null"))
+    for failure in failures:
+        unreal.log_error("VP_ANIMATION_FAILED " + failure)
+
     unreal.log("VP_IMPORT_SUMMARY " + json.dumps({
         "manifest": manifest_path,
         "name": manifest.get("Name"),
         "destination": root,
         "assets": imported,
+        "animations": animations,
+        "animation_failures": failures,
         "missing": manifest.get("Missing", []),
+        "unsupported": manifest.get("Unsupported", []),
     }))
 
 
