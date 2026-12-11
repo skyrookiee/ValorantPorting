@@ -178,6 +178,7 @@ public static class AnimationRelationships
                     FName name => name.Text,
                     _ => mapKey.GenericValue?.ToString() ?? "",
                 };
+                slot = CleanSlot(slot);
                 var path = RefPath(mapValue?.GenericValue);
                 if (string.IsNullOrEmpty(slot) || string.IsNullOrEmpty(path)) continue;
                 result.Entries.Add(new Entry
@@ -188,6 +189,18 @@ public static class AnimationRelationships
                 });
             }
         }
+    }
+
+    // Map keys are serialized as Class'/Script/ShooterGame.IdleBaseAnimSlot1P'; keep the readable slot name.
+    private static string CleanSlot(string slot)
+    {
+        const string marker = "/Script/ShooterGame.";
+        var index = slot.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (index >= 0) slot = slot[(index + marker.Length)..];
+        slot = slot.Trim('\'');
+        var dot = slot.LastIndexOf('.');
+        if (dot >= 0) slot = slot[(dot + 1)..];
+        return slot.Trim('\'');
     }
 
     private static string? RefPath(object? value) => value switch
