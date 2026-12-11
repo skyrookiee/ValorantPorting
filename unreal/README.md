@@ -130,6 +130,21 @@ UE caveat: the mesh-level socket exists in the importing session, but in the UE 
 survive a save + separate reload with this Python API. The manifest keeps the full source data for a future
 Skeleton/C++ socket pass; this is not yet claimed as persistent Unreal reconstruction.
 
+## LODs (in-session chain)
+
+The exporter now writes every non-empty LOD. TP Wushu's 3 LODs (14,627 / 9,667 / 4,398 vertices) are imported as
+three persistent SkeletalMeshes (`TP_Wushu_S0_Skelmesh`, `_LOD1`, `_LOD2`) and `import_lod` also builds the native
+chain on the LOD0 mesh in the importing session:
+
+```text
+VP_LOD TP_Wushu_S0_Skelmesh index=1 result=1 count=3
+VP_LOD TP_Wushu_S0_Skelmesh index=2 result=2 count=3
+```
+
+Caveat: a separate reload showed the LOD0 mesh with `lod_count 1` again; the chain does not persist with this
+Python/commandlet path. The separate LOD meshes persist, so no LOD data is lost. A C++/editor-utility pass is needed
+for a persistent single-mesh LOD chain.
+
 ## Current limits
 
 - glTF carries geometry, skin weights, skeleton and material slots. It does **not** carry the original Unreal

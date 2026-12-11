@@ -8,7 +8,7 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | Static mesh geometry | full | partial | Blender PSK; Unreal binary glTF via Interchange |
 | Skeletal mesh + skeleton | full | partial | UE import created SkeletalMesh, Skeleton, PhysicsAsset |
 | Skin weights / bind pose | full | partial | carried by PSK / glTF skin |
-| LODs | full (per LOD PSK) | partial (per glTF LOD) | not yet assembled into a single UE LOD chain |
+| LODs | full (LOD0/1/2 as separate objects) | partial (all LODs exported/imported; native chain in-session, persistence pending) | TP Wushu 3 LODs (14,627 / 9,667 / 4,398 vertices); Blender 3/3 objects; UE 3 separate meshes + `import_lod` chain 1→3 in-session, but the chain did not survive a separate reload |
 | Vertex colors | full | partial | glTF writer carries vertex data when present |
 | UV channels | full | partial | glTF writer carries UV sets |
 | Material slots / instances | full | partial | UE glTF import creates native `MaterialInstanceConstant` with BaseColor/MetallicRoughness/Normal/Occlusion/Specular/Emissive/Iridescence/Anisotropy texture parameters; parent is Interchange `MI_Default_*` |

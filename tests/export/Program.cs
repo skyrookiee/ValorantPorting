@@ -350,14 +350,18 @@ internal static class Program
             var mesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMesh>(objectPath);
             var parts = new List<ValorantPorting.Export.ExportPart>();
             ValorantPorting.Export.ExportHelpers.Mesh(mesh, parts);
+            await Task.WhenAll(ValorantPorting.Export.ExportHelpers.Tasks);
             var manifest = ValorantPorting.Export.ExportManifest.From(
                 new ValorantPorting.Export.ExportData { Name = mesh.Name, Type = "Character", Parts = parts }, "test");
             foreach (var part in manifest.Parts)
+            {
+                Console.WriteLine($"MESHLOD {part.MeshName} lod={part.LodIndex}/{part.LodCount} sockets={part.Sockets.Count}");
                 foreach (var socket in part.Sockets)
                     Console.WriteLine($"MESHSOCKET {part.MeshName} {socket.Name} bone={socket.Bone} " +
                                       $"loc=({socket.LocationX},{socket.LocationY},{socket.LocationZ}) " +
                                       $"rot=({socket.RotationPitch},{socket.RotationYaw},{socket.RotationRoll})");
-            return manifest.Parts.Sum(p => p.Sockets.Count) > 0 ? 0 : 1;
+            }
+            return manifest.Parts.Count > 0 && manifest.Parts.Sum(p => p.Sockets.Count) > 0 ? 0 : 1;
         }
 
         if (Environment.GetCommandLineArgs().Contains("socketprobe"))
@@ -368,6 +372,7 @@ internal static class Program
             var mesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMesh>(objectPath);
             var parts = new List<ValorantPorting.Export.ExportPart>();
             ValorantPorting.Export.ExportHelpers.Mesh(mesh, parts);
+            await Task.WhenAll(ValorantPorting.Export.ExportHelpers.Tasks);
             var exportData = new ValorantPorting.Export.ExportData { Name = "TP Wushu Sockets", Type = "Character", Parts = parts };
             var result = await ValorantPorting.Export.Unreal.UnrealGltfExport.Export(exportData, objectPath);
             var manifest = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(result.Manifest));
@@ -379,6 +384,30 @@ internal static class Program
                 Console.WriteLine($"SOCKETPROBE_SOCKET {socket["Name"]} bone={socket["Bone"]} " +
                                   $"rot=({socket["RotationPitch"]},{socket["RotationYaw"]},{socket["RotationRoll"]})");
             return sockets.Count > 0 && result.Failures.Count == 0 ? 0 : 1;
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("lodprobe"))
+        {
+            var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "lodprobe").Skip(1).ToList();
+            var objectPath = terms.FirstOrDefault() ??
+                             "/Game/Characters/Wushu/S0/3P/Models/TP_Wushu_S0_Skelmesh.TP_Wushu_S0_Skelmesh";
+            var mesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMesh>(objectPath);
+            var parts = new List<ValorantPorting.Export.ExportPart>();
+            ValorantPorting.Export.ExportHelpers.Mesh(mesh, parts);
+            await Task.WhenAll(ValorantPorting.Export.ExportHelpers.Tasks);
+            var lodMessage = new
+            {
+                AssetsRoot = Directory.GetCurrentDirectory().Replace("\\", "/") + "/Assets",
+                Data = new { Name = "TP Wushu LODs", Type = "Character", Parts = parts },
+                Settings = new { ReorientBones = true }
+            };
+            var folder = Path.Combine(outDir, "matrix");
+            Directory.CreateDirectory(folder);
+            var file = Path.Combine(folder, "TP_Wushu_LODs.json");
+            File.WriteAllText(file, JsonConvert.SerializeObject(lodMessage, Formatting.Indented));
+            Console.WriteLine($"LODPROBE {file} parts={parts.Count} " +
+                              string.Join(",", parts.Select(p => p.LodIndex + "/" + p.LodCount)));
+            return parts.Count >= 2 ? 0 : 1;
         }
 
         if (Environment.GetCommandLineArgs().Contains("listexports"))

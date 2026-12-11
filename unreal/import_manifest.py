@@ -175,10 +175,70 @@ def mesh_hint(value):
 def find_skeletal_mesh(root, hint):
     if not hint:
         return None
+    fallback = None
     for search in ("/Game/ValorantPorting/Shared/" + safe_name(hint), root, "/Game/ValorantPorting/Shared"):
         for path in unreal.EditorAssetLibrary.list_assets(search, recursive=True):
             asset = unreal.EditorAssetLibrary.load_asset(path)
-            if isinstance(asset, unreal.SkeletalMesh) and asset.get_name().startswith(hint):
+            if not isinstance(asset, unreal.SkeletalMesh):
+                continue
+            if asset.get_name() == hint:
+                return asset
+            if fallback is None and asset.get_name().startswith(hint):
+                fallback = asset
+    return fallback
+
+
+def assemble_lods(manifest, root):
+    """Add the exported LOD glTFs to the LOD0 mesh as one native LOD chain."""
+    files = manifest.get("Files", {}).get("gltf", [])
+    lod_files = {}
+    for glb in files:
+        stem = os.path.splitext(os.path.basename(glb))[0]
+        match = re.match(r"^(.*?)(?:_LOD(\d+))?$", stem, re.IGNORECASE)
+        if match:
+            lod_files[(match.group(1), int(match.group(2) or 0))] = glb
+    groups = {}
+    for part in manifest.get("Parts", []):
+        count = int(part.get("LodCount") or 1)
+        if count > 1:
+            hint = mesh_hint(part.get("MeshName", ""))
+            groups[hint] = max(groups.get(hint, 0), count)
+
+    assembled = 0
+    for hint, count in groups.items():
+        mesh = find_mesh(root, hint, unreal.SkeletalMesh) or find_mesh(root, hint, unreal.StaticMesh)
+        if mesh is None:
+            unreal.log_warning("VP_LOD_NO_MESH " + hint)
+            continue
+        for index in range(1, count):
+            glb = lod_files.get((hint, index))
+            if not glb or not os.path.exists(glb):
+                unreal.log_warning("VP_LOD_NO_FILE " + hint + " LOD" + str(index))
+                continue
+            try:
+                if isinstance(mesh, unreal.SkeletalMesh):
+                    result = unreal.SkeletalMeshEditorSubsystem.import_lod(mesh, index, glb)
+                    actual = unreal.SkeletalMeshEditorSubsystem.get_lod_count(mesh)
+                else:
+                    result = unreal.EditorStaticMeshLibrary.import_lod(mesh, index, glb)
+                    actual = unreal.EditorStaticMeshLibrary.get_lod_count(mesh)
+                assembled += 1
+                unreal.log("VP_LOD " + hint + " index=" + str(index) + " result=" + str(result) +
+                           " count=" + str(actual))
+            except Exception as error:
+                unreal.log_warning("VP_LOD_FAILED " + hint + " LOD" + str(index) + " " + str(error))
+        mesh.modify()
+        unreal.EditorAssetLibrary.save_asset(mesh.get_path_name(), only_if_is_dirty=False)
+    return assembled
+
+
+def find_mesh(root, hint, mesh_class):
+    if not hint:
+        return None
+    for search in ("/Game/ValorantPorting/Shared/" + safe_name(hint), root, "/Game/ValorantPorting/Shared"):
+        for path in unreal.EditorAssetLibrary.list_assets(search, recursive=True):
+            asset = unreal.EditorAssetLibrary.load_asset(path)
+            if isinstance(asset, mesh_class) and asset.get_name() == hint:
                 return asset
     return None
 
@@ -248,6 +308,7 @@ def main():
         imported.extend(paths)
         unreal.log("VP_IMPORTED " + glb + " -> " + ", ".join(paths))
 
+    lods = assemble_lods(manifest, root)
     sockets = create_sockets(manifest, root)
     materials = log_materials(list(dict.fromkeys(list(destinations.values()) + [root])))
     animations, failures = import_animations(manifest, root)
@@ -266,6 +327,7 @@ def main():
         "assets": imported,
         "materials": materials,
         "sockets": sockets,
+        "lods": lods,
         "animations": animations,
         "animation_failures": failures,
         "missing": manifest.get("Missing", []),

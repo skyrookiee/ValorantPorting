@@ -199,3 +199,26 @@ Success - 0 error(s), 0 warning(s)
 Caveat: a separate UE process loaded the same mesh with `num_sockets() == 0`; the mesh-level socket did not
 persist through save/reopen with this Python API. The manifest retains the full socket data for a future
 Skeleton/C++ pass, so Unreal sockets remain **partial/experimental**, not fully reconstructed.
+
+## LODs (in-session chain)
+
+The exporter writes every non-empty LOD. The TP Wushu manifest contains 3 glTF files:
+
+```text
+TP_Wushu_S0_Skelmesh.glb        LOD0  14,627 vertices
+TP_Wushu_S0_Skelmesh_LOD1.glb   LOD1   9,667 vertices
+TP_Wushu_S0_Skelmesh_LOD2.glb   LOD2   4,398 vertices
+```
+
+The importer imports the three as separate persistent SkeletalMeshes and calls `SkeletalMeshEditorSubsystem.import_lod`
+on the LOD0 mesh:
+
+```text
+VP_LOD TP_Wushu_S0_Skelmesh index=1 result=1 count=3
+VP_LOD TP_Wushu_S0_Skelmesh index=2 result=2 count=3
+Success - 0 error(s), 4 warning(s)
+```
+
+After a separate reload, the three meshes still exist but the LOD0 mesh reports `lod_count 1`; the native chain
+does not persist with this Python/commandlet path. No LOD data is lost (the separate `_LOD1`/`_LOD2` meshes persist),
+but a persistent single-mesh LOD chain needs a C++/editor-utility pass.

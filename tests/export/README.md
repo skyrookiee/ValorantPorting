@@ -22,8 +22,9 @@ dotnet ValorantPorting/bin/Release/net10.0-windows/GoldExport.dll families
 `list` and `listall` print package paths from the local install, used to find agent/weapon/chroma assets.
 
 Diagnostics for the Unreal path: `sceneprobe <scene.json>` runs the production `UnrealSceneExport`, `animmetadata
-<object path>` prints the extracted animation `AnimationSources`, and `dumpanim <object path>` dumps the CUE4Parse
-animation fields (and montage notifies/sections/slots).
+<object path>` prints the extracted animation `AnimationSources`, `dumpanim <object path>` dumps the CUE4Parse
+animation fields (and montage notifies/sections/slots), `dumpmesh <object path>` prints mesh LODs/sockets, and
+`meshsockets` / `socketprobe` / `lodprobe` exercise socket and LOD export.
 
 ## Inputs
 

@@ -19,7 +19,7 @@ public static class UnrealGltfExport
 {
     private static readonly ExportOptions Options = new(
         meshFormat: EMeshFormat.Gltf2,
-        meshQuality: EMeshQuality.Highest,
+        meshQuality: EMeshQuality.All,
         texturePlatform: ETexturePlatform.DesktopMobile,
         textureFormat: ETextureFormat.Png,
         exportMaterials: true,
@@ -71,9 +71,17 @@ public static class UnrealGltfExport
                 var files = results.Where(r => r.Success).SelectMany(r => r.DiskFilePaths ?? []).ToList();
                 foreach (var failed in results.Where(r => !r.Success))
                     failures.Add(part.MeshName + ": " + (failed.Error?.Message ?? "export failed"));
-                var glb = files.FirstOrDefault(p => p.EndsWith(".glb", StringComparison.OrdinalIgnoreCase));
-                if (glb is null) failures.Add(part.MeshName + ": no glTF file written");
-                else meshes.Add(glb);
+                var glbs = files.Where(p => p.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)).ToList();
+                var partGlb = glbs.FirstOrDefault(p =>
+                {
+                    var stem = Path.GetFileNameWithoutExtension(p);
+                    return part.LodIndex == 0
+                        ? !stem.Contains("_LOD", StringComparison.OrdinalIgnoreCase) ||
+                          stem.EndsWith("_LOD0", StringComparison.OrdinalIgnoreCase)
+                        : stem.EndsWith("_LOD" + part.LodIndex, StringComparison.OrdinalIgnoreCase);
+                });
+                if (partGlb is null) failures.Add(part.MeshName + ": no glTF file written for its LOD");
+                else meshes.Add(partGlb);
                 textures.AddRange(files.Where(p => p.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
                                                     p.EndsWith(".tga", StringComparison.OrdinalIgnoreCase)));
             }
@@ -85,7 +93,7 @@ public static class UnrealGltfExport
 
         var manifest = ExportManifest.From(data, "unreal", sourceAsset);
         manifest.Files["gltf"] = meshes;
-        manifest.Files["textures"] = textures;
+        manifest.Files["textures"] = textures.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         manifest.Missing.AddRange(failures.Select(f => "gltf:" + f));
         manifest.Write(root);
         return new Result(root, manifest.Files["manifest"][0], meshes, textures, failures);

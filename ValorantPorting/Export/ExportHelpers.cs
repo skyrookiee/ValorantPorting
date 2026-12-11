@@ -36,15 +36,15 @@ public static class ExportHelpers
 
     private static readonly ExportOptions ExportOptions = new(
         meshFormat: EMeshFormat.ActorX,
-        meshQuality: EMeshQuality.Highest,
+        meshQuality: EMeshQuality.All,
         texturePlatform: ETexturePlatform.DesktopMobile,
         textureFormat: ETextureFormat.Png,
         exportMaterials: false,
         exportMorphTargets: false);
 
-    // Exports a mesh with CUE4Parse's session API and saves it as "<name>_LOD0.psk/pskx",
-    // the file name the Blender add-on looks for.
-    private static void ExportMeshLod0(ExporterBase exporter, UObject obj)
+    // Exports a mesh with CUE4Parse's session API and keeps every LOD as "<name>_LODn.psk/pskx"
+    // (the file names the Blender add-on looks for).
+    private static void ExportMesh(ExporterBase exporter, UObject obj)
     {
         var session = new ExportSession { MaxDegreeOfParallelism = 1 };
         session.Add(exporter);
@@ -62,16 +62,25 @@ public static class ExportHelpers
             {
                 var ext = Path.GetExtension(file).TrimStart('.').ToLower();
                 if (ext is not ("psk" or "pskx")) continue;
-                if (Path.GetFileNameWithoutExtension(file) != obj.Name) continue; // only the main (LOD0) file
-
-                var target = Path.Combine(Path.GetDirectoryName(file)!, obj.Name + "_LOD0." + ext);
-                File.Move(file, target, overwrite: true);
+                var stem = Path.GetFileNameWithoutExtension(file);
+                var isMain = stem.Equals(obj.Name, StringComparison.OrdinalIgnoreCase);
+                if (!isMain && !stem.StartsWith(obj.Name + "_LOD", StringComparison.OrdinalIgnoreCase)) continue;
+                var targetStem = isMain ? obj.Name + "_LOD0" : stem;
+                var target = Path.Combine(Path.GetDirectoryName(file)!, targetStem + "." + ext);
+                if (!string.Equals(file, target, StringComparison.OrdinalIgnoreCase))
+                    File.Move(file, target, overwrite: true);
             }
         }
     }
 
-    private static bool Lod0Exists(UObject obj) =>
-        File.Exists(GetExportPath(obj, "psk", "_LOD0")) || File.Exists(GetExportPath(obj, "pskx", "_LOD0"));
+    private static bool MeshExists(UObject obj, int lodCount)
+    {
+        for (var lod = 0; lod < lodCount; lod++)
+            if (!File.Exists(GetExportPath(obj, "psk", $"_LOD{lod}")) &&
+                !File.Exists(GetExportPath(obj, "pskx", $"_LOD{lod}")))
+                return false;
+        return true;
+    }
     
     public static void GunBuddy(List<ExportPart> exportParts, UObject asset)
     {
@@ -730,31 +739,43 @@ public static class ExportHelpers
     public static int Mesh(USkeletalMesh? skeletalMesh, List<ExportPart> exportParts)
     {
         if (skeletalMesh is null) return -1;
-        if (!skeletalMesh.TryConvert(out var convertedMesh, EMeshQuality.Highest)) return -1;
+        if (!skeletalMesh.TryConvert(out var convertedMesh, EMeshQuality.All)) return -1;
         using var convertedMeshScope = convertedMesh;
-        if (convertedMesh.LODs.Count <= 0) return -1;
+        var lods = convertedMesh.LODs.Where(lod => lod.Vertices.Length > 0 && lod.Sections.Length > 0).ToList();
+        if (lods.Count == 0) return -1;
 
-        var exportPart = new ExportPart();
-        exportPart.MeshPath = skeletalMesh.GetPathName();
-        exportPart.MeshName = skeletalMesh.Name + "_LOD0.ao";
         Save(skeletalMesh);
-        AddSockets(exportPart, skeletalMesh);
-
-        AddSectionMaterials(exportPart, convertedMesh.LODs[0].Sections, section => convertedMesh.GetMaterial(section)?.Material);
-        if (skeletalMesh.LODModels?.FirstOrDefault()?.Sections is { } sourceSections && sourceSections.Length == exportPart.SectionMaterialSlots.Count)
-            for (var i = 0; i < sourceSections.Length; i++)
+        var firstIndex = exportParts.Count;
+        foreach (var lod in lods)
+        {
+            var index = (int) lod.SourceLodIndex;
+            var exportPart = new ExportPart
             {
-                // The game's "HiddenOutline" shells are stencil/outline-only and are not drawn in the normal pass
-                // (Kingdom's FP GLB has only the five visible materials). Leave them out of the imported mesh.
-                var materialName = convertedMesh.LODs[0].Sections.Length > i
-                    ? convertedMesh.GetMaterial(convertedMesh.LODs[0].Sections[i])?.Material?.Name
-                    : null;
-                if (sourceSections[i].bDisabled ||
-                    (materialName?.Contains("HiddenOutline", StringComparison.OrdinalIgnoreCase) ?? false))
-                    exportPart.DisabledSections.Add(i);
+                MeshPath = skeletalMesh.GetPathName(),
+                MeshName = skeletalMesh.Name + $"_LOD{index}.ao",
+                LodIndex = index,
+                LodCount = lods.Count,
+            };
+            AddSectionMaterials(exportPart, lod.Sections, section => convertedMesh.GetMaterial(section)?.Material);
+            if (skeletalMesh.LODModels is { } models && index < models.Length && models[index].Sections is { } sourceSections &&
+                sourceSections.Length == exportPart.SectionMaterialSlots.Count)
+            {
+                for (var i = 0; i < sourceSections.Length; i++)
+                {
+                    // The game's "HiddenOutline" shells are stencil/outline-only and are not drawn in the normal pass
+                    // (Kingdom's FP GLB has only the five visible materials). Leave them out of the imported mesh.
+                    var materialName = lod.Sections.Length > i
+                        ? convertedMesh.GetMaterial(lod.Sections[i])?.Material?.Name
+                        : null;
+                    if (sourceSections[i].bDisabled ||
+                        (materialName?.Contains("HiddenOutline", StringComparison.OrdinalIgnoreCase) ?? false))
+                        exportPart.DisabledSections.Add(i);
+                }
             }
-        exportParts.Add(exportPart);
-        return exportParts.Count - 1;
+            exportParts.Add(exportPart);
+        }
+        AddSockets(exportParts[firstIndex], skeletalMesh);
+        return firstIndex;
     }
 
     // The skeleton's sockets (a gun's MuzzlePoint/Magazine, an agent's CS_WeaponPoint), with their relative transform.
@@ -779,17 +800,25 @@ public static class ExportHelpers
     public static int SMesh(UStaticMesh? staticMesh, List<ExportPart> exportParts)
     {
         if (staticMesh is null) return -1;
-        if (!staticMesh.TryConvert(out var convertedMesh, EMeshQuality.Highest)) return -1;
+        if (!staticMesh.TryConvert(out var convertedMesh, EMeshQuality.All)) return -1;
         using var convertedMeshScope = convertedMesh;
-        if (convertedMesh.LODs.Count <= 0) return -1;
-        var exportPart = new ExportPart();
-        exportPart.MeshPath = staticMesh.GetPathName();
-        exportPart.MeshName = staticMesh.Name + "_LOD0.mo";
+        var lods = convertedMesh.LODs.Where(lod => lod.Vertices.Length > 0 && lod.Sections.Length > 0).ToList();
+        if (lods.Count == 0) return -1;
         Save(staticMesh);
-
-        AddSectionMaterials(exportPart, convertedMesh.LODs[0].Sections, section => convertedMesh.GetMaterial(section)?.Material);
-        exportParts.Add(exportPart);
-        return exportParts.Count - 1;
+        var firstIndex = exportParts.Count;
+        foreach (var lod in lods)
+        {
+            var exportPart = new ExportPart
+            {
+                MeshPath = staticMesh.GetPathName(),
+                MeshName = staticMesh.Name + $"_LOD{(int) lod.SourceLodIndex}.mo",
+                LodIndex = (int) lod.SourceLodIndex,
+                LodCount = lods.Count,
+            };
+            AddSectionMaterials(exportPart, lod.Sections, section => convertedMesh.GetMaterial(section)?.Material);
+            exportParts.Add(exportPart);
+        }
+        return firstIndex;
     }
 
     // The .psk has one material per mesh section, in section order; Unreal's override lists are indexed by material slot.
@@ -1022,15 +1051,17 @@ public static class ExportHelpers
                 {
                     case USkeletalMesh skeletalMesh:
                     {
-                        if (Lod0Exists(obj)) return;
-                        ExportMeshLod0(new SkinnedAssetExporter(skeletalMesh), obj);
+                        var lodCount = skeletalMesh.LODModels?.Count(lod => !lod.SkipLod && lod.NumVertices > 0) ?? 1;
+                        if (MeshExists(obj, Math.Max(1, lodCount))) return;
+                        ExportMesh(new SkinnedAssetExporter(skeletalMesh), obj);
                         break;
                     }
 
                     case UStaticMesh staticMesh:
                     {
-                        if (Lod0Exists(obj)) return;
-                        ExportMeshLod0(new StaticMeshExporter(staticMesh), obj);
+                        var lodCount = staticMesh.RenderData?.LODs?.Length ?? 1;
+                        if (MeshExists(obj, Math.Max(1, lodCount))) return;
+                        ExportMesh(new StaticMeshExporter(staticMesh), obj);
                         break;
                     }
                     case UTexture2D texture:

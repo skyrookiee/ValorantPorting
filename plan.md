@@ -83,8 +83,10 @@ graph/static switches are still not recovered.
 
 Skeleton sockets are now extracted into the manifest (TP Wushu: `CS_WeaponPoint`; Vandal: 7 gun sockets). Blender
 creates bone-following empties and the test passes; Unreal mesh socket creation works in-session but its save/reopen
-persistence is still experimental. The audit also found the TP Wushu mesh has **3 LODs** (14,627 / 9,667 / 4,398
-vertices) while the exporter currently writes only LOD0; all-LOD export/assembly is the next geometry gap.
+persistence is still experimental. The exporter now writes every non-empty LOD: TP Wushu's 3 LODs (14,627 / 9,667 /
+4,398 vertices) import into Blender as 3 separate armatures/meshes and persist in Unreal as 3 separate meshes.
+`SkeletalMeshEditorSubsystem.import_lod` builds the native LOD0→3 chain in-session, but the chain did not survive a
+separate reload with the Python/commandlet path; a C++/editor-utility pass is needed for a persistent chain.
 
 Both destinations now use the shared `SceneManifest` builder. Blender scene sends write `Exports/Blender/<scene>/scene.json`
 plus a manifest with parts/materials/`AnimationSteps`/`AnimationSources` and the PSA list; Unreal adds glTF/FBX and

@@ -129,13 +129,13 @@ def disk_path(path):
 LONG_PATH_PREFIX = "\\\\?\\"
 
 
-def import_mesh(path: str) -> bpy.types.Object:
+def import_mesh(path: str, lod: int = 0) -> bpy.types.Object:
     path = resolve_asset_path(path)
     base_path = os.path.join(import_assets_root, path.split(".")[0])
 
-    candidates = [base_path + "_LOD0"]
+    candidates = [base_path + f"_LOD{lod}"]
     if not base_path.endswith("_Skelmesh"):
-        candidates.append(base_path + "_Skelmesh_LOD0")
+        candidates.append(base_path + f"_Skelmesh_LOD{lod}")
 
     for mesh_path in candidates:
         if os.path.exists(disk_path(mesh_path + ".psk")):
@@ -2936,7 +2936,7 @@ def import_response(response, holder=None, use_selection=True):
 
     def import_part(parts):
         for part in parts:
-            imported_part = import_mesh(part.get("MeshPath"))
+            imported_part = import_mesh(part.get("MeshPath"), lod=int(part.get("LodIndex", 0) or 0))
             attachments = part.get("Attatchments")
 
             if imported_part is None:
