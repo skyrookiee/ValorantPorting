@@ -15,6 +15,14 @@
 | Sounds | 22,154 events, categories, playback/save | event-to-animation relationship details, missing variant diagnostics | `GameSounds.List` |
 | Finishers | model-only subset | effect-only finishers, full source list, animation/effect metadata | 61 source folders |
 
+## Implemented in this pass
+
+- The Agents/Weapons/Buddies/Flexes detail panel now shows the source package path.
+- The Animation detail panel now shows the source object path.
+- The Ability, Map and Finisher detail panels now show their source object/finisher path.
+
+These are deliberately small: they make provenance visible without changing the tab layout.
+
 ## UX observations
 
 - The UI is a **catalog browser**. It does not expose the source graph or explain why an item is missing.

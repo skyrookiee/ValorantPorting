@@ -733,6 +733,8 @@
                                     </Border>
                                     <TextBlock Text="{Binding SelectedAnimation.Name}" FontSize="11" Opacity="0.6" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
+                                <TextBlock Text="{Binding SelectedAnimation.ObjectPath}" FontSize="10" Opacity="0.45"
+                                           TextTrimming="CharacterEllipsis" ToolTip="Source object path" />
                                 <Border Background="#33261A" BorderBrush="#7A5524" BorderThickness="1" CornerRadius="4" Padding="8 6" Margin="0 8 0 0"
                                         Visibility="{Binding SelectedAnimation.IsAdditive, Converter={StaticResource FavoriteVisibility}, FallbackValue=Collapsed}">
                                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#FFD08A">
@@ -847,6 +849,8 @@
                                                FontSize="18" TextWrapping="Wrap" VerticalAlignment="Center" />
                                 </DockPanel>
                                 <TextBlock Text="{Binding SelectedAbility.Details}" FontSize="11" Opacity="0.6" TextWrapping="Wrap" Margin="0 4 0 0" />
+                                <TextBlock Text="{Binding SelectedAbility.ObjectPath}" FontSize="10" Opacity="0.45"
+                                           TextTrimming="CharacterEllipsis" ToolTip="Source object path" />
                                 <Button Style="{DynamicResource {x:Static adonisUi:Styles.AccentButton}}" Command="{Binding ExportAbilityBlenderCommand}" Margin="0 12 0 0" Padding="8 7"
                                         ToolTip="Imports this model into Blender (double-clicking it does the same).">
                                     <StackPanel Orientation="Horizontal">
@@ -1008,6 +1012,8 @@
                                 <TextBlock Text="{Binding SelectedMap.Name, TargetNullValue='Pick a map on the left.', FallbackValue='Pick a map on the left.'}"
                                            FontSize="18" TextWrapping="Wrap" Margin="0 4 0 2" />
                                 <TextBlock Text="{Binding SelectedMap.Details}" FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding SelectedMap.ObjectPath}" FontSize="10" Opacity="0.45"
+                                           TextTrimming="CharacterEllipsis" ToolTip="Source object path" />
                                 <Button Style="{DynamicResource {x:Static adonisUi:Styles.AccentButton}}" Command="{Binding ExportMapBlenderCommand}" Margin="0 12 0 0" Padding="8 7">
                                     <StackPanel Orientation="Horizontal">
                                         <Image Source="/ValorantPorting;component/Resources/Blender.png" VerticalAlignment="Center" Width="16" Height="16"
@@ -1048,6 +1054,8 @@
                                 <TextBlock Text="{Binding SelectedFinisher.Name, TargetNullValue='Pick a finisher on the left.', FallbackValue='Pick a finisher on the left.'}"
                                            FontSize="18" TextWrapping="Wrap" Margin="0 4 0 2" />
                                 <TextBlock Text="{Binding SelectedFinisher.Details}" FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding SelectedFinisherVersion.FxcPath}" FontSize="10" Opacity="0.45"
+                                           TextTrimming="CharacterEllipsis" ToolTip="Source finisher object path" />
                                 <ComboBox ItemsSource="{Binding FinisherVersions}" SelectedItem="{Binding SelectedFinisherVersion, Mode=TwoWay}" Margin="0 10 0 0" />
                                 <Button Style="{DynamicResource {x:Static adonisUi:Styles.AccentButton}}" Command="{Binding ExportFinisherBlenderCommand}" Margin="0 12 0 0" Padding="8 7">
                                     <StackPanel Orientation="Horizontal">
@@ -1085,6 +1093,8 @@
                                             VerticalAlignment="Center">
                                     <TextBlock Text="{Binding CurrentAsset.DisplayName}" FontSize="21"
                                                TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding CurrentAsset.PackagePath}" FontSize="10" Opacity="0.45"
+                                               TextTrimming="CharacterEllipsis" ToolTip="Source package path" />
                                 </StackPanel>
                             </StackPanel>
                             <Separator Grid.Row="1" Style="{StaticResource NamedSeparator}" Tag="STYLES" />
