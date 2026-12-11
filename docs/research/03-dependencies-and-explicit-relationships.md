@@ -69,8 +69,10 @@ and 11,035 back edges.
 | MP5 | 27 | 12 | 10 | 4 | 1 | — | 0 |
 | Vector | 27 | 12 | 10 | 4 | 1 | — | 0 |
 
-Only two values are literal `None`. The union catalog covers every non-null reference. **No C# code references
-these properties**; `AnimationPairs` uses name conventions instead.
+Only two values are literal `None`. The union catalog covers every non-null reference. Before this pass, **no C#
+code referenced these properties**; `AnimationPairs` used name conventions instead. The new
+`AnimationRelationships` service now reads the maps and exposes them to the UI and the `animrelations` diagnostic.
+The pairing/filtering code still needs to consume the resolver (see the roadmap).
 
 ### Agent slots
 
@@ -133,11 +135,11 @@ background on first use.
 
 ## Findings
 
-### D-01 — High — Source animation relationships are unused
+### D-01 — High — Source animation relationships are now readable but not yet authoritative
 
-The pak exposes 561 weapon slot references and 211 agent face/lower-body references. The app's pairing and
-compatibility logic is name-based. This is the largest remaining animation-fidelity gap and the best foundation for
-a compatibility resolver.
+The pak exposes 561 weapon slot references and 211 agent face/lower-body references. `AnimationRelationships` now
+reads them and the UI shows a summary under the source path. The pairing/filtering logic is still name-based, so
+the next step is to make the resolver the compatibility authority and keep naming only as a fallback.
 
 ### D-02 — High — Path-based discovery was incomplete
 

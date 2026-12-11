@@ -58,6 +58,15 @@ counts.
 - Optionally create perspective preview scenes.
 - Support incremental update and never overwrite user edits without confirmation.
 
+## Implemented in this pass
+
+- `AnimationRelationships` reads agent `AnimsFace3P`/`AnimsLowerBody3P` and weapon `CharacterAnims*` maps.
+- `animrelations` validates a selected agent/weapon against the union catalog.
+- The agent/weapon detail panel shows the explicit-slot summary with the full slot list in its tooltip.
+- `AnimationIndex` and the union catalog make the previously missed 104 animations discoverable.
+
+These are foundations; filtering, pairing and bulk selection still need to consume the resolver.
+
 ## Roadmap
 
 ### P0 — correctness and visibility

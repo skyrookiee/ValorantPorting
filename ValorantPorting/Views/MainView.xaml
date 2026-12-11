@@ -1095,6 +1095,9 @@
                                                TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding CurrentAsset.PackagePath}" FontSize="10" Opacity="0.45"
                                                TextTrimming="CharacterEllipsis" ToolTip="Source package path" />
+                                    <TextBlock Text="{Binding RelationshipSummary}" FontSize="10" Opacity="0.55"
+                                               TextWrapping="Wrap" ToolTip="{Binding RelationshipDetails}"
+                                               Visibility="{Binding RelationshipVisibility}" />
                                 </StackPanel>
                             </StackPanel>
                             <Separator Grid.Row="1" Style="{StaticResource NamedSeparator}" Tag="STYLES" />

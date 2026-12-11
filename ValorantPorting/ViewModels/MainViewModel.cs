@@ -32,6 +32,39 @@ public partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(StyleVisibility), nameof(AssetHintVisibility))]
     private IExportableAsset? currentAsset;
 
+    // Explicit source animation slots for the selected agent/weapon (AnimationRelationships), shown under the
+    // source path. Empty for buddies/flexes and while the relationship is loading.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RelationshipVisibility))]
+    private string relationshipSummary = "";
+    [ObservableProperty] private string relationshipDetails = "";
+    public Visibility RelationshipVisibility =>
+        string.IsNullOrEmpty(RelationshipSummary) ? Visibility.Collapsed : Visibility.Visible;
+
+    partial void OnCurrentAssetChanged(IExportableAsset? value)
+    {
+        RelationshipSummary = "";
+        RelationshipDetails = "";
+        if (value is not AssetSelectorItem tile ||
+            CurrentAssetType is not (EAssetType.Character or EAssetType.Weapon)) return;
+        var provider = AppVM.CUE4ParseVM?.Provider;
+        if (provider == null) return;
+        var type = CurrentAssetType;
+        var path = tile.PackagePath;
+        _ = Task.Run(() =>
+        {
+            var result = type == EAssetType.Character
+                ? AnimationRelationships.ForAgent(provider, path)
+                : AnimationRelationships.ForWeapon(provider, path);
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                if (!ReferenceEquals(currentAsset, tile)) return;
+                RelationshipSummary = result?.Summary ?? "";
+                RelationshipDetails = result?.Details ?? "";
+            });
+        });
+    }
+
     public EAssetType CurrentAssetType;
 
     [ObservableProperty]

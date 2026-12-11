@@ -1362,6 +1362,74 @@ internal static class Program
             return failures.Count == 0 ? 0 : 1;
         }
 
+        if (args.Contains("animrelations"))
+        {
+            var terms = args.SkipWhile(a => a != "animrelations").Skip(1).ToList();
+            var agentTerm = terms.FirstOrDefault() ?? "Wushu";
+            var skinTerm = terms.Skip(1).FirstOrDefault() ?? "Hellfire";
+            var agentPath = AssetCatalog.Characters(vm.AssetDataBuffers)
+                .FirstOrDefault(path => path.Contains(agentTerm, StringComparison.OrdinalIgnoreCase));
+            var skinPath = AssetCatalog.WeaponSkins(vm.AssetDataBuffers)
+                .FirstOrDefault(path => path.Contains(skinTerm, StringComparison.OrdinalIgnoreCase));
+            var indexPath = Path.Combine(outDir, "animation-index.json");
+            var index = AnimationIndex.TryLoadCurrent(indexPath, vm.Provider, MapExport.LastGameUpdate());
+            var catalog = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers, index?.Entries);
+            var catalogKeys = catalog.Select(item =>
+                    AssetIndex.NormalizePackagePath(item.ObjectPath) + "|" + item.Name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            static string RelationKey(string objectPath)
+            {
+                var dot = objectPath.LastIndexOf('.');
+                var package = dot > 0 ? objectPath[..dot] : objectPath;
+                var name = dot > 0 ? objectPath[(dot + 1)..] : "";
+                return AssetIndex.NormalizePackagePath(package) + "|" + name;
+            }
+
+            var agent = agentPath == null ? null : AnimationRelationships.ForAgent(vm.Provider, agentPath);
+            var weapon = skinPath == null ? null : AnimationRelationships.ForWeapon(vm.Provider, skinPath);
+            var missing = (agent?.Entries ?? new()).Concat(weapon?.Entries ?? new())
+                .Where(entry => !catalogKeys.Contains(RelationKey(entry.ObjectPath)))
+                .Select(entry => entry.ObjectPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var output = new
+            {
+                Agent = agent == null ? null : new
+                {
+                    agent.Owner,
+                    agent.Source,
+                    agent.Summary,
+                    agent.AnimClasses,
+                    Entries = agent.Entries,
+                },
+                Weapon = weapon == null ? null : new
+                {
+                    weapon.Owner,
+                    weapon.Source,
+                    weapon.Summary,
+                    Entries = weapon.Entries,
+                },
+                Missing = missing,
+                Catalog = catalog.Count,
+            };
+            var outputPath = Path.Combine(outDir, "animrelations.json");
+            File.WriteAllText(outputPath, JsonConvert.SerializeObject(output, Formatting.Indented));
+            if (agent != null)
+            {
+                Console.WriteLine("ANIMRELATIONS_AGENT " + agent.Owner + " slots=" + agent.Entries.Count +
+                                  " anim_classes=" + agent.AnimClasses.Count + " | " + agent.Summary);
+                foreach (var entry in agent.Entries.Take(8))
+                    Console.WriteLine("  AGENT_SLOT " + entry.Map + " / " + entry.Slot + " -> " + entry.ObjectPath);
+            }
+            if (weapon != null)
+            {
+                Console.WriteLine("ANIMRELATIONS_WEAPON " + weapon.Owner + " slots=" + weapon.Entries.Count +
+                                  " | " + weapon.Summary);
+                foreach (var entry in weapon.Entries.Take(8))
+                    Console.WriteLine("  WEAPON_SLOT " + entry.Map + " / " + entry.Slot + " -> " + entry.ObjectPath);
+            }
+            Console.WriteLine("ANIMRELATIONS_MISSING " + missing.Count + " wrote=" + outputPath);
+            return agent != null || weapon != null ? 0 : 1;
+        }
+
         if (args.Contains("animstateaudit"))
         {
             static string Key(string objectPath)
