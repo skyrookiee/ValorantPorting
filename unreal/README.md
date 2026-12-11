@@ -136,21 +136,28 @@ The source audit found 1 socket on the TP Wushu skeleton (`CS_WeaponPoint` on `R
 7 on the Vandal gun skeleton (`MuzzlePoint`, `Ejection_Shell`, `Magazine`, `Left_Hand_TargetSocket`,
 `Stat_TrackSocket`, `BarrelSocket`, `Bullet1`). Blender gets bone-following empties for them.
 
-## LODs (in-session chain)
+## LODs
 
-The exporter now writes every non-empty LOD. TP Wushu's 3 LODs (14,627 / 9,667 / 4,398 vertices) are imported as
-three persistent SkeletalMeshes (`TP_Wushu_S0_Skelmesh`, `_LOD1`, `_LOD2`) and `import_lod` also builds the native
-chain on the LOD0 mesh in the importing session:
+The exporter writes every non-empty LOD. TP Wushu's 3 LODs (14,627 / 9,667 / 4,398 vertices) are imported as
+three SkeletalMeshes (`TP_Wushu_S0_Skelmesh`, `_LOD1`, `_LOD2`) and `import_lod` also builds the native chain on
+the LOD0 mesh:
 
 ```text
-VP_LOD TP_Wushu_S0_Skelmesh index=1 result=1 count=3
-VP_LOD TP_Wushu_S0_Skelmesh index=2 result=2 count=3
+VP_LOD TP_Wushu_S0_Skelmesh index=1 result=1 persist=True count=2 saved=True
+VP_LOD TP_Wushu_S0_Skelmesh index=2 result=2 persist=True count=3 saved=True
 ```
 
-Caveat: a separate reload showed the LOD0 mesh with `lod_count 1` again; the chain does not persist reliably with
-this Python/commandlet path. `reimport_all_custom_lods` was also tried (in-session count 3) and a fresh import still
-reloaded at 1, so a C++/editor-utility pass is needed for a persistent single-mesh LOD chain. The separate LOD meshes
-persist, so no LOD data is lost.
+Each LOD is reimported through `reimport_all_custom_lods` and the mesh is saved inside the same step that adds it.
+Doing the reimport/save once after the loop, or in a later session, leaves only LOD0 on a fresh load. With this
+order the native chain survives a separate process:
+
+```text
+VP_VERIFY_LOD_PERSIST2 <SkeletalMesh ...> count 3
+Success - 0 error(s), 0 warning(s)
+```
+
+Logs: `import_lod_persist2.log`, `verify_lod_persist5.log`. The separate LOD meshes remain available for engines or
+workflows that prefer explicit LOD assets.
 
 ## Audio (partial)
 

@@ -240,29 +240,24 @@ def assemble_lods(manifest, root):
                 unreal.log_warning("VP_LOD_NO_FILE " + hint + " LOD" + str(index))
                 continue
             try:
+                # The UE 5.8 Python API only persists a custom LOD across a process restart when each LOD is
+                # reimported and saved in the same step that adds it. Doing this once at the end of the loop
+                # (or in a later session) leaves only LOD0 on a fresh load.
                 if isinstance(mesh, unreal.SkeletalMesh):
                     result = unreal.SkeletalMeshEditorSubsystem.import_lod(mesh, index, glb)
+                    persisted = unreal.SkeletalMeshEditorSubsystem.reimport_all_custom_lods(mesh)
                     actual = unreal.SkeletalMeshEditorSubsystem.get_lod_count(mesh)
                 else:
                     result = unreal.EditorStaticMeshLibrary.import_lod(mesh, index, glb)
+                    persisted = unreal.EditorStaticMeshLibrary.reimport_all_custom_lods(mesh)
                     actual = unreal.EditorStaticMeshLibrary.get_lod_count(mesh)
+                mesh.modify()
+                saved = unreal.EditorAssetLibrary.save_asset(mesh.get_path_name(), only_if_is_dirty=False)
                 assembled += 1
                 unreal.log("VP_LOD " + hint + " index=" + str(index) + " result=" + str(result) +
-                           " count=" + str(actual))
+                           " persist=" + str(persisted) + " count=" + str(actual) + " saved=" + str(saved))
             except Exception as error:
                 unreal.log_warning("VP_LOD_FAILED " + hint + " LOD" + str(index) + " " + str(error))
-        try:
-            if isinstance(mesh, unreal.SkeletalMesh):
-                persisted = unreal.SkeletalMeshEditorSubsystem.reimport_all_custom_lods(mesh)
-                actual = unreal.SkeletalMeshEditorSubsystem.get_lod_count(mesh)
-            else:
-                persisted = unreal.EditorStaticMeshLibrary.reimport_all_custom_lods(mesh)
-                actual = unreal.EditorStaticMeshLibrary.get_lod_count(mesh)
-            unreal.log("VP_LOD_PERSIST " + hint + " result=" + str(persisted) + " count=" + str(actual))
-        except Exception as error:
-            unreal.log_warning("VP_LOD_PERSIST_FAILED " + hint + " " + str(error))
-        mesh.modify()
-        unreal.EditorAssetLibrary.save_asset(mesh.get_path_name(), only_if_is_dirty=False)
     return assembled
 
 

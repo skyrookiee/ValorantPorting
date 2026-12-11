@@ -208,7 +208,7 @@ VP_FIND <SkeletalMeshSocket ...:VP_Socket_CS_WeaponPoint_0>
 The importer uses `add_socket(socket, True)` and saves both the mesh and skeleton; the socket's user-facing name and
 bone are preserved. Logs: `import_socket_persist3.log`, `verify_socket_persist4.log`.
 
-## LODs (in-session chain)
+## LODs
 
 The exporter writes every non-empty LOD. The TP Wushu manifest contains 3 glTF files:
 
@@ -218,19 +218,25 @@ TP_Wushu_S0_Skelmesh_LOD1.glb   LOD1   9,667 vertices
 TP_Wushu_S0_Skelmesh_LOD2.glb   LOD2   4,398 vertices
 ```
 
-The importer imports the three as separate persistent SkeletalMeshes and calls `SkeletalMeshEditorSubsystem.import_lod`
-on the LOD0 mesh:
+The importer imports the three as separate SkeletalMeshes and builds the native chain on the LOD0 mesh, reimporting
+and saving after each LOD:
 
 ```text
-VP_LOD TP_Wushu_S0_Skelmesh index=1 result=1 count=3
-VP_LOD TP_Wushu_S0_Skelmesh index=2 result=2 count=3
-Success - 0 error(s), 4 warning(s)
+VP_LOD TP_Wushu_S0_Skelmesh index=1 result=1 persist=True count=2 saved=True
+VP_LOD TP_Wushu_S0_Skelmesh index=2 result=2 persist=True count=3 saved=True
+Success - 0 error(s), 7 warning(s)
 ```
 
-After a separate reload, the three meshes still exist but the LOD0 mesh reports `lod_count 1`; the native chain
-does not persist with this Python/commandlet path. `reimport_all_custom_lods` was also tried (in-session count 3)
-and a fresh import still reloaded at 1. No LOD data is lost (the separate `_LOD1`/`_LOD2` meshes persist), but a
-persistent single-mesh LOD chain needs a C++/editor-utility pass.
+After a separate reload the chain is still present:
+
+```text
+VP_VERIFY_LOD_PERSIST2 <SkeletalMesh ...> count 3
+Success - 0 error(s), 0 warning(s)
+```
+
+Logs: `import_lod_persist2.log`, `verify_lod_persist5.log`. The earlier in-session-only behavior came from doing
+`reimport_all_custom_lods` + save once after the loop; the reimport has to happen per LOD in the same step as the
+import.
 
 ## Audio
 
