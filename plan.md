@@ -76,6 +76,10 @@ Unreal scene imports now share `/Game/ValorantPorting/Shared/<mesh>` and `/Share
 Vandal reload scene and then the fire scene left **4 meshes / 4 skeletons / 4 AnimSequences** with 0 errors and no
 duplicate models.
 
+The Unreal glTF import also creates native `MaterialInstanceConstant` assets with the source material names,
+BaseColor/Normal/Occlusion/MetallicRoughness texture parameters and blend variants; the original Valorant parent
+graph/static switches are still not recovered.
+
 Scope: **all agents, guns, skins, chromas, upgrade levels and attachments** in the pak files. Tejo + Hellfire
 (the fixture is mislabeled "Primordium") is the first acceptance fixture, not a special case.  
 Constraints: CUE4Parse stays **read-only** (no parser changes, no branch/commit). Changes belong in the app export

@@ -11,8 +11,9 @@ Status vocabulary: **full** = reconstructed and validated; **partial** = reconst
 | LODs | full (per LOD PSK) | partial (per glTF LOD) | not yet assembled into a single UE LOD chain |
 | Vertex colors | full | partial | glTF writer carries vertex data when present |
 | UV channels | full | partial | glTF writer carries UV sets |
-| Material slots / instances | full | partial | UE creates imported materials; manifest preserves names/parents/parameters |
-| Native material graph | partial | none | Blender rebuilds nodes; UE graph/static switches/functions not reconstructed |
+| Material slots / instances | full | partial | UE glTF import creates native `MaterialInstanceConstant` with BaseColor/MetallicRoughness/Normal/Occlusion/Specular/Emissive/Iridescence/Anisotropy texture parameters; parent is Interchange `MI_Default_*` |
+| Native material graph | partial | none | original Valorant parent graph/functions/static switches not recovered; UE parent is Interchange `MI_Default_Opaque`/`_Blend`/`_DS` |
+| Material parameter metadata | full | metadata | manifest records source parent/name/blend/scalars/vectors; importer logs native parameter names |
 | Textures (PNG) | full | full | exported PNGs; UE imports them |
 | Original texture format/mips/colour space | metadata | metadata | manifest records size, mip count, pixel format, sRGB, compression |
 | PSA animations | full | partial | Blender split FBX at 60 fps; UE 5.8 imported agent + gun reload onto their glTF skeletons, 2.9333 s each, 0 errors / 0 warnings |

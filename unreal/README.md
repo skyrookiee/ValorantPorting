@@ -93,6 +93,26 @@ second import:  same Shared meshes/skeletons, FP/GN fire added
 final:          4 meshes, 4 skeletons, 4 AnimSequences   0 errors / 0 warnings
 ```
 
+## Native materials
+
+The glTF importer already creates native `MaterialInstanceConstant` assets. The importer logs their parent and
+parameter names:
+
+```text
+VP_MATERIAL .../OverlayMaterialInstance_FP_Wushu_S0_MI  parent=MI_Default_Opaque
+  textures=BaseColorTexture,MetallicRoughnessTexture,NormalTexture,OcclusionTexture,
+           SpecularTexture,EmissiveTexture,IridescenceTexture,...
+VP_MATERIAL .../AK_S0_MI  parent=MI_Default_Opaque
+  textures=BaseColorTexture,MetallicRoughnessTexture,NormalTexture,OcclusionTexture,
+           SpecularTexture,EmissiveTexture,...  scalars=MetallicFactor,RoughnessFactor,...
+VP_MATERIAL .../Tritium_MI  parent=MI_Default_Opaque_DS
+  scalars=MetallicFactor,RoughnessFactor,...  vectors=BaseColorFactor
+```
+
+This preserves texture parameters and blend variants natively. The original Valorant master material, material
+functions and static switches are **not** recovered; the parent is Interchange's `MI_Default_*`. The source
+parent/name/blend/scalar/vector parameters remain in the manifest for a later graph pass.
+
 ## Current limits
 
 - glTF carries geometry, skin weights, skeleton and material slots. It does **not** carry the original Unreal

@@ -124,6 +124,33 @@ The same metadata was written into a scene manifest (`AnimationSources`: 2 notif
 scene still exported 5 glTF + 2 FBX with 0 failures. This preserves the source structure as structured metadata;
 native UE notifies/montages are not rebuilt yet.
 
+## Native material instances
+
+The glTF import creates native `MaterialInstanceConstant` assets with the source material names. Their overrides and
+the inherited glTF PBR parameter set were inspected on the shared Wushu/Vandal assets:
+
+```text
+OverlayMaterialInstance_FP_Wushu_S0_MI  parent=MI_Default_Opaque
+  overrides: NormalTexture, OcclusionTexture, BaseColorTexture, MetallicRoughnessTexture
+  interface: BaseColor/MetallicRoughness/Normal/Occlusion/Specular/Emissive/
+             Iridescence/IridescenceThickness/Anisotropy textures + rotation/texcoord/factor scalars
+AK_S0_MI                                parent=MI_Default_Opaque
+  overrides: NormalTexture, BaseColorTexture, MetallicFactor
+Reddot_S0_MI                            parent=MI_Default_Opaque
+  overrides: NormalTexture, BaseColorTexture, MetallicFactor
+Tritium_MI                              parent=MI_Default_Opaque_DS
+  overrides: MetallicFactor, BaseColorFactor (1.0, 0.1337, 0.0, 1.0)
+TP_Core_Eye_MI                          parent=MI_Default_Blend
+  overrides: BaseColorTexture, MetallicFactor
+TP_Wushu_S0_Hair_MI / TP_Wushu_S0_TattooMI
+  overrides: NormalTexture, OcclusionTexture, BaseColorTexture, MetallicRoughnessTexture
+```
+
+This is a **partial native material reconstruction**: native material instances, texture parameters and blend
+variants exist, but the original Valorant master material, material functions and static switches are not
+recovered. The manifest keeps the source parent, blend mode, scalars and vectors for a later graph pass. Log:
+`import_material_report3.log` (8 `VP_MATERIAL` entries; the AK gun and magazine share `AK_S0_MI`).
+
 ## Shared agent/weapon library
 
 Two scene manifests were imported into the same UE project:

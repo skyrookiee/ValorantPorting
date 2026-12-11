@@ -23,7 +23,7 @@ Scope: the actual `F:\ValorantPorting` tree, its fork history, Blender path, Unr
 1. **Unreal is not a first-class destination.** The repository has no Unreal plugin, module, Python script or `.uproject`. The button sends a JSON message that no repository component receives. `UnrealExport.Settings` is null.
 2. **No file-based Unreal package.** The app never writes Unreal-importable meshes, materials, textures or animations.
 3. **No shared fidelity manifest.** Before this change, neither destination wrote source package paths, material parameters or missing-dependency reports next to the export.
-4. **Material fidelity is Blender-shaped.** `ExportMaterial` carries blend mode, parent, scalar/vector/texture parameters, but not static switches, material functions, shader permutations or compiled shader data. Blender rebuilds nodes; Unreal has no equivalent path.
+4. **Material fidelity is partial.** `ExportMaterial` carries blend mode, parent, scalar/vector/texture parameters, but not static switches, material functions, shader permutations or compiled shader data. Blender rebuilds nodes; Unreal's glTF import creates native `MaterialInstanceConstant` assets with BaseColor/MetallicRoughness/Normal/Occlusion/Specular/Emissive/Iridescence/Anisotropy parameters, parented to Interchange `MI_Default_*`, but the source graph is not reconstructed.
 5. **Texture fidelity is now recorded in the manifest.** Textures are decoded to PNG; the manifest records source path, width/height, mip count, pixel format, sRGB and compression settings. Channel packing semantics are still not reconstructed.
 6. **Animation structure is still reduced.** PSA preserves sampled bone transforms; `AnimationSources` now records frames, rate, loop, root motion, additive/ref pose, retarget source, notifies, sections, slot segments and curves, but these are not yet reconstructed as native UE notifies/montages. The app's scene path rebuilds the composed action at 60 fps and UE 5.8 imports it onto the glTF skeleton with 0 errors / 0 warnings.
 7. **Discovery is still heuristic.** Registry tags and `/anim`/name patterns are used; unsupported classes are skipped rather than reported. There is no general reverse-dependency traversal for arbitrary assets.
@@ -70,7 +70,7 @@ animation/audio packages.
 ## 5. Next work
 
 1. Preserve animation notifies/curves/root motion and montage structure in the FBX/manifest route, and record additive flags explicitly.
-2. Add a native UE material pass from the manifest parameters: Material Instances, parent relationships, scalar/vector/texture parameters and blend modes.
+2. Reconstruct the original UE material parent/functions/static switches and map the manifest's source parameters onto native instances; the glTF importer already creates BaseColor/Normal/Occlusion/MetallicRoughness instances with source material names.
 3. Assemble LODs into a single UE LOD chain, reconstruct sockets and attachments, and parent material instances.
 4. Reusable-model library: Blender scene sends reuse armatures (5/5, actions persist); Unreal scenes write shared meshes/skeletons under `/Game/ValorantPorting/Shared` and add new AnimSequences (reload then fire: 4 meshes / 4 skeletons / 4 clips). Remaining: LOD chains, sockets and material reuse in Shared.
 5. Add map and VFX/audio destination adapters; document destination capability parity.

@@ -137,6 +137,36 @@ def import_animations(manifest, root):
     return animations, failures
 
 
+def log_materials(roots):
+    """Report the native material instances under the imported roots: parent and parameter names."""
+    materials = []
+    seen = set()
+    for root in roots:
+        for path in unreal.EditorAssetLibrary.list_assets(root, recursive=True):
+            if path in seen:
+                continue
+            seen.add(path)
+            asset = unreal.EditorAssetLibrary.load_asset(path)
+            if not isinstance(asset, unreal.MaterialInterface):
+                continue
+            parent = None
+            try:
+                parent = asset.get_editor_property("Parent")
+            except Exception:
+                pass
+            textures = [str(name) for name in unreal.MaterialEditingLibrary.get_texture_parameter_names(asset)]
+            scalars = [str(name) for name in unreal.MaterialEditingLibrary.get_scalar_parameter_names(asset)]
+            materials.append({
+                "path": path,
+                "parent": parent.get_name() if parent else "",
+                "textures": textures,
+                "scalars": scalars,
+            })
+            unreal.log("VP_MATERIAL " + path + " parent=" + (parent.get_name() if parent else "null") +
+                       " textures=" + ",".join(textures) + " scalars=" + ",".join(scalars))
+    return materials
+
+
 def main():
     manifest_path = command_line_value("Manifest")
     if not manifest_path or not os.path.exists(manifest_path):
@@ -165,6 +195,7 @@ def main():
         imported.extend(paths)
         unreal.log("VP_IMPORTED " + glb + " -> " + ", ".join(paths))
 
+    materials = log_materials(list(dict.fromkeys(list(destinations.values()) + [root])))
     animations, failures = import_animations(manifest, root)
     for path in animations:
         asset = unreal.EditorAssetLibrary.load_asset(path)
@@ -179,6 +210,7 @@ def main():
         "name": manifest.get("Name"),
         "destination": root,
         "assets": imported,
+        "materials": materials,
         "animations": animations,
         "animation_failures": failures,
         "missing": manifest.get("Missing", []),
