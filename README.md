@@ -30,8 +30,16 @@ This is a community-updated fork of [Ka1serM/ValorantPorting](https://github.com
 - **1st person cameras**: exporting an agent's 1st person arms adds `1st person camera` (gameplay, 103° horizontal)
   and `Reference viewer (1P)` (Kingdom Archives model-viewer, 43.383° vertical), both on the `Camera` bone and
   following the animations. The game's `HiddenOutline` stencil shells are removed so the real glove/sleeve shows.
-- **Maps tab** (experimental): exports a whole map (USD) and imports it into Blender with Valorant's environment
-  shaders rebuilt (two-layer blends, tints, painted vertex colors), the map's sun and a sky light.
+- **Unreal Engine destination**: every asset can also be exported for Unreal (glTF meshes/textures, native PBR
+  material instances, LOD chains, sockets, animation sequences/montages/notifies, audio and maps). The Unreal
+  importers are in [`unreal/`](unreal/README.md).
+- **Maps tab** (experimental): exports a whole map as USD for Blender (environment shaders rebuilt: two-layer
+  blends, tints, painted vertex colors, sun and sky light). For Unreal, the same USD world imports as a native
+  `UsdStageActor` level, or **Export native map for Unreal** builds a real level of `StaticMeshActor`s, lights and
+  flattened ISM instances from the source actor/component data.
+- **Fidelity reports**: each export writes `<name>.fidelity.md` with coverage counts, missing dependencies,
+  unsupported/metadata-only items and known approximations. It can be regenerated with
+  `GoldExport.exe fidelity <manifest>`.
 - **Abilities tab**: ability models (Skye's dog, Raze's Boom Bot and grenade, Killjoy's turret, ...) with their in-game
   names, keys and icons. Models made of several parts come in assembled as in game (Chamber's trap), and rigs come with
   what hangs on them (Jett's Blade Storm knives on their bones). Their animations follow the Blender selection in the

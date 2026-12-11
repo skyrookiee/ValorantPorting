@@ -522,6 +522,37 @@ internal static class Program
             return manifest.Parts.Count > 0 && manifest.Parts.Sum(p => p.Sockets.Count) > 0 ? 0 : 1;
         }
 
+        if (Environment.GetCommandLineArgs().Contains("collisionprobe"))
+        {
+            var objectPath = Environment.GetCommandLineArgs().SkipWhile(a => a != "collisionprobe").Skip(1).FirstOrDefault();
+            if (objectPath is null) { Console.WriteLine("COLLISIONPROBE needs a static mesh path"); return 1; }
+            var mesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.StaticMesh.UStaticMesh>(objectPath);
+            if (mesh is null) { Console.WriteLine("COLLISIONPROBE_MISSING " + objectPath); return 1; }
+            Console.WriteLine("COLLISIONPROBE " + objectPath + " bodyNull=" + mesh.BodySetup.IsNull);
+            if (mesh.BodySetup.TryLoad<CUE4Parse.UE4.Objects.PhysicsEngine.UBodySetup>(out var body) &&
+                body.AggGeom is { } agg)
+            {
+                Console.WriteLine($"COLLISIONPROBE_COUNTS boxes={agg.BoxElems.Length} spheres={agg.SphereElems.Length} " +
+                                  $"capsules={agg.SphylElems.Length} convex={agg.ConvexElems.Length} tapered={agg.TaperedCapsuleElems.Length}");
+                foreach (var box in agg.BoxElems.Take(5))
+                    Console.WriteLine($"COLLISIONPROBE_BOX center=({box.Center.X},{box.Center.Y},{box.Center.Z}) " +
+                                      $"size=({box.X},{box.Y},{box.Z}) rot=({box.Rotation.Pitch},{box.Rotation.Yaw},{box.Rotation.Roll})");
+                foreach (var sphere in agg.SphereElems.Take(5))
+                    Console.WriteLine($"COLLISIONPROBE_SPHERE center=({sphere.Center.X},{sphere.Center.Y},{sphere.Center.Z}) radius={sphere.Radius}");
+                foreach (var capsule in agg.SphylElems.Take(5))
+                    Console.WriteLine($"COLLISIONPROBE_CAPSULE center=({capsule.Center.X},{capsule.Center.Y},{capsule.Center.Z}) " +
+                                      $"radius={capsule.Radius} length={capsule.Length}");
+                foreach (var convex in agg.ConvexElems.Take(5))
+                    Console.WriteLine($"COLLISIONPROBE_CONVEX vertices={convex.VertexData.Length} indices={convex.IndexData.Length} " +
+                                      $"box=({convex.ElemBox.Min.X},{convex.ElemBox.Min.Y},{convex.ElemBox.Min.Z})-({convex.ElemBox.Max.X},{convex.ElemBox.Max.Y},{convex.ElemBox.Max.Z})");
+            }
+            else
+            {
+                Console.WriteLine("COLLISIONPROBE_NO_AGG");
+            }
+            return 0;
+        }
+
         if (Environment.GetCommandLineArgs().Contains("socketprobe"))
         {
             var terms = Environment.GetCommandLineArgs().SkipWhile(a => a != "socketprobe").Skip(1).ToList();
