@@ -302,10 +302,9 @@ def rebuild(manifest, roots):
                 else:
                     blend = "Opaque"
             elif blend is None:
-                if "Blend" in old_name:
-                    blend = "Masked"
-                else:
-                    blend = "Opaque"
+                # Not a material this manifest knows about: leave its existing parent alone.
+                unreal.log("VP_MATERIAL_SKIP_UNKNOWN " + instance.get_name() + " parent=" + old_name)
+                continue
             if blend not in BLENDS:
                 blend = "Opaque"
             two_sided = "_DS" in old_name
@@ -323,6 +322,11 @@ def rebuild(manifest, roots):
                 [name for name in scalars if name not in master_scalars] +
                 [name for name in vectors if name not in master_vectors]
             )
+            if missing_names:
+                unreal.log_warning("VP_MATERIAL_MISSING_PARAMS " + instance.get_name() + " " +
+                                   ",".join(sorted(missing_names)) + " (kept its old parent)")
+                failed += 1
+                continue
             try:
                 unreal.MaterialEditingLibrary.set_material_instance_parent(instance, master)
                 if instance.get_editor_property("Parent") != master:
@@ -330,10 +334,6 @@ def rebuild(manifest, roots):
                     failed += 1
                     continue
                 missing = _apply(instance, textures, scalars, vectors)
-                if missing_names:
-                    unreal.log_warning("VP_MATERIAL_MISSING_PARAMS " + instance.get_name() + " " +
-                                       ",".join(sorted(missing_names)))
-                    failed += 1
                 unreal.MaterialEditingLibrary.update_material_instance(instance)
                 instance.modify()
                 saved = unreal.EditorAssetLibrary.save_asset(instance.get_path_name(), only_if_is_dirty=False)
