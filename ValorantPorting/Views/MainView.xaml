@@ -735,6 +735,9 @@
                                 </StackPanel>
                                 <TextBlock Text="{Binding SelectedAnimation.ObjectPath}" FontSize="10" Opacity="0.45"
                                            TextTrimming="CharacterEllipsis" ToolTip="Source object path" />
+                                <TextBlock Text="{Binding SelectedAnimationRelationship}" FontSize="10" Opacity="0.55"
+                                           TextWrapping="Wrap" Visibility="{Binding SelectedAnimationRelationshipVisibility}"
+                                           ToolTip="Explicit source slot relationships for the scene agent/gun" />
                                 <Border Background="#33261A" BorderBrush="#7A5524" BorderThickness="1" CornerRadius="4" Padding="8 6" Margin="0 8 0 0"
                                         Visibility="{Binding SelectedAnimation.IsAdditive, Converter={StaticResource FavoriteVisibility}, FallbackValue=Collapsed}">
                                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#FFD08A">

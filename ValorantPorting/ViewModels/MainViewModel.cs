@@ -134,10 +134,53 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(SelectedAnimationText), nameof(SelectedAnimationVisibility))]
     private AnimationItem? selectedAnimation;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedAnimationRelationshipVisibility))]
+    private string selectedAnimationRelationship = "";
+    public Visibility SelectedAnimationRelationshipVisibility =>
+        string.IsNullOrEmpty(SelectedAnimationRelationship) ? Visibility.Collapsed : Visibility.Visible;
+
     // Riot splits many 3rd person animations into an upper body ("_UB") and a lower body ("_LB") half
     partial void OnSelectedAnimationChanged(AnimationItem? value)
     {
         UpdateRepeatVisibility();
+        UpdateSelectedAnimationRelationship();
+    }
+
+    // Shows which explicit source slots (agent face/lower body, weapon 1P/3P) reference the selected clip. This is
+    // source evidence, not a filename guess; the scene agent/gun provide the context.
+    private void UpdateSelectedAnimationRelationship()
+    {
+        SelectedAnimationRelationship = "";
+        var item = SelectedAnimation;
+        if (item == null) return;
+        var provider = AppVM.CUE4ParseVM?.Provider;
+        if (provider == null) return;
+        var agent = SceneAgent?.Item as AssetSelectorItem;
+        var gun = SceneGun?.Item as AssetSelectorItem;
+        if (agent == null && gun == null) return;
+
+        _ = Task.Run(() =>
+        {
+            var found = new List<string>();
+            var itemKey = AnimationKey(item);
+            void Add(string owner, AnimationRelationships.Result? result)
+            {
+                if (result == null) return;
+                foreach (var entry in result.Entries)
+                    if (AnimationKey(entry.ObjectPath) == itemKey)
+                        found.Add(owner + " " + entry.Map + "/" + entry.Slot);
+            }
+            if (agent != null) Add("agent", AnimationRelationships.ForAgent(provider, agent.PackagePath));
+            if (gun != null) Add("gun", AnimationRelationships.ForWeapon(provider, gun.PackagePath));
+            var text = found.Count == 0
+                ? "Not referenced by the scene agent/gun explicit slot maps."
+                : "Explicit slot: " + string.Join("  |  ", found.Distinct(StringComparer.OrdinalIgnoreCase).Take(6));
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                if (ReferenceEquals(SelectedAnimation, item)) SelectedAnimationRelationship = text;
+            });
+        });
     }
 
     // Combining any two animations: the legs of one ("lower body") with everything else of another ("upper body"),

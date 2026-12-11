@@ -24,6 +24,8 @@
 - The Animations tab has an "Explicit slots for scene agent + gun" filter. It uses the game's own
   `CharacterAnims*`/`AnimsFace3P`/`AnimsLowerBody3P` maps for the scene's selected agent and gun, not filename
   matching.
+- Selecting an animation shows whether the scene agent/gun explicitly reference it, with the matching slot names
+  (or "not referenced by the explicit maps").
 - The Animation detail panel now shows the source object path.
 - The Ability, Map and Finisher detail panels now show their source object/finisher path.
 

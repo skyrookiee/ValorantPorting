@@ -40,11 +40,13 @@ public partial class MainViewModel
     partial void OnSceneAgentChanged(SceneAsset? value)
     {
         if (SelectedAnimationFilter?.Key == "explicit|scene") RefreshAnimationFilter();
+        UpdateSelectedAnimationRelationship();
     }
 
     partial void OnSceneGunChanged(SceneAsset? value)
     {
         if (SelectedAnimationFilter?.Key == "explicit|scene") RefreshAnimationFilter();
+        UpdateSelectedAnimationRelationship();
     }
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(SceneText), nameof(SceneVisibility), nameof(SceneParts))]
     private SceneAnimation? sceneAgentAnimation;
