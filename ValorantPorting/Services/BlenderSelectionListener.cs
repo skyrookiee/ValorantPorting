@@ -72,6 +72,12 @@ public static class BlenderSelectionListener
                         continue;
                     }
 
+                    if (message.StartsWith("VP_RECEIPT|"))
+                    {
+                        BlenderService.AcceptReceipt(message["VP_RECEIPT|".Length..]);
+                        continue;
+                    }
+
                     if (!message.StartsWith("VP_SELECT|")) continue;
                     firstSelection ??= DateTime.Now;
                     if (!reported && AddonVersion is null && DateTime.Now - firstSelection > TimeSpan.FromSeconds(6))

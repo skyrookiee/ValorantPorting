@@ -237,7 +237,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | BL-02 / R-08 | done | 4 |
 | R-29 / BL-01 | done | 4 |
 | BL-03 | todo | 4 |
-| BL-04 / R-26 | todo | 4 |
+| BL-04 / R-26 | done | 4 |
 | BL-06 | todo | 4 |
 | BL-08 | todo | 4 |
 | R-06 / BL-07 | todo | 4 |
@@ -672,6 +672,12 @@ sets over eight persistent Actions.
 - **Goal:** message IDs/token; sent/received/imported/failed; timeout; receipt counts; temp cleanup; UI status.
 - **Evidence:** docs 27; F-28/F-31/F-33.
 - **Acceptance:** closed Blender/broken import produce failure, not “Sent”; no temp files.
+- **Evidence 2026-12-12:** every message gets a `MessageId`; large-message files carry the same id and the add-on
+  deletes them after reading. The add-on emits `VP_RECEIPT|{MessageId,Status,Detail}` after a successful import and
+  on exceptions; the app removes the pending id, counts imported/failed/timeout, and updates `ExportStatus` from
+  `queued` to the receipt. A missing add-on heartbeat records `failed` locally; 30 s without a receipt records
+  `timeout`. `test_receipts.py` received both imported and failed JSON receipts; `selftest` **49/49** includes the
+  app-side receipt handler.
 
 #### BL-06 — Asset Browser/library organization
 

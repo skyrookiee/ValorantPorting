@@ -409,6 +409,16 @@ public partial class MainViewModel : ObservableObject
         catch (Exception) { return ""; }
     }
 
+    private void OnBlenderReceipt(BlenderService.Receipt receipt)
+    {
+        Application.Current.Dispatcher.BeginInvoke(() =>
+        {
+            ExportStatus = $"{receipt.Status}  ·  {receipt.Detail}  ·  " +
+                           $"imported {BlenderService.ImportedCount} / failed {BlenderService.FailedCount} / " +
+                           $"timeout {BlenderService.TimeoutCount}";
+        });
+    }
+
     public EAssetType CurrentAssetType;
 
     [ObservableProperty]
@@ -1073,6 +1083,8 @@ public partial class MainViewModel : ObservableObject
                 SelectedAnimationFilter = AnimationFilters[0];
                 BlenderSelectionListener.AddonVersionSeen += OnAddonVersionSeen;
                 BlenderSelectionListener.Start(OnBlenderSelection);
+                BlenderService.ReceiptReceived -= OnBlenderReceipt;
+                BlenderService.ReceiptReceived += OnBlenderReceipt;
             });
 
             await AppVM.AssetHandlerVM.Initialize();
@@ -1192,7 +1204,7 @@ public partial class MainViewModel : ObservableObject
         });
         RegisterSentAsset(filterKey);
         if (currentAsset is ILibraryItem sentItem) UserLibrary.AddRecent(sentItem.LibraryId);
-        ExportStatus = $"sent {DateTime.Now:HH:mm:ss}";
+        ExportStatus = "queued for Blender  ·  awaiting receipt";
         loadTimez.Stop();
         AppLog.Information(
             $"Finished exporting {data.Name} to BLENDER in {Math.Round(loadTimez.Elapsed.TotalSeconds, 3)}s");

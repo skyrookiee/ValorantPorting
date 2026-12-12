@@ -3722,6 +3722,11 @@ internal static class Program
         Check("scene action sets payload",
             setJson.Contains("\"Sets\"", StringComparison.Ordinal) &&
             setJson.Contains("GN_Core_AK_S0_Equip", StringComparison.Ordinal));
+        var importsBefore = BlenderService.ImportedCount;
+        BlenderService.AcceptReceipt("{\"MessageId\":\"selftest\",\"Status\":\"imported\",\"Detail\":\"ok\"}");
+        Check("blender receipt imported",
+            BlenderService.LastReceipt is { Status: "imported", MessageId: "selftest" } &&
+            BlenderService.ImportedCount == importsBefore + 1);
         var evidenceItem = new AnimationItem("ShooterGame/Content/Test/Anims/Clip", "Clip");
         evidenceItem.SetPairingEvidence("montage anim track");
         Check("animation pairing evidence", evidenceItem.Details.Contains("montage anim track", StringComparison.Ordinal));

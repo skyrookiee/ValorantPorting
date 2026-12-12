@@ -87,9 +87,12 @@ class Receiver(threading.Thread):
                 message = json.loads(data_string)
                 if isinstance(message, dict) and message.get("MessageFile"):
                     # a big export, written to a file by the app (UDP loses pieces of big messages)
+                    wrapper = message
                     path = message["MessageFile"]
                     with open(path, encoding='utf-8') as file:
                         message = json.load(file)
+                    if isinstance(message, dict) and wrapper.get("MessageId"):
+                        message.setdefault("MessageId", wrapper["MessageId"])
                     try:
                         os.remove(path)
                     except OSError:
@@ -1041,6 +1044,18 @@ def guess_filter_tag(armature):
 
 
 selection_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+
+
+def send_receipt(message_id, status, detail=""):
+    """Tells the app the import reached Blender (received/imported/failed). Best effort: the app still times out if
+    Blender is closed or the packet is lost."""
+    if not message_id:
+        return
+    try:
+        payload = json.dumps({"MessageId": message_id, "Status": status, "Detail": detail or ""})
+        selection_socket.sendto(("VP_RECEIPT|" + payload).encode("utf-8"), ("localhost", SELECTION_PORT))
+    except Exception as e:
+        Log.error(f"Could not send the import receipt: {e}")
 selection_state = {"tag": None, "ticks": 0}
 
 
@@ -3309,10 +3324,12 @@ def register():
 
     def handler():
         if not server.messages.empty():  # one message per tick, in the order they came
+            message = server.messages.get_nowait()
+            message_id = message.get("MessageId") if isinstance(message, dict) else None
             try:
                 missing_textures.clear()
                 recommend_blender_version()
-                import_response(server.messages.get_nowait())
+                import_response(message)
                 if missing_textures:
                     names = sorted(missing_textures)
                     Log.error(f"{len(names)} texture(s) not found: {', '.join(names)}")
@@ -3325,11 +3342,14 @@ def register():
                     bpy.ops.ed.undo_push(message="Valorant Porting import")
                 except Exception:
                     pass
+                send_receipt(message_id, "imported",
+                             f"{len(missing_textures)} missing texture(s)" if missing_textures else "")
             except Exception as e:
                 # Never let one failed import stop the timer (Blender unregisters timers that raise).
                 Log.error(f"Import failed: {e}")
                 traceback.print_exc()
                 show_message(f"Valorant Porting: import failed ({e}). See the system console for details.", icon='ERROR')
+                send_receipt(message_id, "failed", str(e))
         return 0.01
 
     global import_handler

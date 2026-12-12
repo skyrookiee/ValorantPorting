@@ -587,6 +587,7 @@ public partial class MainViewModel
                     .ToList();
                 manifest.Write(folder);
                 BlenderService.SendScene(name, steps, setPayload);
+                ExportStatus = $"scene queued · {setPayload.Count} action sets";
                 AppLog.Information($"Sent scene {name} ({steps.Count} steps, {setPayload.Count} action sets) to BLENDER in {Math.Round(timer.Elapsed.TotalSeconds, 3)}s. " +
                                    $"Manifest: {manifest.Files["manifest"][0]}");
             }

@@ -1,10 +1,13 @@
 ﻿using System.IO;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Export;
 using ValorantPorting.Export.Blender;
@@ -14,6 +17,17 @@ namespace ValorantPorting.Services;
 
 public class BlenderService : SocketServiceBase
 {
+    public sealed record Receipt(string MessageId, string Status, string Detail, DateTime At);
+    public static event Action<Receipt>? ReceiptReceived;
+    public static Receipt? LastReceipt { get; private set; }
+    public static int ImportedCount { get; private set; }
+    public static int FailedCount { get; private set; }
+    public static int TimeoutCount { get; private set; }
+    public static string? LastMessageId { get; private set; }
+
+    private sealed record Pending(string Kind, DateTime Sent);
+    private static readonly ConcurrentDictionary<string, Pending> PendingReceipts = new();
+
     private static readonly UdpClient Client = new();
 
     static BlenderService()
@@ -125,11 +139,29 @@ public class BlenderService : SocketServiceBase
 
     private const int LargeMessage = 48 * 1024;
 
-        private static void SendMessage(string message)
+    private static void SendMessage(string message)
     {
+        var messageId = Guid.NewGuid().ToString("N");
+        LastMessageId = messageId;
+        var kind = "Message";
+        try
+        {
+            var envelope = JObject.Parse(message);
+            envelope["MessageId"] = messageId;
+            kind = envelope["Data"]?["Type"]?.ToString() ?? kind;
+            message = envelope.ToString(Formatting.None);
+        }
+        catch (Exception)
+        {
+            // A malformed local message still goes out; the add-on reports the parse failure.
+        }
+        PendingReceipts[messageId] = new Pending(kind, DateTime.Now);
         if (DateTime.Now - BlenderSelectionListener.LastHeard > TimeSpan.FromSeconds(10))
+        {
             AppLog.Warning("No sign of the Blender add-on: is Blender open with the Valorant Porting add-on enabled? " +
                            "If you just updated the app, install the add-on from the \"Blender Add-ons\" folder again and restart Blender.");
+            RecordReceipt(new Receipt(messageId, "failed", "no add-on heartbeat", DateTime.Now));
+        }
 
         // Big messages (agents with particle effects: several hundred KB) lose pieces over UDP whenever Blender is
         // busy for a moment (the system keeps ~64 KB for it), and then nothing arrives. Those go through a file:
@@ -142,7 +174,12 @@ public class BlenderService : SocketServiceBase
                 Directory.CreateDirectory(folder);
                 var file = Path.Combine(folder, $"message-{Guid.NewGuid():N}.json");
                 File.WriteAllText(file, message, new UTF8Encoding(false));
-                message = JsonConvert.SerializeObject(new { MessageFile = file.Replace("\\", "/") });
+                message = JsonConvert.SerializeObject(new
+                {
+                    MessageFile = file.Replace("\\", "/"),
+                    MessageId = messageId,
+                    Kind = kind,
+                });
             }
             catch (Exception e)
             {
@@ -153,5 +190,37 @@ public class BlenderService : SocketServiceBase
         var messageBytes = Encoding.ASCII.GetBytes(message);
         SendSpliced(Client, messageBytes, Globals.BUFFER_SIZE);
         Client.Send(Encoding.ASCII.GetBytes("MessageFinished"));
+
+        _ = Task.Delay(TimeSpan.FromSeconds(30)).ContinueWith(_ =>
+        {
+            if (!PendingReceipts.TryRemove(messageId, out var pending)) return;
+            RecordReceipt(new Receipt(messageId, "timeout",
+                $"{pending.Kind}: no receipt from Blender after 30 s", DateTime.Now));
+        });
+    }
+
+    // Called by BlenderSelectionListener for "VP_RECEIPT|<json>".
+    public static void AcceptReceipt(string json)
+    {
+        try
+        {
+            var receipt = JsonConvert.DeserializeObject<Receipt>(json);
+            if (receipt == null || string.IsNullOrEmpty(receipt.MessageId)) return;
+            PendingReceipts.TryRemove(receipt.MessageId, out _);
+            RecordReceipt(receipt with { At = DateTime.Now });
+        }
+        catch (Exception)
+        {
+            // Malformed receipt packets are ignored like other listener noise.
+        }
+    }
+
+    private static void RecordReceipt(Receipt receipt)
+    {
+        LastReceipt = receipt;
+        if (receipt.Status.Equals("imported", StringComparison.OrdinalIgnoreCase)) ImportedCount++;
+        else if (receipt.Status.Equals("timeout", StringComparison.OrdinalIgnoreCase)) TimeoutCount++;
+        else FailedCount++;
+        ReceiptReceived?.Invoke(receipt);
     }
 }

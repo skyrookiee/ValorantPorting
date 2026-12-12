@@ -885,3 +885,22 @@ VP_FPTP_OK 2 9
 
 The TP reload moves the TP gun body and its magazine/sight attachments; FP keeps its own GN reload Action. The previous
 "no gun is attached to TP_..." warning is gone.
+
+## Phase 4 — Delivery receipts (BL-04/R-26)
+
+- Every app message gets a `MessageId`; the large-file wrapper and the JSON inside carry the same id.
+- The add-on consumes/deletes the temp file, then sends `VP_RECEIPT|{MessageId,Status,Detail}` after import or on
+  exception.
+- The app listener routes receipts to `BlenderService.AcceptReceipt`; it tracks pending ids, imported/failed/timeout
+  counts, and updates `ExportStatus` from `queued` to the receipt. No heartbeat records `failed`; 30 s without a
+  receipt records `timeout`.
+
+Evidence:
+
+```text
+VP_RECEIPT_RAW VP_RECEIPT|{"MessageId": "receipt-test", "Status": "imported", "Detail": "ok"}
+VP_RECEIPT_OK receipt-fail failed
+SELFTEST passed=49 failed=0
+```
+
+The UI no longer reports a plain "Sent": the shared inspector shows queued/imported/failed/timeout.
