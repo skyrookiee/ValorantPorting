@@ -126,7 +126,7 @@ What is missing is the UI and a set manifest that switches agent/gun/magazine/at
 ### Q10 — Can Blender reuse models/materials/textures/skeletons/animations?
 
 Yes in principle; the add-on already reuses armatures (`VP_SCENE_REUSE_OK 5`) and Actions have fake users. The
-unmeasured risks are native Scene isolation, NLA switching, 50+ Actions, repeated-import data-block growth and
+unmeasured risks are full Valorant-rig Scene isolation, NLA switching, 50+ Actions, repeated-import data-block growth and
 user-edit conflicts.
 
 ### Q11 — How accurately can materials/shaders be reconstructed?
@@ -193,7 +193,7 @@ choices out of the source contract. Do not build a multi-destination framework n
 | Buddy/flex animation sets | High | 238 buddy refs / 39 flex slots |
 | Map inspector | High | 28/915/853 counted |
 | Action library | High | 8 Actions persisted |
-| Native Scene isolation | Medium | Not tested |
+| Native Scene isolation | Medium | Synthetic shared-mesh/Action proof passed; full Valorant rig untested |
 | 1:1 material/shader parity | Low | Cooked graph unavailable |
 | Native baked lighting | Medium/low | Data present, no decoder/validation |
 
@@ -255,7 +255,8 @@ Ability
 ```
 
 Feasible now: explicit state/pose synchronization, level/chroma selection, model/material export, Action persistence.
-Not yet proven: exact one-shot montage pairing without a source reference, native Scene isolation, material parity.
+Not yet proven: exact one-shot montage pairing without a source reference, full Valorant-rig Scene isolation,
+material parity. (Synthetic shared-mesh/Action isolation passed.)
 
 ## 6. Blender project feasibility
 
@@ -266,7 +267,7 @@ Not yet proven: exact one-shot montage pairing without a source reference, nativ
 | Shared armature reuse | Proven (5 reused) |
 | Per-perspective gun state | Not implemented (F-39) |
 | One-click synchronized set switching | Not implemented |
-| Native Scene isolation | Not tested |
+| Native Scene isolation | Synthetic passed; full Valorant rig untested |
 | NLA/asset-browser library | Not implemented |
 | Incremental add/conflict detection | Not implemented |
 | 50+ Actions | Not measured |
@@ -321,7 +322,7 @@ regression/benchmarks.
 
 - Full 7,186-export and Ascent native reload not re-run on latest HEAD.
 - Ability per-slot refs not yet validated against the catalog in a loader test (2,098 slots measured).
-- Native Scene isolation, NLA switching, 50+ Actions, incremental import/conflict unmeasured.
+- Full Valorant-rig Scene isolation, NLA switching, 50+ Actions, incremental import/conflict unmeasured.
 - Morph target loss unmeasured; Blender PSK path disables them.
 - Baked-lighting reconstruction not attempted.
 - Material/texture numerical validation not performed.

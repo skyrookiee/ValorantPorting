@@ -381,3 +381,17 @@ its gun animation was not applied.
 
 The scene's single Weapon step has no `SceneTarget`; the gun is attached to FP. The TP reload Action therefore has
 agent UB/LB motion but no gun/magazine/sight motion. Finding F-39; roadmap R-29 (per-perspective gun armatures).
+
+## Synthetic Blender Scene/data isolation (third pass)
+
+A standalone factory-startup Blender 5.2.2 script created two Scenes with two Objects sharing one mesh datablock:
+`VP_Scene_A`/`VP_Object_A` and `VP_Scene_B`/`VP_Object_B`, with `VP_Action_A` and `VP_Action_B`. After save/reopen:
+
+```text
+VP_SCENE_ISOLATION {"action_a_before":"VP_Action_A","action_b_before":"VP_Action_B",
+"action_a_after":"VP_Action_B","action_b_after":"VP_Action_B","action_b_independent":true,
+"shared_mesh":true,"scenes":["VP_Scene_A","VP_Scene_B"],...}
+```
+
+This proves shared mesh data + independent Object/AnimationData works as the ownership model. It does not yet prove
+the same with full Valorant agent/gun armatures, constraints and textures.

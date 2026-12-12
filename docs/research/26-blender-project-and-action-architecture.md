@@ -263,6 +263,20 @@ with an optional “shared library” mode for users who export many combination
 
 ## 9. Experiments
 
+**Synthetic Scene/data isolation result (Blender 5.2.2, factory startup):**
+
+```text
+two Scenes: VP_Scene_A, VP_Scene_B
+two Objects share one mesh datablock (shared_mesh = true)
+Actions: VP_Action_A, VP_Action_B
+reopen: A = VP_Action_A, B = VP_Action_B
+change A's action to VP_Action_B: B stays VP_Action_B
+```
+
+This proves the core ownership model: **share mesh/armature material data, keep Object/AnimationData per
+perspective.** It does not yet prove the same with two full Valorant agent/gun rigs (armature/Object sharing plus
+constraints), which remains E-BL-1/E-BL-2.
+
 | ID | Experiment | Acceptance |
 |---|---|---|
 | E-BL-1 | Two native Scenes share mesh/armature/material data, different Actions | Data-block counts show sharing; changing Scene A's Action does not change Scene B |
@@ -275,7 +289,8 @@ with an optional “shared library” mode for users who export many combination
 | E-BL-8 | Packed vs external textures | File size/portability measured |
 
 The current tests cover Action persistence, LODs, markers, sockets, scene reuse and a 5-Action multi-armature scene.
-They do not cover native Scene isolation, NLA, 50+ Actions, incremental import or conflict handling.
+They do not cover full Valorant-rig Scene isolation (a synthetic shared-mesh/Action isolation test passed), NLA,
+50+ Actions, incremental import or conflict handling.
 
 ## 10. Acceptance criteria
 
