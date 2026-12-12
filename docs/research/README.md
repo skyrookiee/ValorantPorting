@@ -65,3 +65,6 @@ structure to these consolidated files. Use it when a later task refers to a sect
 
 The earlier current-state audit remains at
 [`../PLATFORM_AUDIT_2026-12-12.md`](../PLATFORM_AUDIT_2026-12-12.md).
+
+The executable implementation plan built from this library is
+[`../../plan.md`](../../plan.md).
