@@ -683,6 +683,28 @@ public partial class MainViewModel
         return null;
     }
 
+    // BL-06: one portable .blend copy per scene/collection; textures are packed so the file is self-contained. The
+    // add-on uses save_as_mainfile(copy=True), so the user's open file is never replaced.
+    [RelayCommand]
+    public void SaveBlendCopy()
+    {
+        var name = SceneAgent?.Name ?? SceneGun?.Name ?? SceneAbility?.Title ?? "Scene";
+        var folder = Path.Combine(App.ExportsFolder.FullName, "Blender", ExportManifest.SafeName(name));
+        var path = Path.Combine(folder, ExportManifest.SafeName(name) + ".blend");
+        try
+        {
+            Directory.CreateDirectory(folder);
+            BlenderService.SendSaveBlend(path, packTextures: true);
+            ExportStatus = "save .blend requested · " + path;
+            AppLog.Information($"Asked Blender to save a packed .blend copy: {path}");
+        }
+        catch (Exception ex)
+        {
+            ExportStatus = "save .blend failed: " + ex.Message;
+            AppLog.Warning($"Could not request the .blend copy: {ex.Message}");
+        }
+    }
+
     // The gun clip that plays with an arm/body clip: FP arms -> GN, TP UB/LB -> GNTP. Null when the game has no
     // counterpart (AK 3P equip/fire, idle/inspect, ability clips): the gun then follows the hands.
     private async Task<string?> PairedGunPath(AnimationItem arm, string? target)

@@ -358,6 +358,8 @@
                                 <TextBlock Text="Send scene to Unreal" VerticalAlignment="Center" Margin="5 0 0 0" />
                             </StackPanel>
                         </Button>
+                        <Button DockPanel.Dock="Right" Margin="6 0 0 0" Content="Save .blend copy" Command="{Binding SaveBlendCopyCommand}"
+                                ToolTip="Saves the current Blender project as a packed .blend copy under Exports/Blender; the open file is not replaced." />
                         <Button DockPanel.Dock="Right" Margin="6 0 0 0" Style="{DynamicResource {x:Static adonisUi:Styles.AccentButton}}" Command="{Binding SendSceneCommand}"
                                 ToolTip="Imports the agent, puts the gun in their hand and plays the animations on each, in one go.">
                             <StackPanel Orientation="Horizontal">

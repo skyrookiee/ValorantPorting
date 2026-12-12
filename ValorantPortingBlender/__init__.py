@@ -181,6 +181,7 @@ def import_texture(path: str) -> bpy.types.Image:
 
 # textures an import couldn't find (shown purple in Blender); reported once the import is done
 missing_textures = set()
+import_receipt_detail = ""
 
 
 def find_built_material(name, path):
@@ -1573,11 +1574,32 @@ def import_animation(data, armature=None, update_timeline=True):
     keep = mode in ("Layer", "Chain")
     cut_used = None
     base = armature.animation_data.action if keep and armature is not None and armature.animation_data else None
+    action_key = data.get("AnimationPath") or data.get("Name") or ""
+    source_target = data.get("SceneTarget") or ""
+    existing = next((candidate for candidate in bpy.data.actions
+                     if candidate != base and candidate.get("vp_action_key") == action_key and
+                     (candidate.get("vp_source_target") or "") == source_target), None)
     if not _apply_animation(data, armature, update_timeline):
         return False
     action = armature.animation_data.action if armature is not None and armature.animation_data else None
+    reused_action = False
+    if existing is not None and action is not None and action != existing:
+        if action_signature(action) == action_signature(existing):
+            bpy.data.actions.remove(action)
+            action = existing
+            if armature is not None and armature.animation_data is not None:
+                try:
+                    if len(action.slots):
+                        armature.animation_data.action_slot = action.slots[0]
+                except Exception:
+                    pass
+                armature.animation_data.action = action
+            reused_action = True
+            Log.information(f"Reused unchanged Action {action.name}; no duplicate")
+        else:
+            Log.warning(f"{action_key}: the existing Action was modified; keeping the new Action as a duplicate")
     sounds_start = None
-    if action is not None and action != base:
+    if action is not None and action != base and not reused_action:
         continuous_quaternions(action)
         # whether it loops (a run, an idle): a layer put on it later can repeat it to its own length
         action["vp_loops"] = bool(data.get("LowerLoops")) and (not data.get("UpperAnimationPath") or bool(data.get("UpperLoops")))
@@ -1611,11 +1633,12 @@ def import_animation(data, armature=None, update_timeline=True):
     elif data.get("GunAnimationPath"):
         Log.warning(f"{data.get('Name')}: the gun animation is only applied with \"Replace\"; "
                     "a layer or chain leaves the gun's previous action.")
-    if action is not None:
+    if action is not None and not reused_action:
         action["vp_source_name"] = data.get("Name") or ""
         action["vp_source_path"] = data.get("AnimationPath") or ""
         action["vp_source_target"] = data.get("SceneTarget") or ""
         action["vp_source_object"] = armature.name if armature is not None else ""
+        action["vp_action_key"] = data.get("AnimationPath") or data.get("Name") or ""
         add_animation_sounds(data, action, owner=armature.name, start=sounds_start)
         add_animation_effects(data, action, armature, start=sounds_start)
         try:
@@ -1695,6 +1718,9 @@ def apply_paired_gun_animation(data, armature, update_timeline=True):
         Log.warning(f"{data.get('Name')}: no gun is attached to {armature.name}; its gun animation was not applied.")
         return False
     name = data.get("GunAnimationName") or os.path.splitext(os.path.basename(path))[0]
+    existing = next((candidate for candidate in bpy.data.actions
+                     if candidate.get("vp_action_key") == (path or name) and
+                     candidate.get("vp_source_target") == "gun"), None)
 
     def on_error(message):
         Log.error(message)
@@ -1705,11 +1731,26 @@ def apply_paired_gun_animation(data, armature, update_timeline=True):
     action = gun.animation_data.action if gun.animation_data else None
     if action is None:
         return False
+    if existing is not None and existing != action:
+        if action_signature(action) == action_signature(existing):
+            bpy.data.actions.remove(action)
+            action = existing
+            if gun.animation_data is not None:
+                try:
+                    if len(action.slots):
+                        gun.animation_data.action_slot = action.slots[0]
+                except Exception:
+                    pass
+                gun.animation_data.action = action
+            Log.information(f"Reused unchanged gun Action {action.name}; no duplicate")
+        else:
+            Log.warning(f"{name}: the existing gun Action was modified; keeping the new Action as a duplicate")
     action.name = name
     action["vp_source_name"] = data.get("GunAnimationName") or name
     action["vp_source_path"] = path
     action["vp_source_target"] = "gun"
     action["vp_source_object"] = gun.name
+    action["vp_action_key"] = path or name
     continuous_quaternions(action)
     if hasattr(gun.animation_data, "action_slot") and action.slots:
         gun.animation_data.action_slot = action.slots[0]
@@ -2764,14 +2805,33 @@ def select_only(obj):
 
 
 def reusable_scene_armature(step):
-    """The armature a scene step would import when a previous import already made it: same object name, bones and
-    mesh. None when the step still needs a real import (or the model was deleted)."""
+    """The armature a scene step would import when a previous import already made it: same stable asset key, unchanged
+    signature, bones and mesh. None when the step still needs a real import (or the model was modified/deleted)."""
+    keys = {part.get("MeshPath") or part.get("MeshName")
+            for part in (step.get("Data") or {}).get("Parts") or [] if part.get("MeshPath") or part.get("MeshName")}
+    for obj in bpy.data.objects:
+        if obj.type != 'ARMATURE' or obj.get("vp_asset_key") not in keys:
+            continue
+        if not len(obj.data.bones):
+            continue
+        if next((child for child in obj.children_recursive if child.type == 'MESH'), None) is None:
+            continue
+        stored = obj.get("vp_asset_signature") or ""
+        if stored and stored != armature_signature(obj):
+            Log.warning(f"{obj.name}: source object was modified since it was imported; importing a duplicate")
+            continue
+        return obj
+    # Older projects (or objects imported before keys existed): fall back to the mesh name.
     for part in (step.get("Data") or {}).get("Parts") or []:
         name = part.get("MeshName")
         if not name:
             continue
         obj = bpy.data.objects.get(name)
         if obj is None or obj.type != 'ARMATURE' or not len(obj.data.bones):
+            continue
+        stored = obj.get("vp_asset_signature") or ""
+        if stored and stored != armature_signature(obj):
+            Log.warning(f"{obj.name}: source object was modified since it was imported; importing a duplicate")
             continue
         has_mesh = next((child for child in obj.children_recursive if child.type == 'MESH'), None) is not None
         if not has_mesh:
@@ -3017,10 +3077,35 @@ class VPORT_PT_action_library(bpy.types.Panel):
 ACTION_SET_CLASSES = [VPORT_OT_switch_action_set, VPORT_PT_action_library]
 
 
+def action_signature(action):
+    if action is None:
+        return None
+    return (len(action.fcurves),
+            sum(len(curve.keyframe_points) for curve in action.fcurves),
+            tuple(round(value, 4) for value in action.frame_range))
+
+
+def armature_signature(obj):
+    """A cheap stable signature of an imported armature and its meshes: bone count, vertex/polygon counts and
+    material names. A user edit that changes any of these is detected before reusing the object."""
+    if obj is None or obj.type != 'ARMATURE' or obj.data is None:
+        return ""
+    meshes = [child for child in obj.children_recursive if child.type == 'MESH' and child.data is not None]
+    payload = {
+        "bones": len(obj.data.bones),
+        "meshes": sorted([
+            [len(mesh.data.vertices), len(mesh.data.polygons),
+             [material.name if material else "" for material in mesh.data.materials]]
+            for mesh in meshes
+        ]),
+    }
+    return json.dumps(payload, sort_keys=True)
+
+
 def share_import_data(objects):
     """Duplicate imports (the FP and TP guns in a synchronized scene) keep their own Object/AnimationData but reuse
     the armature/mesh data. This is Blender's share-heavy-data, animate-objects model: materials/textures stay shared
-    and each perspective gets its own Action."""
+    and each perspective gets its own Action. A modified source object is never used as the sharing source."""
     shared = 0
     for obj in objects:
         if obj.type not in ('MESH', 'ARMATURE') or obj.data is None:
@@ -3028,6 +3113,10 @@ def share_import_data(objects):
         base = obj.name.rsplit('.', 1)[0] if '.' in obj.name else obj.name
         source = bpy.data.objects.get(base)
         if source is None or source is obj or source.type != obj.type or source.data is None:
+            continue
+        if source.get("vp_asset_signature") and obj.get("vp_asset_signature") and \
+                source["vp_asset_signature"] != obj["vp_asset_signature"]:
+            Log.warning(f"{source.name}: the existing object was modified; the duplicate keeps separate data")
             continue
         obj.data = source.data
         shared += 1
@@ -3072,8 +3161,35 @@ def add_socket_empties(armature, sockets, collection):
         constraint.inverse_matrix = (armature.matrix_world @ bone.bone.matrix_local).inverted()
 
 
+def save_blend(data):
+    """BL-06: save the current project as a self-contained .blend copy without replacing the user's open file."""
+    path = data.get("Path")
+    if not path:
+        Log.error("Save .blend: no path")
+        return
+    folder = os.path.dirname(path)
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+    packed = 0
+    if data.get("PackTextures"):
+        try:
+            before = sum(1 for image in bpy.data.images if image.packed_file is not None)
+            bpy.ops.file.pack_all()
+            packed = sum(1 for image in bpy.data.images if image.packed_file is not None) - before
+        except Exception as e:
+            Log.warning(f"Could not pack all textures: {e}")
+    bpy.ops.wm.save_as_mainfile(filepath=path, copy=True)
+    size = os.path.getsize(path) if os.path.exists(path) else 0
+    global import_receipt_detail
+    import_receipt_detail = f"saved {size / 1024 / 1024:.1f} MB .blend copy, {packed} newly packed"
+    Log.information(f"Saved .blend copy {path} ({size / 1024 / 1024:.1f} MB, {packed} newly packed images)")
+
+
 def import_response(response, holder=None, use_selection=True):
     """holder: the armature a gun/buddy goes on (a scene says so); otherwise (use_selection) the selected armature"""
+    if (response.get("Data") or {}).get("Type") == "SaveBlend":
+        save_blend(response.get("Data"))
+        return
     if (response.get("Data") or {}).get("Type") == "Scene":
         import_scene(response.get("Data"))
         return
@@ -3160,6 +3276,7 @@ def import_response(response, holder=None, use_selection=True):
 
             imported_parts.append({
                 "MeshName": part.get("MeshName"),
+                "AssetKey": part.get("MeshPath") or part.get("MeshName"),
                 "BoneAttachment": part.get("AttachToBone"),
                 "Part": part.get("Part"),
                 "Attachments": attachments,
@@ -3198,6 +3315,19 @@ def import_response(response, holder=None, use_selection=True):
                         slot.material = source.material
 
     import_part(import_data.get("Parts"))
+
+    # Stable keys/signatures for incremental imports: a later scene can reuse these exact objects when unchanged.
+    for imported_part in imported_parts:
+        parent = imported_part.get("Parent")
+        key = imported_part.get("AssetKey")
+        if parent is None or not key:
+            continue
+        parent["vp_asset_key"] = key
+        parent["vp_asset_signature"] = armature_signature(parent)
+        mesh = imported_part.get("Mesh")
+        if mesh is not None and mesh != parent:
+            mesh["vp_asset_key"] = key
+            mesh["vp_asset_signature"] = armature_signature(parent)
 
     # parts the game hangs on the model's bones (Jett's Blade Storm: a knife on each rig bone Knife1-5)
     # (an agent's: her 3rd person rig, e.g. Yoru's ult mask on his head)
@@ -3323,6 +3453,7 @@ def register():
     server.start()
 
     def handler():
+        global import_receipt_detail
         if not server.messages.empty():  # one message per tick, in the order they came
             message = server.messages.get_nowait()
             message_id = message.get("MessageId") if isinstance(message, dict) else None
@@ -3343,7 +3474,9 @@ def register():
                 except Exception:
                     pass
                 send_receipt(message_id, "imported",
-                             f"{len(missing_textures)} missing texture(s)" if missing_textures else "")
+                             import_receipt_detail or
+                             (f"{len(missing_textures)} missing texture(s)" if missing_textures else ""))
+                import_receipt_detail = ""
             except Exception as e:
                 # Never let one failed import stop the timer (Blender unregisters timers that raise).
                 Log.error(f"Import failed: {e}")

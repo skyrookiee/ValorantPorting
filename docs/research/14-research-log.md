@@ -936,3 +936,32 @@ Blocked:
   gate a release. Provisioning the runner is infrastructure only the user can provide.
 
 Open Phase 4 tasks: BL-03 incremental/conflict safety and BL-06 library organization.
+
+## Phase 4 — Incremental imports and portable .blend copies (BL-03, BL-06)
+
+BL-03:
+
+- Imported armatures/objects carry `vp_asset_key` (source mesh path) and `vp_asset_signature` (bones + mesh
+  vertex/polygon/material names); Actions carry `vp_action_key`.
+- Scene reuse checks key + signature. Unchanged re-import reuses the object and Action; a modified signature logs a
+  conflict and imports a duplicate instead of overwriting user edits. `share_import_data` also refuses modified data.
+
+```text
+VP_INCREMENTAL_FIRST (1, 1, 0)
+VP_INCREMENTAL_SECOND (1, 1, 0)
+VP_INCREMENTAL_MODIFIED (2, 2, 0)
+VP_INCREMENTAL_AFTER_OPEN (2, 2, 0)
+VP_INCREMENTAL_OK 1 (2, 2, 0)
+```
+
+BL-06:
+
+- New `SaveBlend` message and scene button: `file.pack_all()` then `save_as_mainfile(copy=True)`, so the open file is
+  never replaced. Receipt detail reports MB/packed count.
+
+```text
+VP_SAVE_BLEND True 86547
+VP_SAVE_BLEND_OK 1 0.08
+```
+
+`selftest` **49/49**; build 0 errors.

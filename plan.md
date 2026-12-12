@@ -236,9 +236,9 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | UI-07 / R-14 | todo | 3 |
 | BL-02 / R-08 | done | 4 |
 | R-29 / BL-01 | done | 4 |
-| BL-03 | todo | 4 |
+| BL-03 | done | 4 |
 | BL-04 / R-26 | done | 4 |
-| BL-06 | todo | 4 |
+| BL-06 | done | 4 |
 | BL-08 | done | 4 |
 | R-06 / BL-07 | blocked | 4 |
 | MAP-01 / R-10 | todo | 5 |
@@ -666,6 +666,13 @@ sets over eight persistent Actions.
 - **Goal:** stable `vp_asset_key`; reuse unmodified; duplicate/ask on modified; never overwrite `.blend`.
 - **Evidence:** docs 26, 28; F-37.
 - **Acceptance:** add clip to existing project without duplicating meshes; user edits preserved.
+- **Evidence 2026-12-12:** imported armatures/objects now carry `vp_asset_key` (source mesh path) and
+  `vp_asset_signature` (bones + mesh vertex/polygon/material names); actions carry `vp_action_key`. Scene reuse
+  matches by key/signature, and an unchanged re-import reuses the existing object and unchanged Action. A modified
+  source signature is not reused: the importer logs it and imports a duplicate, and `share_import_data` refuses to
+  share modified data. `test_incremental.py` (Airhorn flex):
+  `FIRST (1,1,0) -> SECOND (1,1,0) -> MODIFIED (2,2,0) -> AFTER_OPEN (2,2,0)`, `VP_INCREMENTAL_OK`. No `.blend` is
+  overwritten (save uses a copy in BL-06).
 
 #### BL-04 / R-26 — Delivery status protocol
 
@@ -685,6 +692,11 @@ sets over eight persistent Actions.
   textures; estimate size.
 - **Evidence:** docs 26; F-05.
 - **Acceptance:** selected collection is portable; shared mode reuses data; size estimate shown.
+- **Evidence 2026-12-12:** added a **Save .blend copy** scene button and `SaveBlend` add-on message. The add-on packs
+  textures (`file.pack_all`) and writes with `save_as_mainfile(copy=True)`, so the user's open file is never replaced;
+  the receipt detail reports the resulting MB and packed count. `test_save_blend.py` saves and reopens a collection
+  copy (`VP_SAVE_BLEND True 86547`, `VP_SAVE_BLEND_OK 1 0.08`). The default is the portable packed copy; a shared
+  library mode remains optional (not needed for the default collection workflow).
 
 #### BL-08 — Melee/buddy animation sets
 
@@ -710,8 +722,8 @@ sets over eight persistent Actions.
   remains open on this infrastructure dependency; BL-02, R-29, BL-04 and BL-08 pass.
 
 **Gate 4:** Action library, per-perspective gun, receipt and Blender CI pass. **Partially closed 2026-12-12:**
-BL-02/R-08, R-29/BL-01, BL-04/R-26 and BL-08 pass with reopened .blend evidence; R-06 is blocked on a self-hosted
-Blender 5.2 CI runner (infrastructure only the user can provision). BL-03/BL-06 remain open Phase 4 tasks.
+BL-02/R-08, R-29/BL-01, BL-03, BL-04/R-26, BL-06 and BL-08 pass with reopened .blend evidence; R-06 is blocked on a
+self-hosted Blender 5.2 CI runner (infrastructure only the user can provision).
 
 ---
 

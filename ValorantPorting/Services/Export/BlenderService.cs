@@ -61,6 +61,13 @@ public class BlenderService : SocketServiceBase
     public static void SendScene(string name, IReadOnlyList<object> steps, IReadOnlyList<object>? sets = null) =>
         SendMessage(SceneMessageJson(name, steps, sets));
 
+    // Save the current Blender file as a copy, optionally packing every texture first. Never overwrites the open file.
+    public static void SendSaveBlend(string path, bool packTextures) =>
+        SendMessage(JsonConvert.SerializeObject(new
+        {
+            Data = new { Name = "Save .blend", Type = "SaveBlend", Path = path.Replace("\\", "/"), PackTextures = packTextures }
+        }));
+
     // Asks the Blender add-on to apply a .psa to the currently selected armature.
     // upperPsaPath: the upper-body half of an upper/lower body pair; Blender merges it with psaPath (the lower body)
     // repeat: how many times looping animations (runs, idles) play in a row; lowerLoops/upperLoops: which ones loop
