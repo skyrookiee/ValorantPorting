@@ -59,6 +59,7 @@ They also separate measured results from hypotheses and blocked investigations.
 | [33-per-agent-and-map-coverage.md](33-per-agent-and-map-coverage.md) | 30-agent ability coverage table and 28-map sublevel/BuiltData table |
 | [34-ascent-sublevel-tree.md](34-ascent-sublevel-tree.md) | Exact Ascent 43-sublevel hierarchy and component counts |
 | [35-melee-and-buddy-blender-experiments.md](35-melee-and-buddy-blender-experiments.md) | Fresh melee/buddy scene reconstruction and contact results |
+| [36-preserved-prior-plan.md](36-preserved-prior-plan.md) | Preserved earlier FP/TP/CS/socket/calibration plan (superseded by `../../plan.md`) |
 
 `29-references-and-reproduction.md` contains the authoritative mapping from the assignment's proposed 00–29
 structure to these consolidated files. Use it when a later task refers to a section number rather than a filename.

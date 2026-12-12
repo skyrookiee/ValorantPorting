@@ -8,7 +8,10 @@ Scope: Blender-first asset discovery, extraction, reconstruction and UI hardenin
 
 Unreal Engine: source-asset research only; native export is deferred
 
-Plan source: every file in `docs/research/` (00-35) plus `docs/PLATFORM_AUDIT_2026-12-12.md`
+Plan source: every file in `docs/research/` (00–36) plus `docs/PLATFORM_AUDIT_2026-12-12.md`
+
+The earlier `plan.md` was preserved as `docs/research/36-preserved-prior-plan.md` before this execution plan replaced it.
+Where the preserved plan conflicts with the later research library, the later documents and this plan win.
 
 This plan is the single execution document for the implementation phases that follow the research library. It turns
 the findings, tab contracts, experiments and roadmaps into ordered, testable work. It does not change source code by
@@ -188,6 +191,7 @@ Every research document maps to a plan section/task. This is the coverage contra
 | 33 per-agent/map tables | CAT-01/CAT-02/CAT-08, Section 8 |
 | 34 Ascent tree | MAP-01, R-10 |
 | 35 melee/buddy experiments | BL-08, R-25 |
+| 36 preserved prior plan | FP/TP/CS separation, socket/calibration constraints; BL-01/BL-05 |
 
 ---
 
