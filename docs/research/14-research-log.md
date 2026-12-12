@@ -779,3 +779,26 @@ WEAPONSLOTAUDIT skins=1443 skinsWithSlots=1443 entries=38769
 This is the exact 38,769 / 5,220 baseline. `abilityslotaudit` adds 2,119 ability entries with 0 missing. Pairing
 labels are no longer silent: arm/gun pairs say `gun pair: exact name` or `gun pair: base S0 name`; full-body pairs say
 `explicit _UB + _LB files`; montage wrappers say `montage anim track`. `selftest` **45/45**.
+
+## Phase 2 — Montage segments (REL-05/R-15)
+
+`animmetadata` on `CS_Wushu_S0_CharSelect_Montage`:
+
+```text
+length=13.9667 notifies=2 sections=2 slots=1 segments=2
+  SLOT DefaultSlot
+    SEGMENT CS_Wushu_S0_Intro start=0
+    SEGMENT CS_Wushu_S0_Idle_Loop start=5.1667
+```
+
+The Blender add-on now adds a `VP Segment: <slot> / <clip>` pose marker at each segment `StartPos` in addition to the
+notify/section markers. Headless test:
+
+```text
+VP_EVENT_MARKERS [('VP Aud_C', 0), ('VP Aud_C', 48), ('VP Section: Default', 0),
+                  ('VP Section: Loop', 72), ('VP Segment: DefaultSlot / Idle', 96),
+                  ('VP Segment: DefaultSlot / Intro', 36)]
+VP_EVENT_MARKERS_OK 6
+```
+
+The composed Action keeps the segment layout/timing instead of losing it when clips are joined.

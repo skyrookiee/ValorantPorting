@@ -224,7 +224,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-20 / REL-02 | done | 2 |
 | REL-03 | todo | 2 |
 | REL-04 | done | 2 |
-| REL-05 / R-15 | todo | 2 |
+| REL-05 / R-15 | done | 2 |
 | REL-06 | todo | 2 |
 | R-04 / UI-01 | todo | 3 |
 | R-05 / BL-05 | todo | 3 |
@@ -539,6 +539,11 @@ abilities 130 roots/178 objects/61 model/69 effect-only, melee 180 skins/21 fami
 - **Goal:** preserve/export per-segment layout or Blender NLA strips; do not only compose one clip.
 - **Evidence:** docs 04, 25; AN-05.
 - **Acceptance:** representative multi-segment montage has segment markers/timing; metadata preserved.
+- **Evidence 2026-12-12:** `animmetadata` on `CS_Wushu_S0_CharSelect_Montage` preserves **2 notifies / 2 sections /
+  1 slot / 2 segments** (`CS_Wushu_S0_Intro` at 0.0, `CS_Wushu_S0_Idle_Loop` at 5.1667). The Blender add-on now
+  converts every slot segment to a pose marker (`VP Segment: <slot> / <clip>`) at `StartPos`; the headless marker
+  test reports **6 markers** including both segments at frames 36 and 96. This preserves the segment layout on the
+  composed Action instead of only the joined clip. `selftest` **45/45** and `VP_EVENT_MARKERS_OK`.
 
 #### REL-06 — Synchronized set manifest
 

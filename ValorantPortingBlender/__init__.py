@@ -1541,6 +1541,12 @@ def add_event_markers(action, data):
             add(notify.get("Name") or notify.get("Class"), notify.get("Time"))
         for section in source.get("Sections") or []:
             add("Section: " + (section.get("Name") or ""), section.get("Time"))
+        # Montage slot segments: keep the source layout visible on the composed Action. Each marker names the slot and
+        # the segment's source clip; its frame comes from StartPos (seconds on the montage timeline).
+        for slot in source.get("Slots") or []:
+            for segment in slot.get("Segments") or []:
+                clip = segment.get("Animation") or "clip"
+                add("Segment: " + (slot.get("Name") or "slot") + " / " + clip, segment.get("StartPos"))
 
 
 def import_animation(data, armature=None, update_timeline=True):

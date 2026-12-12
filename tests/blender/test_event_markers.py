@@ -44,6 +44,12 @@ def main():
             {"Name": "Default", "Time": 0.0},
             {"Name": "Loop", "Time": 3.0},
         ],
+        "Slots": [
+            {"Name": "DefaultSlot", "Segments": [
+                {"Animation": "Intro", "StartPos": 1.5},
+                {"Animation": "Idle", "StartPos": 4.0},
+            ]},
+        ],
     }]}
     vp.add_event_markers(action, data)
     vp.add_event_markers(action, data)  # idempotent
@@ -54,6 +60,8 @@ def main():
         ("VP Aud_C", 48),
         ("VP Section: Default", 0),
         ("VP Section: Loop", 72),
+        ("VP Segment: DefaultSlot / Intro", 36),
+        ("VP Segment: DefaultSlot / Idle", 96),
     ]
     if markers != sorted(expected):
         raise RuntimeError(f"event markers do not match: {markers}")
