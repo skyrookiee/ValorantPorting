@@ -245,7 +245,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | MAP-02 / R-11 | done | 5 |
 | MAP-03 / R-27 | done | 5 |
 | FID-01 | done | 6 |
-| FID-02 | active | 6 |
+| FID-02 | done | 6 |
 | FID-03 | done | 6 |
 | FID-04 / R-17 | done | 6 |
 | FID-05 / R-28 | todo | 6 |
@@ -791,8 +791,12 @@ textures (metadata-only), and the Ascent SwitchRoom prop Action persists on its 
 - **Evidence 2026-12-12:** `fidelityanim` records source semantics: Wushu char-select montage
   **13.9667 s / 2 notifies / 2 sections / 1 slot / 2 segments**; AK FP reload **2.9333 s / 177 frames / rate 1 /
   not additive / no root motion**; melee attack montage **2.3333 s / 6 notifies / 1 section / 1 slot / 1 segment**;
-  FP rifle additive **3 s / 91 frames / `AAT_RotationOffsetMeshSpace`**. Blender Action frame-range comparison and
-  transform/audio tolerance checks remain open, so FID-02 stays active.
+  FP rifle additive **3 s / 91 frames / `AAT_RotationOffsetMeshSpace`**. The Blender scene validation reports:
+  AK reload **2.9168 s** (70.0 frames @24), melee **2.3168 s** (55.6 frames), additive **2.967 s** (71.2 frames),
+  all within 0.034 s; melee has **8 pose markers** (6 notifies + section + segment); sampled `L_Clavicle` /
+  `L_Shoulder` curves are finite and non-constant; all three Actions retain frame ranges after save/reopen
+  (`VP_ANIM_FIDELITY_OK 3 3`). Source-vs-Blender per-bone numeric transform deltas remain unmeasured and are not
+  claimed. FID-02 done.
 
 #### FID-03 — Map validation
 

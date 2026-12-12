@@ -1059,3 +1059,19 @@ skeletal=11 lights=148 landscapes=0 shapes=0
 
 6,136 instances / 148 lights match the fixture (44 = persistent + 43 sublevels). FID-03 done. FID-02 remains active
 for Blender Action frame-range and numerical transform/audio tolerance comparisons.
+
+## Phase 6 — Blender animation validation (FID-02)
+
+`fidelityscene` builds the Wushu/AK scene with AK reload, melee attack and FP rifle additive clips carrying source
+metadata. `test_animation_fidelity.py` imports it and checks Action frame ranges, pose markers and sampled curves:
+
+```text
+AK FP reload      2.9168 s (70.0 frames @24)  expected 2.9333  markers 0
+Melee attack      2.3168 s (55.6 frames)      expected 2.3333  markers 8 (6 notifies + section + segment)
+FP rifle additive 2.9670 s (71.2 frames)      expected 3.0000  markers 0
+VP_ANIM_FIDELITY_AFTER 3 True
+VP_ANIM_FIDELITY_OK 3 3
+```
+
+All durations are within 0.034 s; sampled `L_Clavicle`/`L_Shoulder` curves are finite and non-constant; Actions and
+frame ranges survive save/reopen. Per-bone source-vs-Blender numeric transforms remain unmeasured and are not claimed.

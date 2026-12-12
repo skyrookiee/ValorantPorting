@@ -6,6 +6,7 @@ using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Wwise;
 using CUE4Parse_Conversion.Dto;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using ValorantPorting;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Export;
@@ -196,6 +197,39 @@ internal static class Program
                 return 1;
             }
             Report(world, world.Name);
+            return 0;
+        }
+
+        if (args.Contains("fidelityscene"))
+        {
+            var fidelityBase = Path.Combine(outDir, "animset-Wushu_AK_Hellfire_AnimSet-scene.json");
+            if (!File.Exists(fidelityBase)) { Console.WriteLine("FIDELITYSCENE_NO_BASE " + fidelityBase); return 1; }
+            var root = JObject.Parse(File.ReadAllText(fidelityBase));
+            var steps = new JArray();
+            var original = (JArray)root["Data"]!["Steps"]!;
+            steps.Add(original[0].DeepClone());
+            steps.Add(original[1].DeepClone());
+            var clips = new[]
+            {
+                ("FP_Core_AK_S0_Reload", "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Reload"),
+                ("FP_Core_Melee_AfterGlow2_Attack1_Montage", "ShooterGame/Content/Equippables/Melee/Afterglow2/Anims/FP_Core_Melee_AfterGlow2_Attack1_Montage"),
+                ("FP_Core_Rifle_Idle_Additive", "ShooterGame/Content/Characters/_Core/1P/Anims/Rifle/FP_Core_Rifle_Idle_Additive"),
+            };
+            foreach (var (name, package) in clips)
+            {
+                var item = new AnimationItem(package, name);
+                var psa = await AnimationExport.ExportPsa(item);
+                if (psa == null) { Console.WriteLine("FIDELITYSCENE_NO_PSA " + name); return 2; }
+                var metadata = await AnimationMetadata.FromItemsAsync(new[] { item });
+                var animMessage = BlenderService.AnimationMessage(name, psa, sceneTarget: "agent:FP", mode: "Replace",
+                    metadata: metadata);
+                steps.Add(JObject.FromObject(animMessage));
+            }
+            root["Data"]!["Steps"] = steps;
+            root["Data"]!["Name"] = "FID-02 Animation Scene";
+            var scenePath = Path.Combine(outDir, "fid02-scene.json");
+            File.WriteAllText(scenePath, root.ToString(Formatting.Indented));
+            Console.WriteLine($"FIDELITYSCENE wrote={scenePath} steps={steps.Count} clips={clips.Length}");
             return 0;
         }
 
