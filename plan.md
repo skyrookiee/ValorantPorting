@@ -213,6 +213,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | CAT-01 | todo | 1 |
 | R-21 / CAT-04 | todo | 1 |
 | CAT-03 | todo | 1 |
+| R-24 | todo | 1 |
 | R-22 / CAT-05 | todo | 1 |
 | R-25 / CAT-06 | todo | 1 |
 | CAT-07 / R-12 | todo | 1 |
@@ -335,6 +336,14 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 - **Evidence:** docs 23, 24, 30; F-26.
 - **Acceptance:** all counts above; every non-null override shown; selected level/chroma recorded in manifest.
 - **Tests:** AK Lv1–Lv4, v1–v3; 2,746/2,997 census.
+
+#### R-24 — Per-level/per-chroma override inspector
+
+- **Goal:** expose 1,599 level effect overrides, 1,471 model-viewer FX, 1,883 videos, 556 bullet meshes, 537 shell
+  casings, 593 buddy mounts and 943 chroma attachment overrides; mark exportable vs metadata-only.
+- **Evidence:** docs 23, 24; F-26.
+- **Acceptance:** every non-null override is visible and traceable; selected level/chroma is recorded in the manifest.
+- **Tests:** AK Lv1–Lv4 and v1–v3; override counts match Section 1.2.
 
 #### R-22 / CAT-05 — Attachment browser
 
