@@ -2697,15 +2697,52 @@ internal static class Program
             var modelRoots = roots.Count(root => root.HasModel);
             var slots = roots.Sum(root => root.MapSlots);
             var variantSlots = roots.Sum(root => root.VariantMapSlots);
+            var rowSlots = roots.Sum(root => root.RowSlots);
+            var rawRowSlots = roots.Sum(root => root.RawRowSlots);
+            var targetPaths = roots.SelectMany(root => root.MapSlotTargets)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count();
             var anims = roots.SelectMany(root => root.AnimationPaths).Distinct(StringComparer.OrdinalIgnoreCase).Count();
             Console.WriteLine($"ABILITYCATALOG roots={roots.Count} objects={objects} modelRoots={modelRoots} " +
-                              $"effectOnly={roots.Count - modelRoots} slots={slots} variantSlots={variantSlots} animations={anims} " +
+                              $"effectOnly={roots.Count - modelRoots} slots={variantSlots} representativeSlots={slots} " +
+                              $"rowSlots={rowSlots} rawRowSlots={rawRowSlots} targetPaths={targetPaths} animations={anims} " +
                               $"named={roots.Count(root => !string.IsNullOrEmpty(root.Name))} " +
                               $"described={roots.Count(root => !string.IsNullOrEmpty(root.Description))} " +
                               $"withMaps={roots.Count(root => root.MapCounts.Count > 0)}");
             foreach (var root in roots.Where(root => root.HasModel).Take(8))
                 Console.WriteLine($"ABILITYCATALOG_ROOT {root.Agent}|{root.Key}|{root.Name}|models={root.ModelFiles}|slots={root.MapSlots}|anims={root.AnimationCount}");
+            foreach (var root in roots.OrderByDescending(root => root.VariantMapSlots).Take(6))
+                Console.WriteLine($"ABILITYCATALOG_TOP {root.Agent}|{root.Key}|{root.Name}|representative={root.MapSlots}|rootSlots={root.VariantMapSlots}|rawRows={root.RawRowSlots}|targets={root.TargetSlots}");
             return roots.Count > 0 ? 0 : 1;
+        }
+
+        if (args.Contains("agentcatalog"))
+        {
+            var characters = AssetCatalog.Characters(vm.AssetDataBuffers);
+            var agents = AgentCatalog.BuildAll(vm.Provider, characters);
+            var abilities = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers);
+            var roots = AbilityCatalog.Build(vm.Provider, abilities);
+            AgentCatalog.JoinModels(agents, roots);
+            Console.WriteLine($"AGENTCATALOG agents={agents.Count} abilities={agents.Sum(agent => agent.Abilities.Count)} " +
+                              $"with4={agents.Count(agent => agent.Abilities.Count == 4)} " +
+                              $"with5={agents.Count(agent => agent.Abilities.Count == 5)} " +
+                              $"other={agents.Count(agent => agent.Abilities.Count is not (4 or 5))} " +
+                              $"starting6={agents.Count(agent => agent.StartingEquippables.Count == 6)} " +
+                              $"starting7={agents.Count(agent => agent.StartingEquippables.Count == 7)} " +
+                              $"starting8={agents.Count(agent => agent.StartingEquippables.Count == 8)} " +
+                              $"named={agents.Count(agent => !string.IsNullOrEmpty(agent.Name))} " +
+                              $"described={agents.Count(agent => !string.IsNullOrEmpty(agent.Description))} " +
+                              $"roles={agents.Count(agent => !string.IsNullOrEmpty(agent.Role))} " +
+                              $"tags={agents.Count(agent => agent.Tags.Count > 0)} " +
+                              $"uuids={agents.Count(agent => !string.IsNullOrEmpty(agent.Uuid))} " +
+                              $"effectOnlyAgents={agents.Count(agent => agent.HasNoModelRoots)}");
+            foreach (var agent in agents)
+            {
+                Console.WriteLine($"AGENT {agent.Codename}|{agent.Name}|{agent.RoleName}|" +
+                                  $"abilities={string.Join(",", agent.Abilities.Select(a => a.Key + ":" + a.Name))}|" +
+                                  $"starting={agent.StartingEquippables.Count}|modelRoots={agent.ModelRoots}|" +
+                                  $"effectOnlyRoots={agent.EffectOnlyRoots}|tags={string.Join(",", agent.Tags)}");
+            }
+            return agents.Count == 30 ? 0 : 1;
         }
 
         if (args.Contains("metaindex"))
@@ -3156,6 +3193,14 @@ internal static class Program
         var abilityFilter = AnimationFilterOption.Parse("ability|Characters/Wushu/S0/Ability_E/|Jett Tailwind");
         Check("ability filter fp/tp/ab", abilityFilter is { } af &&
             af.Prefixes.Contains("FP_") && af.Prefixes.Contains("TP_") && af.Prefixes.Contains("AB_"));
+        Check("agent slot Ability1 -> Q", AgentCatalog.SlotKey("Ability1") == "Q");
+        Check("agent slot Grenade -> C", AgentCatalog.SlotKey("Grenade") == "C");
+        Check("agent slot Passive -> P", AgentCatalog.SlotKey("Passive") == "P");
+        Check("ability uid class wins alias",
+            AgentCatalog.UiDataAssetName("UIData_Breach_4_FusionBlast_C", "UIData_Breach_Q_Flash_C_0") ==
+            "UIData_Breach_4_FusionBlast");
+        Check("ability uid alias fallback",
+            AgentCatalog.UiDataAssetName("", "UIData_Breach_Q_Flash_C_0") == "UIData_Breach_Q_Flash");
 
         var manifest = new ExportManifest
         {

@@ -34,9 +34,14 @@ public sealed class AbilityCatalog
         public bool HasModel;
         public int MapSlots;
         public int VariantMapSlots;
+        public int RowSlots;
+        public int RawRowSlots;
+        public int TargetSlots;
+        public int VariantTargetSlots;
         public int AnimationCount;
         public Dictionary<string, int> MapCounts = new(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> MapSlotKeys = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> MapSlotTargets = new(StringComparer.OrdinalIgnoreCase);
         public List<string> PrimaryPaths = new();
         public List<string> AnimationPaths = new();
     }
@@ -66,6 +71,7 @@ public sealed class AbilityCatalog
                 var eqCdo = equippable?.ClassDefaultObject.Load();
                 var maps = eqCdo == null ? new Dictionary<string, int>() : MapCounts(eqCdo, "CharacterAnims");
                 var mapKeys = eqCdo == null ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : MapSlotKeysOf(eqCdo, "CharacterAnims");
+                var mapTargets = eqCdo == null ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : MapSlotTargetsOf(eqCdo, "CharacterAnims");
                 var modelFiles = provider.Files.Keys.Count(path =>
                     path.StartsWith("ShooterGame/Content/" + rootPath["/Game/".Length..] + "/", StringComparison.OrdinalIgnoreCase) &&
                     (path.EndsWith("Skelmesh.uasset", StringComparison.OrdinalIgnoreCase) ||
@@ -97,6 +103,7 @@ public sealed class AbilityCatalog
                     MapSlots = mapKeys.Count,
                     MapCounts = maps,
                     MapSlotKeys = mapKeys,
+                    MapSlotTargets = mapTargets,
                     PrimaryPaths = new List<string> { objectPath },
                     AnimationCount = anims.Count,
                     AnimationPaths = anims,
@@ -123,6 +130,8 @@ public sealed class AbilityCatalog
                 best.PrimaryPaths = ordered.Select(record => record.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 best.ModelFiles = ordered.Max(record => record.ModelFiles);
                 best.HasModel = best.ModelFiles > 0;
+                var unionTargets = ordered.SelectMany(record => record.MapSlotTargets)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var unionSlots = ordered.SelectMany(record => record.MapSlotKeys)
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
                 // Match the audit's root-deduplicated count: the first source row represents the root; variants are
@@ -131,6 +140,11 @@ public sealed class AbilityCatalog
                 best.MapSlots = representative.MapSlotKeys.Count;
                 best.MapCounts = representative.MapCounts;
                 best.VariantMapSlots = unionSlots.Count;
+                best.RowSlots = ordered.Sum(record => record.MapSlotKeys.Count);
+                best.RawRowSlots = ordered.Sum(record => record.MapCounts.Values.Sum());
+                best.TargetSlots = representative.MapSlotTargets.Count;
+                best.VariantTargetSlots = unionTargets.Count;
+                best.MapSlotTargets = unionTargets;
                 best.AnimationCount = ordered.Max(record => record.AnimationCount);
                 best.AnimationPaths = ordered.SelectMany(record => record.AnimationPaths)
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -302,6 +316,28 @@ public sealed class AbilityCatalog
                     if (dot >= 0) slot = slot[(dot + 1)..];
                     slot = slot.Trim('\'');
                     if (slot.Length > 0) result.Add(property.Name.Text + "|" + slot);
+                }
+            }
+        }
+        catch (Exception) { }
+        return result;
+    }
+
+    private static HashSet<string> MapSlotTargetsOf(UObject obj, string prefix)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var property in obj.Properties)
+            {
+                if (!property.Name.Text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                if (property.Tag?.GenericValue is not UScriptMap map) continue;
+                foreach (var (_, mapValue) in map.Properties)
+                {
+                    var path = RefPath(mapValue?.GenericValue);
+                    if (string.IsNullOrEmpty(path) || path == "None" ||
+                        path.EndsWith("FP_NullAdd.FP_NullAdd", StringComparison.OrdinalIgnoreCase)) continue;
+                    result.Add(path);
                 }
             }
         }

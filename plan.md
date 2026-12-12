@@ -210,7 +210,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | FND-04 | done | 0 |
 | FND-05 | done | 0 |
 | R-19 / CAT-02 | active | 1 |
-| CAT-01 | todo | 1 |
+| CAT-01 | done | 1 |
 | R-21 / CAT-04 | done | 1 |
 | CAT-03 | todo | 1 |
 | R-24 | todo | 1 |
@@ -343,10 +343,12 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
 - **Deps:** R-23, REL-04.
 - **Evidence 2026-12-12:** new `AbilityCatalog.Build` reads every `AbilityPrimaryAsset_*`, groups by root and exposes
   UIData name/description/icon, slot, model count/status, map slots and animation paths. `GoldExport.exe
-  abilitycatalog` reports **130 roots / 178 objects / 61 model / 69 effect-only / 130 named / 130 described / 109
-  with maps**. `MainViewModel` now builds one row per root, carries every model item for multi-part export, and adds
-  metadata-only rows for effect-only roots; `AbilityItem.MakeRoot` exposes the root counts in Details. CAT-02 remains
-  active until the UI is exercised with a real app session and effect-only export behavior is validated.
+  abilitycatalog` reports **130 roots / 178 objects / 61 model / 69 effect-only / 130 named / 130 described /
+  110 with maps**, **2,090 root-deduped slots** (2,119 raw rows, 2,069 representative), **1,635 distinct target
+  paths** and 9,325 animation assets. The doc-30 snapshot's 2,098 slots differs by 8 on the live build; every other
+  count matches. `MainViewModel` now builds one row per root, carries every model item for multi-part export, and
+  adds metadata-only rows for effect-only roots; `AbilityItem.MakeRoot` exposes the root counts in Details. CAT-02
+  remains active until DataTables/VFX/audio breadth is shown and the UI is exercised in a real session.
 
 #### CAT-01 — Agent ability roster and metadata
 
@@ -355,6 +357,12 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
 - **Evidence:** docs 22, 30, 33; F-17/F-21.
 - **Acceptance:** 30/30 agents; 20×4 + 10×5 ability rows; 8 agents with 0 model roots show “effects only”.
 - **Tests:** per-agent table (doc 33) matches; missing model diagnosed.
+- **Evidence 2026-12-12:** new `AgentCatalog` reads `CharacterDataAsset -> UIData` and `Character PC`:
+  `AGENTCATALOG agents=30 abilities=130 with4=20 with5=10 other=0 starting6=20 starting7=9 starting8=1
+  named=30 described=30 roles=30 tags=11 uuids=30 effectOnlyAgents=8`. Ability UIData is resolved by the loaded
+  class name because subobject aliases are reused (Breach Grenade -> `UIData_Breach_4_FusionBlast`), with the
+  subobject suffix as fallback. The Agents tab shows description, tags, UUID, playable/FXC/performance metadata and
+  the `Q/E/C/X/P` roster; effect-only rows are joined from the Abilities catalog after it loads. `selftest` **29/29**.
 
 #### R-21 / CAT-04 — Melee family and slots
 

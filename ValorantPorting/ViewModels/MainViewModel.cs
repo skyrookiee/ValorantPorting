@@ -49,11 +49,29 @@ public partial class MainViewModel : ObservableObject
     public Visibility SourceMetadataVisibility =>
         string.IsNullOrEmpty(SourceMetadata) ? Visibility.Collapsed : Visibility.Visible;
 
+    // Agents tab: the source UIData.Abilities roster for the selected agent. Model status is joined from the Abilities
+    // catalog when it loads, so effect-only slots are labeled instead of missing.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AgentRosterVisibility))]
+    private ObservableCollection<AgentAbilityRow> agentRoster = new();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AgentRosterVisibility))]
+    private string agentRosterSummary = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AgentRosterVisibility))]
+    private string agentDescription = "";
+    public Visibility AgentRosterVisibility => AgentRoster.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    private AgentCatalog.AgentEntry? agentRosterSource;
+
     partial void OnCurrentAssetChanged(IExportableAsset? value)
     {
         RelationshipSummary = "";
         RelationshipDetails = "";
         SourceMetadata = "";
+        agentRosterSource = null;
+        AgentRoster = new ObservableCollection<AgentAbilityRow>();
+        AgentRosterSummary = "";
+        AgentDescription = "";
         if (value is not AssetSelectorItem tile) return;
 
         static string? ShortAssetName(CUE4Parse.UE4.Objects.UObject.FSoftObjectPath path)
@@ -106,6 +124,16 @@ public partial class MainViewModel : ObservableObject
                 if (!string.IsNullOrEmpty(developer)) parts.Add("Codename " + developer);
                 if (!string.IsNullOrEmpty(shipping) && !shipping.Equals(developer, StringComparison.OrdinalIgnoreCase))
                     parts.Add("Shipping " + shipping);
+                try
+                {
+                    var playable = main.GetOrDefault<bool>("bIsPlayableCharacter");
+                    parts.Add(playable ? "Playable" : "Not playable");
+                    var fxc = ShortAssetName(main.GetOrDefault<CUE4Parse.UE4.Objects.UObject.FSoftObjectPath>("CharacterSelectFXC"));
+                    if (!string.IsNullOrEmpty(fxc)) parts.Add("Select FXC " + fxc);
+                    var performance = ShortAssetName(main.GetOrDefault<CUE4Parse.UE4.Objects.UObject.FSoftObjectPath>("IntendedCharacterPerformance"));
+                    if (!string.IsNullOrEmpty(performance)) parts.Add("Performance " + performance);
+                }
+                catch (Exception) { }
                 SourceMetadata = string.Join("  |  ", parts);
             }
             else
@@ -128,6 +156,20 @@ public partial class MainViewModel : ObservableObject
         if (provider == null) return;
         var type = CurrentAssetType;
         var path = tile.PackagePath;
+        if (type == EAssetType.Character)
+        {
+            _ = Task.Run(() =>
+            {
+                var agent = AgentCatalog.BuildOne(provider, path);
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    if (!ReferenceEquals(currentAsset, tile)) return;
+                    agentRosterSource = agent;
+                    RefreshAgentRoster();
+                    LoadAbilities(); // model status for the roster; idempotent
+                });
+            });
+        }
         _ = Task.Run(() =>
         {
             var result = type == EAssetType.Character
@@ -140,6 +182,44 @@ public partial class MainViewModel : ObservableObject
                 RelationshipDetails = result?.Details ?? "";
             });
         });
+    }
+
+    // Rebuilds the agent roster rows from the source UIData entries. Effect-only is known only after the Abilities
+    // catalog has loaded; before that the roster is shown without a model-status badge.
+    private void RefreshAgentRoster()
+    {
+        if (agentRosterSource is not { } agent)
+        {
+            AgentRoster = new ObservableCollection<AgentAbilityRow>();
+            AgentRosterSummary = "";
+            AgentDescription = "";
+            return;
+        }
+        AgentDescription = agent.Description;
+        var abilitiesLoaded = Abilities.Count > 0;
+        var rows = agent.Abilities.Select(ability =>
+        {
+            var model = abilitiesLoaded
+                ? Abilities.FirstOrDefault(item =>
+                    item.Codename.Equals(agent.Codename, StringComparison.OrdinalIgnoreCase) &&
+                    item.Key.Equals(ability.Key, StringComparison.OrdinalIgnoreCase))
+                : null;
+            return new AgentAbilityRow
+            {
+                Slot = ability.Slot,
+                Key = ability.Key,
+                Name = ability.Name,
+                Description = ability.Description,
+                EffectOnly = abilitiesLoaded && model == null || model is { IsMetadataOnly: true },
+            };
+        }).ToList();
+        AgentRoster = new ObservableCollection<AgentAbilityRow>(rows);
+        var effectOnly = rows.Count(row => row.EffectOnly);
+        var parts = new List<string> { $"{rows.Count} abilities" };
+        if (abilitiesLoaded) parts.Add($"{effectOnly} effects only");
+        if (agent.Tags.Count > 0) parts.Add(string.Join(", ", agent.Tags));
+        if (!string.IsNullOrEmpty(agent.Uuid)) parts.Add(agent.Uuid);
+        AgentRosterSummary = string.Join("  ·  ", parts);
     }
 
     public EAssetType CurrentAssetType;
@@ -448,6 +528,7 @@ public partial class MainViewModel : ObservableObject
         Application.Current.Dispatcher.Invoke(() =>
         {
             Abilities = new ObservableCollection<AbilityItem>(rows);
+            RefreshAgentRoster();
             AbilitiesLoaded?.Invoke();
             abilitiesReady.TrySetResult();
             AppLog.Information($"Ability list loaded: {rows.Count} roots " +

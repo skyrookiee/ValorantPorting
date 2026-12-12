@@ -1107,6 +1107,21 @@
                                     <TextBlock Text="{Binding SourceMetadata}" FontSize="10" Opacity="0.45"
                                                TextWrapping="Wrap" ToolTip="Recoverable source metadata"
                                                Visibility="{Binding SourceMetadataVisibility}" />
+                                    <StackPanel Margin="0 4 0 0" Visibility="{Binding AgentRosterVisibility}">
+                                        <TextBlock Text="{Binding AgentRosterSummary}" FontSize="10" Opacity="0.55"
+                                                   TextWrapping="Wrap" ToolTip="UIData.Abilities roster from the agent asset" />
+                                        <TextBlock Text="{Binding AgentDescription}" FontSize="10" Opacity="0.45"
+                                                   TextWrapping="Wrap" MaxHeight="48" TextTrimming="CharacterEllipsis"
+                                                   Margin="0 2 0 2" />
+                                        <ItemsControl ItemsSource="{Binding AgentRoster}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding Label}" FontSize="11" Margin="0 1 0 0"
+                                                               ToolTip="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                             <Separator Grid.Row="1" Style="{StaticResource NamedSeparator}" Tag="STYLES" />

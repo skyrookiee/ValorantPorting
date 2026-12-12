@@ -560,3 +560,41 @@ SELFTEST passed=24 failed=0
 Cache sizes: `metadata-index.json` 9,336,101 bytes; `metadata-index.json.packages.gz` 9,417,226 bytes.
 
 Gate 0 tasks R-01, R-02, R-16, FND-04 and FND-05 are done.
+
+## Phase 1 — AgentCatalog (CAT-01)
+
+Added `ValorantPorting/Export/AgentCatalog.cs`:
+
+- Reads `CharacterDataAsset -> UIData` and `Character PC -> StartingEquippableClasses`.
+- `UIData.Abilities` is a `TMap<ECharacterAbilitySlot, UIData*>`: 130 entries, 20 agents with 4 and 10 with 5.
+- Values are subobjects; resolution uses the loaded class name because aliases are reused (Breach Grenade alias
+  `UIData_Breach_Q_Flash_C_0` -> class `UIData_Breach_4_FusionBlast_C`). The subobject suffix is only a fallback.
+- Reads description, tags, thumbnail/portrait/background/select-FXC/performance paths, UUID and playable flags.
+- Joins the 130 ability roots to label 8 agents with zero model roots as effects-only.
+
+Harness evidence:
+
+```text
+AGENTCATALOG agents=30 abilities=130 with4=20 with5=10 other=0
+              starting6=20 starting7=9 starting8=1
+              named=30 described=30 roles=30 tags=11 uuids=30 effectOnlyAgents=8
+```
+
+The Agents tab now shows the description, tags/UUID summary, `Q/E/C/X/P` roster and effect-only labels.
+
+`selftest` **29/29** includes slot-key and UIData-alias resolution checks.
+
+### Ability slot reconciliation (CAT-02)
+
+Live `abilitycatalog` after filtering `None`/`FP_NullAdd` placeholders:
+
+```text
+roots=130 objects=178 modelRoots=61 effectOnly=69
+slots=2090 representativeSlots=2069 rowSlots=2090 rawRowSlots=2140
+targetPaths=1635 animations=9325 named=130 described=130 withMaps=110
+```
+
+Doc 30 recorded 2,098 root-deduplicated slots and 2,119 per-primary-asset rows. The live root union is 2,090
+(8-slot drift) and the audit JSON's raw row count is 2,119; per-row dedup gives 2,090. Top roots match doc 30
+(M-pulse 49, Suspension 46, Dimensional Drift 36, High Gear 35, Thrash 33). The remaining CAT-02 gap is
+DataTables/VFX/audio breadth, not the root/model split.
