@@ -66,7 +66,8 @@ public partial class AnimationFilterOption : ObservableObject
         if (parts[0] == "weapon")
         {
             var isMelee = parts[1].Contains("/Melee", StringComparison.OrdinalIgnoreCase);
-            return (parts[1], isMelee ? ["EQ_", "GN_"] : ["GN_", "GNTP_"], false); // GN_: 1st person, GNTP_: 3rd person
+            // Melee uses FP_/TP_ body clips and EQ_/EQTP_ held-item clips; the gun-only GN_ is not the whole set.
+            return (parts[1], isMelee ? ["FP_", "TP_", "EQ_", "EQTP_", "GN_"] : ["GN_", "GNTP_"], false);
         }
 
         return null;

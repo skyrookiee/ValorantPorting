@@ -3157,6 +3157,9 @@ internal static class Program
 
         var unsafeName = ExportManifest.SafeName("A/B:C*D?E");
         Check("safe file name", unsafeName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0);
+        var meleeFilter = AnimationFilterOption.Parse("weapon|Equippables/Melee/|Knife");
+        Check("melee filter fp/tp/eq", meleeFilter is { } mf &&
+            mf.Prefixes.Contains("FP_") && mf.Prefixes.Contains("TP_") && mf.Prefixes.Contains("EQ_"));
 
         var manifest = new ExportManifest
         {

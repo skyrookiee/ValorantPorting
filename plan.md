@@ -211,7 +211,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | FND-05 | done | 0 |
 | R-19 / CAT-02 | active | 1 |
 | CAT-01 | todo | 1 |
-| R-21 / CAT-04 | todo | 1 |
+| R-21 / CAT-04 | done | 1 |
 | CAT-03 | todo | 1 |
 | R-24 | todo | 1 |
 | R-22 / CAT-05 | todo | 1 |
@@ -348,6 +348,10 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 - **Evidence:** docs 23, 30; F-23.
 - **Acceptance:** 180/180 skins, 29 slots each; melee animation filter shows FP/TP/EQ.
 - **Tests:** all-skin slot audit; representative export; no family exclusion.
+- **Evidence 2026-12-12:** `AssetCatalog.WeaponFamilies` now returns a `Melee/Melee` family containing all 180 skins;
+  `tabaudit` reports **21 families** (20 guns + melee). `AnimationFilterOption` melee prefix set is
+  `FP_/TP_/EQ_/EQTP_/GN_`, so melee body and held-item clips are both visible. `selftest` **16/16** includes the
+  melee-filter assertion. Melee scene reconstruction was already validated (5 armatures / 1 Action).
 
 #### CAT-03 — Weapon detail model
 

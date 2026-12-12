@@ -477,3 +477,12 @@ with the per-slot counts recorded separately.)
 
 `AbilityItem` root fields expose primary-object count, explicit/variant slots, catalog clips, model status and UIData
 description. `ExportAbilityData` merges all `ModelItems`; metadata-only rows warn instead of failing.
+
+### Melee family/filter (CAT-04/R-21)
+
+- `AssetCatalog.WeaponFamilies` now emits one `Melee/Melee` family containing all 180 melee skins instead of dropping
+  paths without a `Guns` segment.
+- `AnimationFilterOption.Parse` for melee now accepts `FP_`, `TP_`, `EQ_`, `EQTP_`, `GN_`, so body and held-item clips
+  are both scoped to the selected melee skin.
+- `tabaudit`: **Weapon Families 21** (20 guns + melee), Animations class index 21,886.
+- `selftest` **16/16** includes the melee-filter assertion.

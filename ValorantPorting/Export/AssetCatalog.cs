@@ -86,12 +86,21 @@ public static class AssetCatalog
     }
 
     // Equippables/Guns/<category>/<gun>/... -> one group per base weapon, every skin in it.
+    // Melee uses Equippables/Melee/<skin>/... but belongs to one Knife family; the UI/API still exposes it as a
+    // first-class weapon, so the audit must not silently drop it.
     public static List<WeaponFamily> WeaponFamilies(IEnumerable<FAssetData> registry)
     {
         var byFamily = new Dictionary<string, (string Category, string Gun, List<string> Skins)>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in WeaponSkins(registry))
         {
             var segments = path.Split('/');
+            if (segments.Any(s => s.Equals("Melee", StringComparison.OrdinalIgnoreCase)))
+            {
+                const string meleeKey = "Melee/Melee";
+                if (!byFamily.TryGetValue(meleeKey, out var melee)) byFamily[meleeKey] = melee = ("Melee", "Melee", new List<string>());
+                melee.Skins.Add(path);
+                continue;
+            }
             var gunIndex = Array.FindIndex(segments, s => s.Equals("Guns", StringComparison.OrdinalIgnoreCase));
             if (gunIndex < 0 || segments.Length <= gunIndex + 2) continue;
             var category = segments[gunIndex + 1];
