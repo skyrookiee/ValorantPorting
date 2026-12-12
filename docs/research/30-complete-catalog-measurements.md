@@ -92,6 +92,11 @@ R-19/R-23.
 The 178 primary assets vs 169 classes means some classes have multiple placements/objects. The 130 roots are the
 meaningful UI grouping; 69 of them have no conventional mesh.
 
+The 2,098 slot row is the **first primary row per root** projection (what this snapshot recorded), and it includes
+29 source `None`/`FP_NullAdd` placeholder entries. The non-placeholder union across all primary rows is **2,090**;
+the raw per-primary-asset sum is **2,119**. The live `abilityslotaudit` reproduces all three from the same source
+and the deepprobe snapshot gives identical numbers; see `docs/research/14-research-log.md` (CAT-02).
+
 ### Slot distribution
 
 | Slots | Roots |

@@ -767,7 +767,10 @@ labels and no false parity.
   `VP_EVENT_MARKERS_OK 6`, `VP_SOCKET_EMPTY_OK`, `ALL BLENDER SCENE TESTS PASSED`, `VP_SAVE_BLEND_OK 1 0.08`.
   Fixture-backed suites also pass on 5.2.5: action sets `VP_ACTION_SETS_OK 3 8`, persistence
   `VP_ACTION_PERSISTENCE_OK 3`, animset `VP_ANIMSET_OK 8`, FP/TP guns `VP_FPTP_OK 2 9`, animation fidelity
-  `VP_ANIM_FIDELITY_OK 3 3`, incremental `VP_INCREMENTAL_OK 1`, scene reuse `VP_SCENE_REUSE_OK 5`. R-06 done.
+  `VP_ANIM_FIDELITY_OK 3 3`, incremental `VP_INCREMENTAL_OK 1`, scene reuse `VP_SCENE_REUSE_OK 5`.
+  **Green hosted runs:** Blender regression [49035463889](https://github.com/skyrookiee/ValorantPorting/actions/runs/49035463889)
+  on HEAD `35c2224` (54 s); push CI [49035457324](https://github.com/skyrookiee/ValorantPorting/actions/runs/49035457324)
+  success (Blender + build + selftest + advisory). R-06 done.
 - **Superseded blocker 2026-12-12:** the earlier plan required a self-hosted Windows runner. The hosted workflow
   above removes that infrastructure dependency; no runner registration is needed.
 
@@ -1025,7 +1028,8 @@ FUT-03 pass; no Unreal/gameplay implementation was added.
   22,823 path catalog / 22,927 union / 104 outside the path scan / 0 failed**.
 - Blender 5.2.5: self-contained suite (`security`, `receipts`, `markers`, `sockets`, scene animation, save-copy) and
   fixture suites (`actionsets 3/8`, `persistence 3`, `animset 8`, `FPTP 2/9`, `fidelity 3/3`, `incremental 1`,
-  `reuse 5`) pass; generic PSK import **20,021 vertices / 25,469 polygons / 139 bones**.
+  `reuse 5`) pass; generic PSK import **20,021 vertices / 25,469 polygons / 139 bones**. Hosted run
+  [49035463889](https://github.com/skyrookiee/ValorantPorting/actions/runs/49035463889) green on `35c2224`.
 - `fidelityaudit`: **2/2 source meshes** (Wushu TP LOD0 14,627/64,551/4 sections/2 UV; AK Hellfire LOD0
   8,854/39,090/1/1).
 - Dependency advisory check: **no vulnerable packages** for the app or vendored conversion.
