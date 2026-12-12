@@ -17,6 +17,10 @@ namespace ValorantPorting.Services;
 
 public class BlenderService : SocketServiceBase
 {
+    public static string SessionToken { get; } = Guid.NewGuid().ToString("N");
+    public static string SessionTokenFile { get; } =
+        Path.Combine(Path.GetTempPath(), "ValorantPorting", "session.token");
+    private const long MaxMessageFile = 64L * 1024 * 1024;
     public sealed record Receipt(string MessageId, string Status, string Detail, DateTime At);
     public static event Action<Receipt>? ReceiptReceived;
     public static Receipt? LastReceipt { get; private set; }
@@ -25,7 +29,7 @@ public class BlenderService : SocketServiceBase
     public static int TimeoutCount { get; private set; }
     public static string? LastMessageId { get; private set; }
 
-    private sealed record Pending(string Kind, DateTime Sent);
+    private sealed record Pending(string Kind, DateTime Sent, string? FilePath = null);
     private static readonly ConcurrentDictionary<string, Pending> PendingReceipts = new();
 
     private static readonly UdpClient Client = new();
@@ -33,6 +37,42 @@ public class BlenderService : SocketServiceBase
     static BlenderService()
     {
         Client.Connect("localhost", Globals.BLENDER_PORT);
+        try
+        {
+            var folder = Path.GetDirectoryName(SessionTokenFile)!;
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(SessionTokenFile, SessionToken, new UTF8Encoding(false));
+            CleanupTempFiles(TimeSpan.FromDays(1));
+        }
+        catch (Exception)
+        {
+            // A read-only temp directory must not block sending.
+        }
+    }
+
+    // SEC-04: delete stale large-message files and temp files after ack/timeout. Returns the removed count.
+    public static int CleanupTempFiles(TimeSpan maxAge)
+    {
+        var removed = 0;
+        try
+        {
+            var folder = Path.GetDirectoryName(SessionTokenFile)!;
+            if (!Directory.Exists(folder)) return 0;
+            foreach (var file in Directory.EnumerateFiles(folder, "message-*"))
+            {
+                try
+                {
+                    if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > maxAge)
+                    {
+                        File.Delete(file);
+                        removed++;
+                    }
+                }
+                catch (Exception) { }
+            }
+        }
+        catch (Exception) { }
+        return removed;
     }
 
     public static void Send(ExportData data, BlenderExportSettings settings) => SendMessage(JsonConvert.SerializeObject(ExportMessage(data, settings)));
@@ -155,6 +195,7 @@ public class BlenderService : SocketServiceBase
         {
             var envelope = JObject.Parse(message);
             envelope["MessageId"] = messageId;
+            envelope["SessionToken"] = SessionToken;
             kind = envelope["Data"]?["Type"]?.ToString() ?? kind;
             message = envelope.ToString(Formatting.None);
         }
@@ -162,7 +203,7 @@ public class BlenderService : SocketServiceBase
         {
             // A malformed local message still goes out; the add-on reports the parse failure.
         }
-        PendingReceipts[messageId] = new Pending(kind, DateTime.Now);
+        string? messageFile = null;
         if (DateTime.Now - BlenderSelectionListener.LastHeard > TimeSpan.FromSeconds(10))
         {
             AppLog.Warning("No sign of the Blender add-on: is Blender open with the Valorant Porting add-on enabled? " +
@@ -181,10 +222,18 @@ public class BlenderService : SocketServiceBase
                 Directory.CreateDirectory(folder);
                 var file = Path.Combine(folder, $"message-{Guid.NewGuid():N}.json");
                 File.WriteAllText(file, message, new UTF8Encoding(false));
+                if (new FileInfo(file).Length > MaxMessageFile)
+                {
+                    File.Delete(file);
+                    RecordReceipt(new Receipt(messageId, "failed", "message file exceeds 64 MB", DateTime.Now));
+                    return;
+                }
+                messageFile = file;
                 message = JsonConvert.SerializeObject(new
                 {
                     MessageFile = file.Replace("\\", "/"),
                     MessageId = messageId,
+                    SessionToken = SessionToken,
                     Kind = kind,
                 });
             }
@@ -193,6 +242,7 @@ public class BlenderService : SocketServiceBase
                 AppLog.Warning($"Could not write the export for Blender to a file ({e.Message}); sending it directly.");
             }
         }
+        PendingReceipts[messageId] = new Pending(kind, DateTime.Now, messageFile);
 
         var messageBytes = Encoding.ASCII.GetBytes(message);
         SendSpliced(Client, messageBytes, Globals.BUFFER_SIZE);
@@ -201,6 +251,7 @@ public class BlenderService : SocketServiceBase
         _ = Task.Delay(TimeSpan.FromSeconds(30)).ContinueWith(_ =>
         {
             if (!PendingReceipts.TryRemove(messageId, out var pending)) return;
+            DeleteMessageFile(pending.FilePath);
             RecordReceipt(new Receipt(messageId, "timeout",
                 $"{pending.Kind}: no receipt from Blender after 30 s", DateTime.Now));
         });
@@ -213,13 +264,22 @@ public class BlenderService : SocketServiceBase
         {
             var receipt = JsonConvert.DeserializeObject<Receipt>(json);
             if (receipt == null || string.IsNullOrEmpty(receipt.MessageId)) return;
-            PendingReceipts.TryRemove(receipt.MessageId, out _);
+            if (PendingReceipts.TryRemove(receipt.MessageId, out var pending)) DeleteMessageFile(pending.FilePath);
             RecordReceipt(receipt with { At = DateTime.Now });
         }
         catch (Exception)
         {
             // Malformed receipt packets are ignored like other listener noise.
         }
+    }
+
+    private static void DeleteMessageFile(string? path)
+    {
+        try
+        {
+            if (!string.IsNullOrEmpty(path) && File.Exists(path)) File.Delete(path);
+        }
+        catch (Exception) { }
     }
 
     private static void RecordReceipt(Receipt receipt)

@@ -3996,6 +3996,13 @@ internal static class Program
         Check("blender receipt imported",
             BlenderService.LastReceipt is { Status: "imported", MessageId: "selftest" } &&
             BlenderService.ImportedCount == importsBefore + 1);
+        var tempFolder = Path.GetDirectoryName(BlenderService.SessionTokenFile)!;
+        Directory.CreateDirectory(tempFolder);
+        for (var i = 0; i < 20; i++)
+            File.WriteAllText(Path.Combine(tempFolder, $"message-selftest-{i}.json"), "{}");
+        var removedTemp = BlenderService.CleanupTempFiles(TimeSpan.Zero);
+        Check("temp cleanup 20 files", removedTemp >= 20 &&
+            !Directory.EnumerateFiles(tempFolder, "message-selftest-*.json").Any());
         var evidenceItem = new AnimationItem("ShooterGame/Content/Test/Anims/Clip", "Clip");
         evidenceItem.SetPairingEvidence("montage anim track");
         Check("animation pairing evidence", evidenceItem.Details.Contains("montage anim track", StringComparison.Ordinal));

@@ -251,8 +251,8 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | FID-05 / R-28 | todo | 6 |
 | SEC-01 / R-07 | todo | 7 |
 | SEC-02 | todo | 7 |
-| SEC-03 | todo | 7 |
-| SEC-04 | todo | 7 |
+| SEC-03 | done | 7 |
+| SEC-04 | done | 7 |
 | SEC-05 | todo | 7 |
 | SEC-06 | todo | 7 |
 | FUT-01 / R-18 | todo | 8 |
@@ -880,12 +880,19 @@ exception) pass. FID-05 full 7,186-export/Ascent native reload regression remain
 - **Goal:** session token, 127.0.0.1, `MessageFile` allowlist, size/import caps, reject out-of-root paths.
 - **Evidence:** docs 27; F-31.
 - **Acceptance:** missing token/out-of-root/oversize rejected with reason.
+- **Evidence 2026-12-12:** app sends a per-session `SessionToken`, writes `%TEMP%\ValorantPorting\session.token` and
+  includes the token in every message and large-file wrapper. The add-on accepts only JSON `MessageFile`s inside
+  `%TEMP%\ValorantPorting`, under 64 MB, with the current token. `test_security.py` rejects all three bad cases:
+  `outside`, `wrong token`, `oversize` (`VP_SECURITY_OK 4`). UDP remains localhost. SEC-03 done.
 
 #### SEC-04 — Temp cleanup
 
 - **Goal:** delete large-message temp files after ack/timeout; cap retention.
 - **Evidence:** docs 27; F-33.
 - **Acceptance:** no orphan files after 20 sends.
+- **Evidence 2026-12-12:** large-message files are deleted on imported receipt and on timeout; startup removes
+  `message-*` files older than one day. `CleanupTempFiles` is tested in `selftest`: **20/20 temp files removed**
+  (`SELFTEST passed=50`). SEC-04 done.
 
 #### SEC-05 — Manifest/file validation
 

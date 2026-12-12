@@ -8,6 +8,7 @@ import threading
 import re
 import traceback
 import time
+import tempfile
 import bpy
 import os
 import bpy.props
@@ -55,6 +56,39 @@ class Log:
         print(f"{Log.WARNING}[ERROR] {Log.RESET}{message}")
 
 
+MESSAGE_ROOT = os.path.realpath(os.path.join(tempfile.gettempdir(), "ValorantPorting"))
+SESSION_TOKEN_FILE = os.path.join(MESSAGE_ROOT, "session.token")
+MAX_MESSAGE_FILE = 64 * 1024 * 1024
+
+
+def read_session_token():
+    try:
+        with open(SESSION_TOKEN_FILE, encoding="utf-8") as file:
+            return file.read().strip()
+    except OSError:
+        return None
+
+
+def validate_message_file(path, token):
+    """SEC-03: only JSON files inside the app's temp folder, under 64 MB, with the current session token."""
+    try:
+        target = os.path.realpath(path)
+        if os.path.commonpath([MESSAGE_ROOT, target]) != MESSAGE_ROOT:
+            return "MessageFile is outside the temp allowlist"
+        if not target.lower().endswith(".json"):
+            return "MessageFile is not a JSON file"
+        if not os.path.isfile(target):
+            return "MessageFile does not exist"
+        if os.path.getsize(target) > MAX_MESSAGE_FILE:
+            return "MessageFile exceeds 64 MB"
+        expected = read_session_token()
+        if expected and token != expected:
+            return "message session token mismatch"
+        return None
+    except (OSError, ValueError) as e:
+        return f"MessageFile rejected: {e}"
+
+
 class Receiver(threading.Thread):
 
     def __init__(self, event):
@@ -88,15 +122,28 @@ class Receiver(threading.Thread):
                 if isinstance(message, dict) and message.get("MessageFile"):
                     # a big export, written to a file by the app (UDP loses pieces of big messages)
                     wrapper = message
+                    reason = validate_message_file(message["MessageFile"], message.get("SessionToken"))
+                    if reason:
+                        Log.error(reason + ": " + str(message.get("MessageFile")))
+                        send_receipt(message.get("MessageId"), "failed", reason)
+                        continue
                     path = message["MessageFile"]
                     with open(path, encoding='utf-8') as file:
                         message = json.load(file)
                     if isinstance(message, dict) and wrapper.get("MessageId"):
                         message.setdefault("MessageId", wrapper["MessageId"])
+                    if isinstance(message, dict) and wrapper.get("SessionToken"):
+                        message.setdefault("SessionToken", wrapper["SessionToken"])
                     try:
                         os.remove(path)
                     except OSError:
                         pass
+                expected_token = read_session_token()
+                if expected_token and isinstance(message, dict) and message.get("SessionToken") != expected_token:
+                    Log.error("Message rejected: missing or stale session token")
+                    send_receipt(message.get("MessageId") if isinstance(message, dict) else None,
+                                 "failed", "missing or stale session token")
+                    continue
                 self.messages.put(message)
                 self.event.set()
 

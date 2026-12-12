@@ -1118,3 +1118,21 @@ AUDIORELATIONS clip=FP_Core_AK_Hellfire_Reload_Montage sources=1 cues=8
 
 Eight AK reload cues (movement, mag out/in, charging-handle grab/back/forward, grab) are now traced in the Animations
 panel from the selected clip. Gate 3 closes with UI-01..UI-07.
+
+## Phase 7 — Socket/path safety and temp cleanup (SEC-03, SEC-04)
+
+- App generates a per-session token, writes `%TEMP%\ValorantPorting\session.token`, and includes the token in every
+  message and large-file wrapper.
+- Add-on validates `MessageFile`: real path under the temp allowlist, `.json`, ≤64 MB, current token. Bad files are
+  rejected with a failed receipt and reason.
+- Large-message files are deleted after receipt and after the 30 s timeout; startup removes stale files older than
+  one day. `CleanupTempFiles` is covered by selftest.
+
+```text
+VP_SECURITY valid ok= True reason= None
+VP_SECURITY outside ok= True reason= MessageFile is outside the temp allowlist
+VP_SECURITY wrong token ok= True reason= message session token mismatch
+VP_SECURITY oversize ok= True reason= MessageFile exceeds 64 MB
+VP_SECURITY_OK 4
+SELFTEST passed=50 failed=0
+```
