@@ -2996,6 +2996,39 @@ internal static class Program
             return list.Count > 0 ? 0 : 1;
         }
 
+        if (args.Contains("fidelityaudit"))
+        {
+            var cases = new[]
+            {
+                (Path: "/Game/Characters/Wushu/S0/3P/Models/TP_Wushu_S0_Skelmesh.TP_Wushu_S0_Skelmesh",
+                 Label: "Wushu TP LOD0", Vertices: 14627, Indices: 64551, Sections: 4, Texcoords: 2),
+                (Path: "/Game/Equippables/Guns/Rifles/AK/Hellfire/Models/GN_AK_Hellfire_Skelmesh.GN_AK_Hellfire_Skelmesh",
+                 Label: "AK Hellfire LOD0", Vertices: 8854, Indices: 39090, Sections: 1, Texcoords: 1),
+            };
+            var failed = 0;
+            foreach (var item in cases)
+            {
+                var mesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMesh>(item.Path);
+                if (mesh?.LODModels is not { Length: > 0 } lods)
+                {
+                    Console.WriteLine("FIDELITY_MISSING " + item.Label + " " + item.Path);
+                    failed++;
+                    continue;
+                }
+                var lod = lods[0];
+                var ok = lod.NumVertices == item.Vertices && (lod.Indices?.Buffer?.Length ?? 0) == item.Indices &&
+                         (lod.Sections?.Length ?? 0) == item.Sections && lod.NumTexCoords == item.Texcoords;
+                var skeleton = mesh.Skeleton?.Load() as CUE4Parse.UE4.Assets.Exports.Animation.USkeleton;
+                Console.WriteLine($"FIDELITY {item.Label} lod0Vertices={lod.NumVertices} lod0Indices={lod.Indices?.Buffer?.Length ?? 0} " +
+                                  $"sections={lod.Sections?.Length ?? 0} texcoords={lod.NumTexCoords} lods={lods.Length} " +
+                                  $"bones={skeleton?.BoneCount ?? 0} sockets={skeleton?.Sockets.Length ?? 0} " +
+                                  $"expected={item.Vertices}/{item.Indices}/{item.Sections}/{item.Texcoords} ok={ok}");
+                if (!ok) failed++;
+            }
+            Console.WriteLine($"FIDELITY_TOTAL cases={cases.Length} failed={failed}");
+            return failed == 0 ? 0 : 1;
+        }
+
         if (args.Contains("mapanimations"))
         {
             var terms = args.SkipWhile(a => a != "mapanimations").Skip(1).ToList();

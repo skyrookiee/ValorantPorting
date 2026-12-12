@@ -1002,3 +1002,25 @@ VP_ANIMSET_OK 1
 ```
 
 Gate 5 closes with the level tree, one animated prop Action and metadata-only baked-lighting classification.
+
+## Phase 6 — Structural fidelity fixtures (FID-01)
+
+`fidelityaudit`:
+
+```text
+FIDELITY Wushu TP LOD0      lod0Vertices=14627 lod0Indices=64551 sections=4 texcoords=2 lods=3 bones=294 sockets=1
+FIDELITY AK Hellfire LOD0   lod0Vertices=8854  lod0Indices=39090 sections=1 texcoords=1 lods=1 bones=34 sockets=7
+FIDELITY_TOTAL cases=2 failed=0
+```
+
+Blender PSK import of Wushu LOD0:
+
+```text
+VP_FIDELITY_MESH {'vertices': 14627, 'loops': 64551, 'polygons': 21517,
+                  'materials': 4, 'uv_layers': 2, 'bones': 124, 'groups': 96}
+VP_FIDELITY_MESH_OK 14627 64551 4 2 124
+```
+
+Vertex/loop/material/UV counts match exactly. The PSK armature retains the 124 weighted deform bones used by this LOD,
+not the full 294-bone source skeleton; this is recorded as a structural delta, not a 1:1 claim. Normal/weight/UV
+numerical deltas and texture pixels are still unmeasured.

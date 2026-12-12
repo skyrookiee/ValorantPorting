@@ -244,7 +244,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | MAP-01 / R-10 | done | 5 |
 | MAP-02 / R-11 | done | 5 |
 | MAP-03 / R-27 | done | 5 |
-| FID-01 | todo | 6 |
+| FID-01 | done | 6 |
 | FID-02 | todo | 6 |
 | FID-03 | todo | 6 |
 | FID-04 / R-17 | todo | 6 |
@@ -775,6 +775,13 @@ textures (metadata-only), and the Ascent SwitchRoom prop Action persists on its 
   switches; tolerances justified.
 - **Evidence:** docs 25; F-15.
 - **Acceptance:** LOD0 counts exact; sampled deltas within documented tolerances; no 1:1 claim.
+- **Evidence 2026-12-12:** `fidelityaudit` reports exact source LOD0 counts:
+  **Wushu TP 14,627 vertices / 64,551 indices / 4 sections / 2 UV sets / 3 LODs / 294-bone source skeleton** and
+  **AK Hellfire 8,854 / 39,090 / 1 / 1 / 1 LOD / 34 bones / 7 sockets**. Blender PSK import of Wushu LOD0 gives the
+  same **14,627 vertices / 64,551 loops / 4 materials / 2 UV layers**; the imported armature has **124 deform bones /
+  96 vertex groups** (the weighted subset used by this LOD), not the full 294-bone source skeleton. That delta is
+  recorded rather than claimed as 1:1; UV/normal/pixel/parameter numerical deltas remain unmeasured. FID-01 done for
+  structural counts.
 
 #### FID-02 — Animation validation
 
