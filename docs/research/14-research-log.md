@@ -904,3 +904,19 @@ SELFTEST passed=49 failed=0
 ```
 
 The UI no longer reports a plain "Sent": the shared inspector shows queued/imported/failed/timeout.
+
+## Phase 4 — Melee/buddy sets (BL-08)
+
+Melee scene: Tejo TP + Afterglow2 v3 + `FP_Core_Melee_AfterGlow2_Attack1_Montage` on the FP arms.
+
+```text
+VP_ANIMSET_STEPS 2
+VP_ANIMSET_ARMATURES 5 (melee + FP/TP agent + TP LODs)
+VP_ANIMSET_ACTIONS_BEFORE 2 [FP_Core_Melee_Butterfly_S0_Attack1, TP Core AK Idle (upper + lower)]
+VP_ANIMSET_ACTIONS_AFTER 2
+VP_ANIMSET_OK 2
+```
+
+The attack montage resolves to the melee attack clip and persists as an independent Action on the FP arms. The
+Afterglow buddy scene keeps its charm idle Action (1 Action after reopen) and carries `Collectible.IdleFx/FireFx`
+metadata from the explicit `CharmAttachment` fields. FXC remains metadata/proxy data, not a fake particle rebuild.

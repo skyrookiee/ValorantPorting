@@ -239,7 +239,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | BL-03 | todo | 4 |
 | BL-04 / R-26 | done | 4 |
 | BL-06 | todo | 4 |
-| BL-08 | todo | 4 |
+| BL-08 | done | 4 |
 | R-06 / BL-07 | todo | 4 |
 | MAP-01 / R-10 | todo | 5 |
 | MAP-02 / R-11 | todo | 5 |
@@ -691,6 +691,11 @@ sets over eight persistent Actions.
 - **Goal:** add melee Attack/Equip/Inspect and buddy idle/FXC from explicit maps; use the fresh melee/buddy scenes.
 - **Evidence:** docs 35; F-27.
 - **Acceptance:** melee attack Action + buddy idle/FXC; save/reopen.
+- **Evidence 2026-12-12:** melee scene (Tejo TP + Afterglow2 v3) with `FP_Core_Melee_AfterGlow2_Attack1_Montage`
+  applied to the FP arms produces **2 Actions** (`FP_Core_Melee_Butterfly_S0_Attack1`, TP idle), both fake-user and
+  persisted after save/reopen (`VP_ANIMSET_OK 2`). The Afterglow buddy scene produces its charm idle Action and its
+  scene data carries `Collectible.IdleFx/FireFx`; the reopened buddy .blend has **1 Action**
+  (`VP_ANIMSET_OK 1`). BL-08 done; FXC is source metadata/proxy data, not a faked particle rebuild.
 
 #### R-06 / BL-07 — Blender regression CI
 
