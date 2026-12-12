@@ -921,7 +921,9 @@ and FID-05 (7,186 exports / 0 failures; Ascent native 32 visual levels / 3,987 a
 - **Evidence:** docs 27.
 - **Acceptance:** structured error; strict/best-effort modes.
 
-**Gate 7:** security/reliability green.
+**Gate 7:** security/reliability green. **Partially closed 2026-12-12:** SEC-02 (required SHA-256 update digests),
+SEC-03 (session token/path allowlist/size cap), SEC-04 (temp cleanup) and SEC-05 (manifest file validation) pass.
+SEC-01 remains blocked on the ImageSharp license/advisory; SEC-06 parser fuzz/negative corpus is open.
 
 ---
 
