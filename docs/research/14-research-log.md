@@ -731,3 +731,24 @@ DISPLAYAUDIT nonEmpty=10690 resolved=10690 absent=1221 missing=0 kinds=19
 Doc 24's snapshot was 10,636 non-empty / 1,191 absent; the live build has 54 more non-empty refs and 30 more absent
 fields (game content drift). Every non-empty ref resolves and no path is broken. The audit uses the pak only (no API);
 the Maps tab now uses the pak catalog first and API names as optional localization.
+
+## Gate 1 closure (2026-12-12)
+
+All Phase 1 source catalogs load and expose counts:
+
+| Catalog | Live evidence |
+|---|---|
+| Agents | 30 rows / 130 UIData abilities / 20×4 + 10×5 / 8 effect-only agents |
+| Abilities | 130 roots / 178 objects / 61 model / 69 effect-only / 130 named+described / 2,090 root slots |
+| Weapons | 1,443 skins / 2,746 levels / 2,997 chromas / 556 bullet / 537 shell / 593 buddy / 1,599 effects |
+| Melee | 21 families incl. melee; 180 skins; filter FP/TP/EQ/EQTP/GN |
+| Attachments | 15 registry rows / 11,929 packages / 0 duplicates / 943 chroma overrides |
+| Buddies/Flexes | 929 buddies (241 anim / 43 idle FX / 31 fire FX); 24 flexes (8 maps / 39 slots / 282 anim) |
+| Finishers | 61 folders / 34 model / 27 effect-only / 65 model instances / 52 chromas |
+| Maps | 28 rows / 915 sublevels / 853 BuiltData / 585 ubulk / Ascent 43/40/25 |
+| Display metadata | 10,690/10,690 non-empty refs resolve; 1,221 absent fields labeled |
+
+Live-build deltas from the audit snapshots: ability root slots 2,090 vs 2,098; buddy animation/FX +3/+1/+1 and six
+distinct inspect FX; display refs +54 non-empty/+30 absent. No broken path or silently dropped row remains.
+
+`selftest` **42/42**; build 0 errors.

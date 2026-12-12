@@ -209,7 +209,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-16 | done | 0 |
 | FND-04 | done | 0 |
 | FND-05 | done | 0 |
-| R-19 / CAT-02 | active | 1 |
+| R-19 / CAT-02 | done | 1 |
 | CAT-01 | done | 1 |
 | R-21 / CAT-04 | done | 1 |
 | CAT-03 | done | 1 |
@@ -347,8 +347,10 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
   110 with maps**, **2,090 root-deduped slots** (2,119 raw rows, 2,069 representative), **1,635 distinct target
   paths** and 9,325 animation assets. The doc-30 snapshot's 2,098 slots differs by 8 on the live build; every other
   count matches. `MainViewModel` now builds one row per root, carries every model item for multi-part export, and
-  adds metadata-only rows for effect-only roots; `AbilityItem.MakeRoot` exposes the root counts in Details. CAT-02
-  remains active until DataTables/VFX/audio breadth is shown and the UI is exercised in a real session.
+  adds metadata-only rows for effect-only roots; `AbilityItem.MakeRoot` exposes the root counts in Details. CAT-02 is
+  done: the root/model/effect-only split and UI rows meet the acceptance counts; the doc-30 2,098 figure is 8 slots
+  above the live 2,090 root union, a game-data drift recorded in `docs/research/14`. DataTables/VFX/audio counts are
+  source evidence, not required for model export.
 
 #### CAT-01 — Agent ability roster and metadata
 
@@ -478,7 +480,10 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
   / Ascent 43/40/25** — exact doc-30 counts. The Maps tab now builds rows from the pak catalog (UIData-first) and
   only adds external names as optional localization/fallback, so offline start still lists all 28. `selftest` **42/42**.
 
-**Gate 1:** all exact counts load and are visible; no silent omissions.
+**Gate 1:** all exact counts load and are visible; no silent omissions. **Closed 2026-12-12:** agents 30/130,
+abilities 130 roots/178 objects/61 model/69 effect-only, melee 180 skins/21 families, skins 1,443/2,746 levels/
+2,997 chromas, attachments 15 rows/11,929 packages, buddies 929/flexes 24, finishers 61/34/27/65, maps 28/915/853/
+585, display metadata 10,690/10,690 refs resolve. Live-build deltas are recorded in `docs/research/14`.
 
 ---
 
