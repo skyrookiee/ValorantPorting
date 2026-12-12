@@ -14,8 +14,10 @@ public partial class FinisherItem : ObservableObject, ILibraryItem
     {
         Name = finisher.Name;
         Folder = finisher.Folder;
+        EffectOnly = modelCount == 0;
         Versions = [new Version("Base", finisher.FxcPath), ..finisher.Chromas.Select(c => new Version($"Chroma {c.Name}", c.FxcPath))];
-        Details = $"{modelCount} model{(modelCount == 1 ? "" : "s")}{(Versions.Count > 1 ? $"  ·  {Versions.Count - 1} chromas" : "")}  ·  {Folder}";
+        var modelText = EffectOnly ? "effects only" : $"{modelCount} model{(modelCount == 1 ? "" : "s")}";
+        Details = $"{modelText}{(Versions.Count > 1 ? $"  ·  {Versions.Count - 1} chromas" : "")}  ·  {Folder}";
         IsFavorite = UserLibrary.IsFavorite(LibraryId);
     }
 
@@ -30,7 +32,8 @@ public partial class FinisherItem : ObservableObject, ILibraryItem
 
     public string Name { get; }    // "Prime" (the skin line)
     public string Folder { get; }  // "Hypebeast" (its codename in the game files)
-    public string Details { get; } // "1 model · Hypebeast"
+    public bool EffectOnly { get; } // no mesh component in the source: particle/script-driven
+    public string Details { get; } // "1 model · Hypebeast" / "effects only · Hypebeast"
     public IReadOnlyList<Version> Versions { get; } // the base finisher, then its chromas' versions
 
     public bool Match(string filter)

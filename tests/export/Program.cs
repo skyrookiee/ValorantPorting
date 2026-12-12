@@ -2973,6 +2973,29 @@ internal static class Program
             return 0;
         }
 
+        if (args.Contains("finishercatalog"))
+        {
+            var list = FinisherExport.List(vm.Provider);
+            var modelRows = 0;
+            var effectOnly = 0;
+            var modelInstances = 0;
+            var chromas = 0;
+            foreach (var finisher in list)
+            {
+                var count = 0;
+                try { count = FinisherExport.Models(vm.Provider, finisher.FxcPath).Count; }
+                catch (Exception ex) { Console.WriteLine($"FINISHER_ERROR {finisher.Name} {ex.Message}"); }
+                if (count == 0) effectOnly++; else modelRows++;
+                modelInstances += count;
+                chromas += finisher.Chromas.Count;
+            }
+            Console.WriteLine($"FINISHERCATALOG folders={list.Count} modelRows={modelRows} effectOnly={effectOnly} " +
+                              $"modelInstances={modelInstances} chromas={chromas}");
+            foreach (var finisher in list)
+                Console.WriteLine($"FINISHER {finisher.Name}|{finisher.Folder}|chromas={finisher.Chromas.Count}|fxc={finisher.FxcPath}");
+            return list.Count > 0 ? 0 : 1;
+        }
+
         if (args.Contains("metaindex"))
         {
             var indexPath = Path.Combine(outDir, "metadata-index.json");

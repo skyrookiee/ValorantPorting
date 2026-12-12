@@ -216,7 +216,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-24 | done | 1 |
 | R-22 / CAT-05 | done | 1 |
 | R-25 / CAT-06 | done | 1 |
-| CAT-07 / R-12 | todo | 1 |
+| CAT-07 / R-12 | done | 1 |
 | R-23 / CAT-09 | todo | 1 |
 | R-09 | todo | 1 |
 | CAT-08 | todo | 1 |
@@ -439,6 +439,10 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
 - **Evidence:** docs 18, 21, 30; F-10.
 - **Acceptance:** no finisher folder silently absent; effect-only badge; no fake parity.
 - **Tests:** 61-row audit; one model + one effect-only fixture.
+- **Evidence 2026-12-12:** `finishercatalog` reports **61 folders / 34 model rows / 27 effect-only / 65 model
+  instances / 52 chromas** — exact doc-30 counts. `LoadFinishers` now adds every row (previously it dropped all
+  27 effect-only finishers); `FinisherItem.Details` says `effects only`, and export warns instead of sending an
+  empty scene. `selftest` **40/40**.
 
 #### R-23 / CAT-09 — Pak-native display metadata
 

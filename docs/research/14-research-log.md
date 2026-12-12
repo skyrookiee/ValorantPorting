@@ -681,3 +681,15 @@ Flex:   VP_ANIMSET_ARMATURES 3 ['FP_Wushu_S0_Skelmesh_LOD0.ao', 'Totem_Airhorn_S
 ```
 
 `selftest` **40/40**.
+
+## Phase 1 — Finisher/effect-only catalog (CAT-07)
+
+`LoadFinishers` previously discarded every finisher whose `FinisherExport.Models` list was empty. That hid 27 of 61
+rows. It now keeps all rows, marks `FinisherItem.EffectOnly`, and `Details` reads `effects only`; export warns instead
+of sending an empty scene.
+
+```text
+FINISHERCATALOG folders=61 modelRows=34 effectOnly=27 modelInstances=65 chromas=52
+```
+
+This matches doc 30 exactly. `selftest` **40/40**.

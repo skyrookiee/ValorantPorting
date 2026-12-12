@@ -1410,15 +1410,20 @@ public partial class MainViewModel : ObservableObject
         {
             ValorantNames.WaitUntilLoaded(TimeSpan.FromSeconds(10));
             var items = new List<FinisherItem>();
+            var effectOnly = 0;
             foreach (var finisher in FinisherExport.List(provider))
             {
                 try
                 {
-                    if (FinisherExport.Models(provider, finisher.FxcPath).Count is var count and > 0) items.Add(new FinisherItem(finisher, count));
+                    var count = FinisherExport.Models(provider, finisher.FxcPath).Count;
+                    if (count == 0) effectOnly++;
+                    items.Add(new FinisherItem(finisher, count));
                 }
                 catch (Exception ex)
                 {
-                    AppLog.Warning($"Finisher {finisher.Name} couldn't be read ({ex.Message}).");
+                    effectOnly++;
+                    items.Add(new FinisherItem(finisher, 0));
+                    AppLog.Warning($"Finisher {finisher.Name} couldn't be read ({ex.Message}); shown as effects only.");
                 }
             }
 
@@ -1427,7 +1432,7 @@ public partial class MainViewModel : ObservableObject
                 Finishers = new ObservableCollection<FinisherItem>(items);
                 FinishersLoadedChanged?.Invoke();
             });
-            AppLog.Information($"Finishers list loaded: {items.Count} with models.");
+            AppLog.Information($"Finishers list loaded: {items.Count} ({items.Count - effectOnly} model, {effectOnly} effects only).");
             MemoryHelper.ReleaseAfterLoading("Finishers list loaded");
         });
     }
@@ -1441,6 +1446,12 @@ public partial class MainViewModel : ObservableObject
         if (SelectedFinisher is not { } finisher || (SelectedFinisherVersion ?? finisher.Versions[0]) is not { } version)
         {
             AppLog.Warning("Select a finisher first.");
+            return;
+        }
+
+        if (finisher.EffectOnly)
+        {
+            AppLog.Warning($"{finisher.Name} is effects-only in the source; there is no mesh to send to Blender.");
             return;
         }
 
