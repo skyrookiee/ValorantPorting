@@ -1597,6 +1597,10 @@ def import_animation(data, armature=None, update_timeline=True):
         Log.warning(f"{data.get('Name')}: the gun animation is only applied with \"Replace\"; "
                     "a layer or chain leaves the gun's previous action.")
     if action is not None:
+        action["vp_source_name"] = data.get("Name") or ""
+        action["vp_source_path"] = data.get("AnimationPath") or ""
+        action["vp_source_target"] = data.get("SceneTarget") or ""
+        action["vp_source_object"] = armature.name if armature is not None else ""
         add_animation_sounds(data, action, owner=armature.name, start=sounds_start)
         add_animation_effects(data, action, armature, start=sounds_start)
         try:
@@ -1687,6 +1691,10 @@ def apply_paired_gun_animation(data, armature, update_timeline=True):
     if action is None:
         return False
     action.name = name
+    action["vp_source_name"] = data.get("GunAnimationName") or name
+    action["vp_source_path"] = path
+    action["vp_source_target"] = "gun"
+    action["vp_source_object"] = gun.name
     continuous_quaternions(action)
     if hasattr(gun.animation_data, "action_slot") and action.slots:
         gun.animation_data.action_slot = action.slots[0]
@@ -2778,6 +2786,7 @@ def import_scene(data):
     rigs = {}  # "agent:TP" / "agent:FP" / "agent:CS" / "gun" / "ability" -> armature
     animated = set()  # every armature that received an animation, for the scene timeline
     focus = None  # the agent armature the scene used (selected at the end, like after importing it)
+    action_records = []  # target/object/action for the scene's Action library sets
     # a previous scene may have hidden the other agent models; start from all visible
     for obj in bpy.data.objects:
         if obj.type == 'ARMATURE' and obj.name.upper().startswith(("FP_", "TP_", "CS_")):
@@ -2806,11 +2815,18 @@ def import_scene(data):
             if target and target in rigs:
                 animated.add(rigs[target])
                 import_animation(step.get("Data"), armature=rigs[target], update_timeline=False)
+                action = rigs[target].animation_data.action if rigs[target].animation_data else None
+                if action is not None:
+                    action_records.append({"Target": target, "Object": rigs[target].name, "Action": action.name})
             else:
                 selected = find_selected_armature()
                 if selected is not None:
                     animated.add(selected)
                 import_animation(step.get("Data"), update_timeline=False)
+                action = selected.animation_data.action if selected is not None and selected.animation_data else None
+                if action is not None:
+                    action_records.append({"Target": target or "selected", "Object": selected.name,
+                                           "Action": action.name})
             new_rigs = []
         else:
             # Reuse an agent/gun already imported into this file instead of making a second copy. The new scene then
@@ -2853,8 +2869,135 @@ def import_scene(data):
                     child.hide_viewport = not visible
                     child.hide_render = not visible
     _fit_scene_timeline(set(rigs.values()) | animated)
+    register_action_sets(data, action_records)
     select_only(focus or rigs.get("agent:TP") or next(iter(rigs.values()), None))
     Log.information(f"Imported scene {data.get('Name')} ({len(data.get('Steps') or [])} steps)")
+
+
+def register_action_sets(scene_data, action_records):
+    """Stores the app's synchronized sets on the scene and tags every involved Action with the set names. Sets map a
+    logical action (Equip/Fire/Reload) to the actual armature object + Action created by this import."""
+    sets = []
+    for definition in scene_data.get("Sets") or []:
+        name = definition.get("Name") or "Set"
+        entries = []
+        for target, action_name in (definition.get("Actions") or {}).items():
+            record = next((r for r in action_records
+                           if r["Target"] == target and r["Action"] == action_name), None)
+            if record is None:
+                record = next((r for r in action_records if r["Action"] == action_name), None)
+            if record is None:
+                record = next((r for r in action_records if r["Action"].startswith(action_name)), None)
+            if record is None:
+                action = bpy.data.actions.get(action_name)
+                if action is not None and action.get("vp_source_object"):
+                    record = {"Target": target, "Object": action["vp_source_object"], "Action": action.name}
+            if record is None:
+                action = bpy.data.actions.get(action_name)
+                if action is not None:
+                    for obj in bpy.data.objects:
+                        if obj.type == 'ARMATURE' and obj.animation_data and obj.animation_data.action == action:
+                            record = {"Target": target, "Object": obj.name, "Action": action.name}
+                            break
+            if record is not None:
+                entries.append(record)
+        if entries:
+            sets.append({"Name": name, "Entries": entries})
+    scene = bpy.context.scene
+    scene[ACTION_SET_PROPERTY] = json.dumps(sets)
+    for action_set in sets:
+        for entry in action_set["Entries"]:
+            action = bpy.data.actions.get(entry["Action"])
+            if action is not None:
+                names = list(action.get("vp_sets") or [])
+                if action_set["Name"] not in names:
+                    names.append(action_set["Name"])
+                action["vp_sets"] = names
+    if sets:
+        Log.information(f"Action library: {len(sets)} synchronized set(s), "
+                        f"{len(bpy.data.actions)} Action(s)")
+
+
+def apply_action_set(set_name):
+    """One-click switch: assigns the set's Actions to their armatures, updates the timeline and keeps every Action."""
+    scene = bpy.context.scene
+    try:
+        sets = json.loads(scene.get(ACTION_SET_PROPERTY) or "[]")
+    except Exception:
+        return False
+    selected = next((s for s in sets if s.get("Name") == set_name), None)
+    if selected is None:
+        return False
+    for entry in selected.get("Entries") or []:
+        obj = bpy.data.objects.get(entry.get("Object") or "")
+        action = bpy.data.actions.get(entry.get("Action") or "")
+        if obj is None or action is None or obj.type != 'ARMATURE':
+            continue
+        if obj.animation_data is None:
+            obj.animation_data_create()
+        try:
+            if len(action.slots):
+                obj.animation_data.action_slot = action.slots[0]
+        except Exception:
+            pass
+        obj.animation_data.action = action
+        try:
+            start, end = action.frame_range
+            scene.frame_start = min(scene.frame_start, int(math.floor(start)))
+            scene.frame_end = max(scene.frame_end, int(math.ceil(end)))
+        except Exception:
+            pass
+    Log.information(f"Action set switched: {set_name} ({len(selected.get('Entries') or [])} Actions)")
+    return True
+
+
+def action_set_items(self, context):
+    try:
+        sets = json.loads(context.scene.get(ACTION_SET_PROPERTY) or "[]")
+    except Exception:
+        sets = []
+    items = [(s.get("Name") or "Set", s.get("Name") or "Set", "") for s in sets]
+    return items or [("NONE", "No synchronized sets", "")]
+
+
+ACTION_SET_PROPERTY = "vp_action_sets"
+
+
+class VPORT_OT_switch_action_set(bpy.types.Operator):
+    """Assign a synchronized set's Actions to the imported armatures"""
+    bl_idname = "vp.switch_action_set"
+    bl_label = "Switch Action Set"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    set_name: bpy.props.EnumProperty(name="Set", items=action_set_items)
+
+    def execute(self, context):
+        return {'FINISHED'} if apply_action_set(self.set_name) else {'CANCELLED'}
+
+
+class VPORT_PT_action_library(bpy.types.Panel):
+    bl_label = "Action Library"
+    bl_idname = "VPORT_PT_action_library"
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = "Valorant"
+
+    def draw(self, context):
+        layout = self.layout
+        try:
+            sets = json.loads(context.scene.get(ACTION_SET_PROPERTY) or "[]")
+        except Exception:
+            sets = []
+        layout.label(text=f"{len(bpy.data.actions)} Actions")
+        if not sets:
+            layout.label(text="No synchronized sets in this scene")
+            return
+        for action_set in sets:
+            op = layout.operator("vp.switch_action_set", text=action_set.get("Name") or "Set")
+            op.set_name = action_set.get("Name") or "Set"
+
+
+ACTION_SET_CLASSES = [VPORT_OT_switch_action_set, VPORT_PT_action_library]
 
 
 def add_socket_empties(armature, sockets, collection):
@@ -3134,6 +3277,12 @@ blender_version_told = False
 def register():
     import_event = threading.Event()
 
+    for cls in ACTION_SET_CLASSES:
+        try:
+            bpy.utils.register_class(cls)
+        except ValueError:
+            pass
+
     global server
     server = Receiver(import_event)
     server.start()
@@ -3171,6 +3320,11 @@ def register():
 
 def unregister():
     server.stop()
+    for cls in reversed(ACTION_SET_CLASSES):
+        try:
+            bpy.utils.unregister_class(cls)
+        except Exception:
+            pass
     if bpy.app.timers.is_registered(import_handler):
         bpy.app.timers.unregister(import_handler)
     if bpy.app.timers.is_registered(watch_selection):

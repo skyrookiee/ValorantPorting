@@ -3710,6 +3710,18 @@ internal static class Program
         });
         Check("map describe sublevels", mapText.Contains("43 sublevels", StringComparison.Ordinal));
         Check("map describe built data", mapText.Contains("40 BuiltData", StringComparison.Ordinal));
+        var setJson = BlenderService.SceneMessageJson("Selftest", new List<object>(),
+            new List<object>
+            {
+                new
+                {
+                    Name = "Equip",
+                    Actions = new Dictionary<string, string> { ["gun"] = "GN_Core_AK_S0_Equip" },
+                },
+            });
+        Check("scene action sets payload",
+            setJson.Contains("\"Sets\"", StringComparison.Ordinal) &&
+            setJson.Contains("GN_Core_AK_S0_Equip", StringComparison.Ordinal));
         var evidenceItem = new AnimationItem("ShooterGame/Content/Test/Anims/Clip", "Clip");
         evidenceItem.SetPairingEvidence("montage anim track");
         Check("animation pairing evidence", evidenceItem.Details.Contains("montage anim track", StringComparison.Ordinal));

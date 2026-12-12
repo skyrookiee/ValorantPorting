@@ -36,14 +36,16 @@ public class BlenderService : SocketServiceBase
 
     // A scene: several imports/animations in one message, done in order by the add-on (agent, gun in its hand, the
     // animations on each). One message, so none of them can be lost while Blender is busy with the first.
-    public static string SceneMessageJson(string name, IReadOnlyList<object> steps) =>
+    public static string SceneMessageJson(string name, IReadOnlyList<object> steps,
+        IReadOnlyList<object>? sets = null) =>
         JsonConvert.SerializeObject(new
         {
             AssetsRoot = App.AssetsFolder.FullName.Replace("\\", "/"),
-            Data = new { Name = name, Type = "Scene", Steps = steps }
+            Data = new { Name = name, Type = "Scene", Steps = steps, Sets = sets }
         });
 
-    public static void SendScene(string name, IReadOnlyList<object> steps) => SendMessage(SceneMessageJson(name, steps));
+    public static void SendScene(string name, IReadOnlyList<object> steps, IReadOnlyList<object>? sets = null) =>
+        SendMessage(SceneMessageJson(name, steps, sets));
 
     // Asks the Blender add-on to apply a .psa to the currently selected armature.
     // upperPsaPath: the upper-body half of an upper/lower body pair; Blender merges it with psaPath (the lower body)

@@ -225,7 +225,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | REL-03 | done | 2 |
 | REL-04 | done | 2 |
 | REL-05 / R-15 | done | 2 |
-| REL-06 | blocked | 2 |
+| REL-06 | done | 2 |
 | R-04 / UI-01 | done | 3 |
 | R-05 / BL-05 | todo | 3 |
 | UI-02 | todo | 3 |
@@ -234,7 +234,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | UI-05 / R-12 | todo | 3 |
 | UI-06 / R-13 | todo | 3 |
 | UI-07 / R-14 | todo | 3 |
-| BL-02 / R-08 | todo | 4 |
+| BL-02 / R-08 | done | 4 |
 | R-29 / BL-01 | todo | 4 |
 | BL-03 | todo | 4 |
 | BL-04 / R-26 | todo | 4 |
@@ -556,14 +556,18 @@ abilities 130 roots/178 objects/61 model/69 effect-only, melee 180 skins/21 fami
 - **Evidence:** docs 04, 26; F-05.
 - **Acceptance:** one-click set switch in Blender; independent source clips retained.
 - **Deps:** BL-02.
-- **Blocker 2026-12-12:** the synchronized set manifest requires the Phase 4 BL-02 Action library / one-click set
-  switch. The existing `animset` scene proves the pairing foundation (Wushu+AK: 3 Actions / 12 PSAs, persisted), but
-  it is headless and not a reusable set switch. REL-06 is blocked until BL-02 lands; Gate 2's resolver/scope clauses
-  otherwise pass.
+- **Evidence 2026-12-12:** `BlenderService.SceneMessageJson` now carries `Sets`; `import_scene` registers every
+  synchronization set on the scene (`vp_action_sets`), tags each Action with `vp_source_name`, `vp_source_path`,
+  `vp_source_object` and its set names, and exposes a **Valorant ▸ Action Library** panel with one button per set.
+  The headless test imports 3 sets (EquipFast/Equip/Reload) over 8 Actions, switches Equip and Reload (including the
+  gun Action), saves/reopens, and switches again: **8/8 Actions carry source metadata and a set tag; 8 Actions before
+  and after reopen** (`VP_ACTION_SETS_OK 3 8`). Independent Actions are retained; no duplicate armatures.
+  REL-06 done.
 
-**Gate 2:** resolver authority and ability/melee scopes pass; no unlabeled pairings. **Partially closed 2026-12-12:**
-R-03, R-20, REL-02, REL-03, REL-04 and R-15 pass (38,769 weapon slots / 5,220 melee / 2,119 ability entries all
-resolved, labels on every pair). REL-06 is blocked on BL-02 (Phase 4 Action library / one-click set switch).
+**Gate 2:** resolver authority and ability/melee scopes pass; no unlabeled pairings. **Closed 2026-12-12:** R-03, R-20,
+REL-02, REL-03, REL-04, REL-05/R-15 and REL-06 pass. 38,769 weapon slots (180 melee / 5,220), 2,119 ability entries,
+all resolved; pair labels and montage segment markers are present; the Action library switches three synchronized
+sets over eight persistent Actions.
 
 ---
 
@@ -637,6 +641,12 @@ resolved, labels on every pair). REL-06 is blocked on BL-02 (Phase 4 Action libr
 - **Evidence:** docs 05, 26; F-05.
 - **Acceptance:** ≥3 synchronized Actions; save/reopen; all independent; source metadata on each.
 - **Tests:** Wushu/AK Equip/Fire/Reload; 8-Action baseline; 50-Action stress.
+- **Evidence 2026-12-12:** the add-on registers synchronized sets on the scene and tags every generated Action with
+  `vp_source_name`/`vp_source_path`/`vp_source_object` plus `vp_sets`; a **Valorant ▸ Action Library** panel switches
+  a set with one click, assigning agent/TP/gun Actions and fitting the timeline. The Wushu/AK test has **3 sets,
+  8 independent Actions**, all fake-user persisted; action sets survive save/reopen (`VP_ACTION_SETS_OK 3 8`). The
+  50-step stress scene reopens with **50 Actions, all fake users** (`VP_ANIMSET_OK 50`). Scene payloads include the
+  set manifest (`SceneMessageJson` selftest). BL-02/R-08 done.
 
 #### R-29 / BL-01 — Per-perspective gun armatures
 

@@ -830,3 +830,36 @@ Blocked clause:
 
 - REL-06 synchronized set manifest depends on BL-02 (Phase 4 Action library and one-click set switch). The headless
   Wushu+AK `animset` scene (3 Actions / 12 PSAs) is the foundation but not a reusable set switch.
+
+## Phase 4 — Action library and synchronized sets (BL-02/R-08, REL-06)
+
+### Add-on
+
+- Scene messages may carry `Sets`; `register_action_sets` resolves each logical set to the actual armature object and
+  Action created by the import.
+- Every Action gets `vp_source_name`, `vp_source_path`, `vp_source_object` and `vp_sets`; existing `vp_loops` and fake
+  users remain.
+- `VPORT_OT_switch_action_set` assigns a set's Actions to its armatures, fits the scene timeline and keeps all
+  Actions. `Valorant ▸ Action Library` in the 3D viewport has one button per set.
+- `SceneMessageJson(name, steps, sets)` carries the manifest; the app derives set groups from synchronized steps
+  (EquipFast/Equip/Fire/Reload/Inspect) and sends them with the scene.
+
+### Evidence
+
+```text
+VP_ACTION_SETS ['EquipFast', 'Equip', 'Reload']
+VP_ACTION_LIBRARY 8 [Equip agent:TP (upper + lower), EquipFast agent:TP (upper + lower),
+                     FP_Core_AK_S0_Equip, FP_Core_AK_S0_EquipFast, FP_Core_AK_S0_Reload,
+                     GN_Core_AK_S0_Equip, GN_Core_AK_S0_Reload, Reload agent:TP (upper + lower)]
+VP_ACTION_SOURCE_META 8 of 8
+VP_ACTION_SET_META 8 of 8
+VP_ACTION_SET_EQUIP {'agent:FP': FP_Core_AK_S0_Equip, 'agent:TP': Equip agent:TP (upper + lower),
+                     'gun:FP': GN_Core_AK_S0_Equip}
+VP_ACTION_SET_RELOAD {'agent:FP': FP_Core_AK_S0_Reload, 'agent:TP': Reload agent:TP (upper + lower),
+                      'gun:FP': GN_Core_AK_S0_Reload}
+VP_ACTION_SETS_AFTER 8 8
+VP_ACTION_SETS_OK 3 8
+```
+
+50-Action stress: `VP_ANIMSET_ACTIONS_BEFORE 50`, `VP_ANIMSET_ACTIONS_AFTER 50`, `VP_ANIMSET_OK 50` (all fake users,
+same .blend reopened). Gate 2 is closed.

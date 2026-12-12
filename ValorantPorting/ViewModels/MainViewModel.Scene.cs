@@ -477,6 +477,14 @@ public partial class MainViewModel
         {
             var timer = Stopwatch.StartNew();
             var steps = new List<object>();
+            var actionSets = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+            void RecordActionSet(string? target, string actionName)
+            {
+                if (string.IsNullOrEmpty(target) || ActionKey(actionName) is not { } key) return;
+                if (!actionSets.TryGetValue(key, out var actions))
+                    actionSets[key] = actions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                actions[target] = actionName;
+            }
             var pieces = new List<ValorantPorting.Export.Unreal.UnrealSceneExport.Piece>();
             // only the model the scene animates: all three would leave the others standing at rest next to the gun
             ECharacterModels? sceneModel = SceneAgent != null && agentModels.HasFlag(needed) ? needed : null;
@@ -511,10 +519,16 @@ public partial class MainViewModel
                     foreach (var step in saved)
                         if (SceneAnimationOf(step.Animation) is { } animation && SceneAnimationFits(animation) &&
                             await AnimationMessage(animation, target, step) is { } message)
+                        {
                             steps.Add(message);
+                            RecordActionSet(target, animation.Item?.Name ?? animation.Name);
+                        }
                 }
                 else if (single is not null && await AnimationMessage(single, target) is { } message)
+                {
                     steps.Add(message);
+                    RecordActionSet(target, single.Item?.Name ?? single.Name);
+                }
             }
             await AddAnimations(SceneAgentAnimation, withSteps?.AgentSteps, SceneAgent != null ? $"agent:{rig}" : null);
             if (sendGunAnimation) await AddAnimations(SceneGunAnimation, withSteps?.GunSteps, SceneGun != null ? "gun" : null);
@@ -541,7 +555,9 @@ public partial class MainViewModel
                 var folder = Path.Combine(App.ExportsFolder.FullName, "Blender", ExportManifest.SafeName(name));
                 Directory.CreateDirectory(folder);
                 var scenePath = Path.Combine(folder, "scene.json");
-                File.WriteAllText(scenePath, BlenderService.SceneMessageJson(name, steps));
+                var setPayload = actionSets.Where(pair => pair.Value.Count > 1)
+                    .Select(pair => (object)new { Name = pair.Key, Actions = pair.Value }).ToList();
+                File.WriteAllText(scenePath, BlenderService.SceneMessageJson(name, steps, setPayload));
                 var manifest = SceneManifest.Build(name, "blender", pieces.Select(piece => piece.Data).ToList(), steps, name);
                 manifest.Files["scene"] = new List<string> { scenePath };
                 manifest.Files["psa"] = SceneManifest.PsaFiles(manifest.AnimationSteps);
@@ -550,8 +566,8 @@ public partial class MainViewModel
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
                 manifest.Write(folder);
-                BlenderService.SendScene(name, steps);
-                AppLog.Information($"Sent scene {name} ({steps.Count} steps) to BLENDER in {Math.Round(timer.Elapsed.TotalSeconds, 3)}s. " +
+                BlenderService.SendScene(name, steps, setPayload);
+                AppLog.Information($"Sent scene {name} ({steps.Count} steps, {setPayload.Count} action sets) to BLENDER in {Math.Round(timer.Elapsed.TotalSeconds, 3)}s. " +
                                    $"Manifest: {manifest.Files["manifest"][0]}");
             }
             if (SceneAgent != null) RegisterSentAsset(BuildAnimationFilterKey(EAssetType.Character, SceneAgent.Item));
@@ -638,6 +654,13 @@ public partial class MainViewModel
         ReuseExistingArmatures = ReuseSceneModels,
         PresetModel = PresetModelOf(asset)
     };
+
+    private static string? ActionKey(string name)
+    {
+        foreach (var key in new[] { "EquipFast", "Equip", "Fire", "Reload", "Inspect" })
+            if (name.Contains(key, StringComparison.OrdinalIgnoreCase)) return key;
+        return null;
+    }
 
     // The gun clip that plays with an arm/body clip: FP arms -> GN, TP UB/LB -> GNTP. Null when the game has no
     // counterpart (AK 3P equip/fire, idle/inspect, ability clips): the gun then follows the hands.
