@@ -73,6 +73,8 @@ public static class UpdateService
                     a.Value<string>("digest") is { } digest && digest.StartsWith("sha256:") ? digest["sha256:".Length..] : null))
                 .ToList() ?? [];
             if (AppAssets.Any(name => assets.All(a => a.Name != name))) return null; // not a complete release
+            if (AppAssets.Any(name => assets.First(a => a.Name == name).Sha256 is not { Length: 64 }))
+                return null; // unsigned/incomplete release: never offer it
 
             return new Release(version, tag, json.Value<string>("html_url") ?? ReleasesPage, json.Value<string>("body") ?? "", assets);
         }
@@ -81,6 +83,12 @@ public static class UpdateService
             return null; // offline, rate limited, ...: try again next start
         }
     }
+
+    // SEC-02: every app asset must carry a 64-hex SHA-256 digest. Missing/short digests are refused before any file
+    // is moved into place.
+    public static bool HasRequiredDigest(Asset asset) =>
+        AppAssets.Contains(asset.Name) && asset.Sha256 is { Length: 64 } &&
+        asset.Sha256.All(Uri.IsHexDigit);
 
     private static Version Normalize(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0), Math.Max(v.Revision, 0));
 
@@ -101,7 +109,9 @@ public static class UpdateService
                 await using (var source = await Http.GetStreamAsync(asset.Url))
                 await using (var target = File.Create(file))
                     await source.CopyToAsync(target);
-                if (asset.Sha256 != null && !Sha256Of(file).Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase))
+                if (!HasRequiredDigest(asset))
+                    throw new InvalidDataException($"{asset.Name} has no valid SHA-256 digest; refusing the update.");
+                if (!Sha256Of(file).Equals(asset.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"{asset.Name} didn't download correctly (checksum mismatch).");
                 downloads[asset.Name] = file;
             }

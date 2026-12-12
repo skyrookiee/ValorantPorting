@@ -4002,6 +4002,11 @@ internal static class Program
         Check("scene action sets payload",
             setJson.Contains("\"Sets\"", StringComparison.Ordinal) &&
             setJson.Contains("GN_Core_AK_S0_Equip", StringComparison.Ordinal));
+        Check("update digest required",
+            !UpdateService.HasRequiredDigest(new UpdateService.Asset("ValorantPorting.exe", "u", null)) &&
+            !UpdateService.HasRequiredDigest(new UpdateService.Asset("ValorantPorting.exe", "u", "abc")) &&
+            UpdateService.HasRequiredDigest(new UpdateService.Asset("ValorantPorting.exe", "u",
+                new string('a', 64))));
         var importsBefore = BlenderService.ImportedCount;
         BlenderService.AcceptReceipt("{\"MessageId\":\"selftest\",\"Status\":\"imported\",\"Detail\":\"ok\"}");
         Check("blender receipt imported",

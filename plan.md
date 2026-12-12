@@ -250,7 +250,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | FID-04 / R-17 | done | 6 |
 | FID-05 / R-28 | done | 6 |
 | SEC-01 / R-07 | todo | 7 |
-| SEC-02 | todo | 7 |
+| SEC-02 | done | 7 |
 | SEC-03 | done | 7 |
 | SEC-04 | done | 7 |
 | SEC-05 | done | 7 |
@@ -883,6 +883,9 @@ and FID-05 (7,186 exports / 0 failures; Ascent native 32 visual levels / 3,987 a
 - **Goal:** require SHA-256 for every update asset; pin repository; refuse unsigned/incomplete releases.
 - **Evidence:** docs 27; F-32.
 - **Acceptance:** no digest → refuse before file move.
+- **Evidence 2026-12-12:** `FindNewerReleaseAsync` refuses a release when an app asset lacks a 64-hex SHA-256
+  digest; `InstallAsync` rechecks before any file move. `selftest` covers null/short/valid digests
+  (`SELFTEST passed=53`). Repository stays pinned through assembly metadata. SEC-02 done.
 
 #### SEC-03 — Socket auth/path safety
 

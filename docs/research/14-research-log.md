@@ -1166,3 +1166,9 @@ elapsed=197.2s
 
 Instances/lights/files/size/export counts reproduce; +22 actors vs the prior 3,965 run is live-build drift.
 Unsupported entries are source LOD reductions (2→1), recorded explicitly.
+
+## Phase 7 — Update digest (SEC-02)
+
+Update releases now require a 64-hex SHA-256 digest for every app asset. `FindNewerReleaseAsync` refuses an
+unsigned/incomplete release before offering it, and `InstallAsync` rechecks before moving any file. Selftest covers
+null, short and valid digests (`SELFTEST passed=53`).
