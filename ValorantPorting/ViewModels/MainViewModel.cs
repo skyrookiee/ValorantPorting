@@ -376,6 +376,7 @@ public partial class MainViewModel : ObservableObject
     // Visible index state for the Animations tab: path-only, building progress, or complete with entry count.
     [ObservableProperty] private string animationIndexState = "Index: path scan";
     [ObservableProperty] private string animationCatalogCount = "";
+    [ObservableProperty] private string catalogCoverage = "";
 
     public event Action? AnimationFilterChanged;
     public event Action? AbilitiesLoaded;
@@ -735,6 +736,22 @@ public partial class MainViewModel : ObservableObject
 
     public Visibility LoadingVisibility => IsReady ? Visibility.Collapsed : Visibility.Visible;
 
+    // Source-side coverage line for the status bar. Counts come from the registry/provider, not from whichever tab is
+    // currently loaded, so the user can see that the catalogs exist before opening them.
+    private void UpdateCatalogCoverage()
+    {
+        var vm = AppVM.CUE4ParseVM;
+        if (vm?.Provider == null) return;
+        var registry = vm.AssetDataBuffers.Where(a => a is not null).ToList();
+        var skins = AssetCatalog.WeaponSkins(registry);
+        var melee = skins.Count(path => path.Contains("/Equippables/Melee/", StringComparison.OrdinalIgnoreCase));
+        var abilities = vm.Provider.Files.Keys.Count(key =>
+            key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) &&
+            key[(key.LastIndexOf('/') + 1)..].StartsWith("AbilityPrimaryAsset_", StringComparison.OrdinalIgnoreCase));
+        CatalogCoverage = $"{AssetCatalog.Characters(registry).Count} agents · {skins.Count:N0} skins ({melee} melee) · " +
+                          $"{abilities} ability objects · {AssetCatalog.MapAssets(registry).Count} maps";
+    }
+
     public async Task Initialize()
     {
         await Task.Run(async () =>
@@ -761,6 +778,7 @@ public partial class MainViewModel : ObservableObject
             });
 
             await AppVM.AssetHandlerVM.Initialize();
+            Application.Current.Dispatcher.Invoke(UpdateCatalogCoverage);
         });
         _ = CheckForUpdates(manual: false);
     }

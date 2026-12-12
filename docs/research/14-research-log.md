@@ -434,3 +434,12 @@ METAINDEX packages=293283 assets=368434 classes=74724 animations=21886 scanned=2
 METAINDEX ... fromCache=True elapsedMs=375
 SELFTEST passed=15 failed=0
 ```
+
+## Phase 0 cache/coverage hardening
+
+- MetadataIndex schema bumped to `valorantporting.metadata-index/3`; stamp now includes parser version, game update,
+  provider file count and **provider byte total** (80,126,151,327). Cache writes remain temp+atomic move.
+- Cold/warm: **32.7 s** scan / **0.391 s** cache, same 293,283 / 368,434 / 74,724 / 21,886 counts.
+- `selftest` corrupt/missing cache checks pass (15/15).
+- `CatalogCoverage` added to `MainViewModel` and the status bar: agents, skins (melee split), ability primary objects,
+  maps. This is the FND-05 source coverage line, independent of the open tab.

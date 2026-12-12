@@ -1175,6 +1175,8 @@
         <Border Grid.Row="2" Background="#0E1319" BorderBrush="#1A212A" BorderThickness="0 1 0 0">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="12 6">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding CatalogCoverage}" Foreground="#6B7686" FontSize="11.5"
+                               VerticalAlignment="Center" Margin="8 0 0 0" ToolTip="Source catalog coverage; independent of the open tab." />
                     <ToggleButton x:Name="LogToggle" DockPanel.Dock="Left" IsChecked="True" Padding="10 3" Content="Log"
                                   ToolTip="Show or hide the log" />
                     <TextBlock Text="{Binding LogHint}" Foreground="#6B7686" FontSize="11.5" VerticalAlignment="Center" Margin="12 0 0 0" />

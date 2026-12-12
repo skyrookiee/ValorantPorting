@@ -22,7 +22,7 @@ namespace ValorantPorting.Export;
 // package-key list without decoding payloads.
 public static class MetadataIndex
 {
-    public const string Schema = "valorantporting.metadata-index/2";
+    public const string Schema = "valorantporting.metadata-index/3";
 
     public sealed class Entry
     {
@@ -38,6 +38,7 @@ public static class MetadataIndex
         public string Stamp = "";
         public int Packages;
         public long Assets;
+        public long ProviderBytes;
         public int Classes;
         public Dictionary<string, int> ClassCounts = new(StringComparer.OrdinalIgnoreCase);
         public List<Entry> Animations = new();
@@ -175,6 +176,7 @@ public static class MetadataIndex
             Stamp = stamp,
             Packages = keys.Count,
             Assets = assets,
+            ProviderBytes = provider.Files.Values.Sum(file => file?.Size ?? 0),
             Classes = classCounts.Count,
             ClassCounts = classCounts.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
             Animations = animations.Values
@@ -216,6 +218,7 @@ public static class MetadataIndex
     {
         var game = gameUpdate?.ToUniversalTime().Ticks ?? 0;
         var version = typeof(MetadataIndex).Assembly.GetName().Version;
-        return Schema + "|" + version + "|" + game + "|" + provider.Files.Count;
+        var bytes = provider.Files.Values.Sum(file => file?.Size ?? 0);
+        return Schema + "|" + version + "|" + game + "|" + provider.Files.Count + "|" + bytes;
     }
 }

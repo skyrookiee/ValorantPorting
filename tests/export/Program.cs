@@ -2744,6 +2744,7 @@ internal static class Program
                         Console.WriteLine("METAINDEX_PROGRESS " + done + "/" + total);
                 });
             Console.WriteLine($"METAINDEX packages={result.Index.Packages} assets={result.Index.Assets} " +
+                              $"providerBytes={result.Index.ProviderBytes} " +
                               $"classes={result.Index.Classes} animations={result.Index.Animations.Count} " +
                               $"scanned={result.Scanned} failed={result.Failed} fromCache={result.FromCache} " +
                               $"elapsedMs={result.ElapsedMilliseconds} cache={result.CachePath}");

@@ -206,9 +206,9 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 |---|---|---|
 | R-01 | active | 0 |
 | R-02 | done | 0 |
-| R-16 | todo | 0 |
+| R-16 | active | 0 |
 | FND-04 | todo | 0 |
-| FND-05 | todo | 0 |
+| FND-05 | done | 0 |
 | R-19 / CAT-02 | todo | 1 |
 | CAT-01 | todo | 1 |
 | R-21 / CAT-04 | todo | 1 |
@@ -293,6 +293,10 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
   stats, incremental game-update rescan.
 - **Evidence:** docs 16, 28; F-14.
 - **Acceptance:** same-size/different-content invalidates; corrupt cache quarantined; UI shows age/count.
+- **Evidence 2026-12-12:** schema `metadata-index/3` stamp includes parser version, game update, provider file count and
+  provider byte total (**80,126,151,327**); cache writes are temp+atomic move; corrupt/missing cache returns null and
+  rebuilds (`selftest` 15/15). Per-package mtime/hash and quarantine are still open, so R-16 remains active.
+- **Cold/warm:** 32.7 s scan / **0.391 s** warm.
 
 #### FND-04 — Consolidate diagnostics
 
@@ -305,6 +309,9 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 - **Goal:** per-tab source/loaded/missing counts and cache state in one view.
 - **Evidence:** docs 02, 07, 12, 24; UI-03.
 - **Acceptance:** counts match Section 1.2; no tab lacks a source/loaded count.
+- **Evidence 2026-12-12:** `CatalogCoverage` computes source counts from registry/provider after startup and is bound
+  in the status bar: agents, skins (melee split), ability primary objects, maps. Animation index state/count is bound
+  in the Animations tab.
 
 **Gate 0:** build, `selftest`, MetadataIndex tests and coverage dashboard pass.
 
