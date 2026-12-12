@@ -424,12 +424,32 @@ public partial class MainViewModel : ObservableObject
         }
 
         var items = AbilityResolver.BuildList(provider, provider.Files.Keys.Where(p => AbilityModel.IsMatch(p)).ToList(), InfoOf);
+        var animations = AnimationCatalog.Build(provider, AppVM.CUE4ParseVM.AssetDataBuffers);
+        var roots = AbilityCatalog.Build(provider, animations);
+        var byFolder = items.GroupBy(item => item.Folder, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.OrdinalIgnoreCase);
+        var rows = new List<AbilityItem>();
+        var used = new HashSet<AbilityItem>();
+        foreach (var root in roots)
+        {
+            var folder = root.Root.StartsWith("/Game/") ? root.Root["/Game/".Length..] : root.Root;
+            var models = byFolder.GetValueOrDefault(folder) ?? new List<AbilityItem>();
+            var row = AbilityItem.ForRoot(root, models);
+            rows.Add(row);
+            foreach (var model in models) used.Add(model);
+        }
+        // Any model the root pass could not place is still shown; never silently drop a source model.
+        rows.AddRange(items.Where(item => !used.Contains(item)));
+        rows = rows.OrderBy(item => item.SortKey, StringComparer.OrdinalIgnoreCase).ToList();
+
         Application.Current.Dispatcher.Invoke(() =>
         {
-            Abilities = new ObservableCollection<AbilityItem>(items);
+            Abilities = new ObservableCollection<AbilityItem>(rows);
             AbilitiesLoaded?.Invoke();
             abilitiesReady.TrySetResult();
-            AppLog.Information($"Ability list loaded: {items.Count} models.");
+            AppLog.Information($"Ability list loaded: {rows.Count} roots " +
+                               $"({rows.Count(row => row.RootHasModel)} model, {rows.Count(row => !row.RootHasModel)} effect-only) " +
+                               $"from {items.Count} models.");
         });
     }
 
@@ -446,6 +466,11 @@ public partial class MainViewModel : ObservableObject
         abilityExportRunning = true;
         try
         {
+            if (item.IsMetadataOnly)
+            {
+                AppLog.Warning($"{item.Title} is effects-only in the source; there is no exportable model.");
+                return;
+            }
             var timer = Stopwatch.StartNew();
             if (await ExportAbilityData(item) is not { } data) return;
             BlenderService.Send(data, await AbilitySettings(item));
@@ -473,7 +498,9 @@ public partial class MainViewModel : ObservableObject
         {
             await Task.Run(() =>
             {
-                data.Parts.AddRange(AbilityResolver.ExportParts(AppVM.CUE4ParseVM.Provider, item));
+                var models = item.ModelItems.Count > 0 ? item.ModelItems : new List<AbilityItem> { item };
+                foreach (var model in models)
+                    data.Parts.AddRange(AbilityResolver.ExportParts(AppVM.CUE4ParseVM.Provider, model));
                 data.Effects = AgentEffects.ForAbility(data.Parts); // (Jett's Blade Storm: wind around the knives)
             });
             await Task.WhenAll(ExportHelpers.Tasks.ToArray());

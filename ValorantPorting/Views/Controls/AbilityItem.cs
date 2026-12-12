@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ValorantPorting.AppUtils;
+using ValorantPorting.Export;
 using ValorantPorting.Services.Endpoints;
 
 namespace ValorantPorting.Views.Controls;
@@ -49,6 +50,56 @@ public partial class AbilityItem : ObservableObject, ILibraryItem
         UpdateTitle();
         UpdateDetails();
         IsFavorite = UserLibrary.IsFavorite(LibraryId);
+    }
+
+    // One UI row per source ability root. Model roots keep the merged model item as the row carrier (with every
+    // model item on ModelItems for export); effect-only roots become metadata rows with no ModelPaths.
+    public static AbilityItem ForRoot(AbilityCatalog.AbilityRoot root, IReadOnlyList<AbilityItem>? models)
+    {
+        AbilityItem item;
+        if (models is { Count: > 0 })
+        {
+            item = models[0];
+        }
+        else
+        {
+            item = new AbilityItem(root.Path, (root.Name, root.Key));
+            item.ModelPaths.Clear();
+        }
+
+        item.MakeRoot(root, models ?? Array.Empty<AbilityItem>());
+        return item;
+    }
+
+    private void MakeRoot(AbilityCatalog.AbilityRoot root, IReadOnlyList<AbilityItem> models)
+    {
+        ModelItems.Clear();
+        ModelItems.AddRange(models);
+        RootPath = root.Root;
+        RootDescription = root.Description;
+        RootPrimaryObjects = root.PrimaryObjects;
+        RootSlots = root.MapSlots;
+        RootVariantSlots = root.VariantMapSlots;
+        RootAnimations = root.AnimationCount;
+        RootHasModel = root.HasModel;
+        Folder = root.Root.StartsWith("/Game/") ? root.Root["/Game/".Length..] : root.Root;
+        Codename = root.Agent;
+        Key = root.Key;
+        if (!string.IsNullOrEmpty(root.Name)) AbilityName = root.Name;
+        AgentName = ValorantNames.Agents.TryGetValue(root.Agent, out var agent) ? agent.Name : root.Agent;
+        if (models.Count > 0)
+        {
+            Part = models.Count == 1 ? models[0].Part : $"{models.Count} models";
+        }
+        else
+        {
+            Part = "Effects only";
+        }
+
+        if (!string.IsNullOrEmpty(root.Icon) && Key.Length > 0)
+            IconUrl = ValorantNames.AbilityIcons.GetValueOrDefault($"{root.Agent}|{root.Key}") ?? IconUrl;
+        UpdateTitle();
+        UpdateDetails();
     }
 
     // Riot's file prefixes: AB_ the prop itself, ABTP_ the copy other players see, ABCS_ the character select copy
@@ -135,6 +186,13 @@ public partial class AbilityItem : ObservableObject, ILibraryItem
     private void UpdateDetails()
     {
         var notes = new List<string>();
+        if (!string.IsNullOrEmpty(RootDescription)) notes.Add(RootDescription);
+        if (RootPath.Length > 0)
+            notes.Add($"{RootPrimaryObjects} primary asset{(RootPrimaryObjects == 1 ? "" : "s")} · " +
+                      $"{RootSlots} explicit slots" +
+                      (RootVariantSlots > RootSlots ? $" ({RootVariantSlots} incl. variants)" : "") +
+                      (RootAnimations > 0 ? $" · {RootAnimations} catalog clips" : "") +
+                      (RootHasModel ? "" : " · effects only"));
         if (partNames.Count > 0) notes.Add($"{partNames.Count + 1} parts: {Part}, {string.Join(", ", partNames)}");
         if (BoneAttachments is { Count: > 0 } attached)
             notes.Add($"{attached.Count} × {attached[0].MeshPath[(attached[0].MeshPath.LastIndexOf('.') + 1)..]} on the rig's bones, for the ability's animations");
@@ -198,20 +256,30 @@ public partial class AbilityItem : ObservableObject, ILibraryItem
 
     public string ObjectPath { get; }   // "/Game/Characters/Guide/S0/Ability_Q/3P/Models/AB_Guide_S0_Q_Wolf_Skelmesh.AB_…"
     public string FileName { get; }
-    public string Folder { get; }       // "Characters/Guide/S0/Ability_Q": its animations live below it
-    public string Codename { get; }     // "Guide"
-    public string AgentName { get; }    // "Skye"
+    public string Folder { get; private set; }       // "Characters/Guide/S0/Ability_Q": its animations live below it
+    public string Codename { get; private set; }     // "Guide"
+    public string AgentName { get; private set; }    // "Skye"
     public string Key { get; private set; } // "Q", "E", "C", "X" or "" (other ability folders)
-    public string AbilityName { get; }  // "Trailblazer"
+    public string AbilityName { get; private set; }  // "Trailblazer"
     public string Part { get; private set; } // "Wolf"
     public string Prefix { get; }       // "AB", "ABTP", "ABCS", ...
     public string Directory { get; }    // the model file's folder
     public bool IsStatic { get; }       // a static (not animated) mesh
     public List<string> ModelPaths { get; } = []; // this model's parts (object paths), sent together
+    // Root-level grouping: a root can have several model items (parts/variants) and metadata-only effect roots.
+    public List<AbilityItem> ModelItems { get; } = new();
+    public bool IsMetadataOnly => ModelPaths.Count == 0 && ModelItems.Count == 0;
+    public string RootPath { get; private set; } = "";
+    public string RootDescription { get; private set; } = "";
+    public int RootPrimaryObjects { get; private set; }
+    public int RootSlots { get; private set; }
+    public int RootVariantSlots { get; private set; }
+    public int RootAnimations { get; private set; }
+    public bool RootHasModel { get; private set; }
     // for a model of several parts: each part's in-game offset/rotation/size (from the object holding them)
     public Dictionary<string, Export.AbilityResolver.Placement>? Placements { get; set; }
     public List<Export.AbilityResolver.BoneAttachment>? BoneAttachments { get; private set; }
-    public string? IconUrl { get; }
+    public string? IconUrl { get; private set; }
     public string Title { get; private set; } = "";
     public string Details { get; private set; } = "";
     public string SortKey { get; private set; } = "";

@@ -463,3 +463,17 @@ ABILITYCATALOG roots=130 objects=178 modelRoots=61 effectOnly=69 animations=9325
 
 (Exact slot totals vary by representative/placeholder filtering; the UI contract uses the root set and model status,
 with the per-slot counts recorded separately.)
+
+### Ability root UI grouping
+
+`MainViewModel.BuildAbilityList` now:
+
+- builds `AbilityCatalog.Build(provider, AnimationCatalog.Build(...))`,
+- groups `AbilityResolver.BuildList` model items by root folder,
+- creates one `AbilityItem` row per root via `AbilityItem.ForRoot`,
+- keeps every model item on `ModelItems` so multi-part/variant export merges them,
+- adds metadata-only rows for effect-only roots,
+- keeps unmatched models as fallback rows.
+
+`AbilityItem` root fields expose primary-object count, explicit/variant slots, catalog clips, model status and UIData
+description. `ExportAbilityData` merges all `ModelItems`; metadata-only rows warn instead of failing.

@@ -330,7 +330,9 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 - **Evidence 2026-12-12:** new `AbilityCatalog.Build` reads every `AbilityPrimaryAsset_*`, groups by root and exposes
   UIData name/description/icon, slot, model count/status, map slots and animation paths. `GoldExport.exe
   abilitycatalog` reports **130 roots / 178 objects / 61 model / 69 effect-only / 130 named / 130 described / 109
-  with maps**. UI grouping/rows are still pending; CAT-02 remains active.
+  with maps**. `MainViewModel` now builds one row per root, carries every model item for multi-part export, and adds
+  metadata-only rows for effect-only roots; `AbilityItem.MakeRoot` exposes the root counts in Details. CAT-02 remains
+  active until the UI is exercised with a real app session and effect-only export behavior is validated.
 
 #### CAT-01 — Agent ability roster and metadata
 
