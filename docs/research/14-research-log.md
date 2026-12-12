@@ -978,3 +978,27 @@ MAPCATALOG assets=28 rows=28 sublevels=915 levelTree=941 persistent=660 streamin
 The 941 tree nodes include 26 shared/out-of-folder worlds beyond the 915 `.umap` files under the 28 map folders.
 Every Maps row shows sublevel/BuiltData/visual/persistent/streaming counts and `baked lighting: metadata only`
 or `none`; `MapExport.IsVisualSubLevel` remains the exclude rule. No lightmap texture decoding is faked.
+
+## Phase 5 — Environmental animated props (MAP-02) and Gate 5
+
+`MapAnimationCatalog` walks each map world and finds placed skeletal components with
+`FSingleAnimationPlayData.AnimToPlay`. Ascent:
+
+```text
+MAPANIMATIONS maps=1 props=2 mapsWithProps=1
+MAPANIM Ascent|Ascent_Gameplay_Dynamic|B_Site_Door_Switch|
+        mesh=.../SwitchRoom_0_SwitchBox_Skelmesh|
+        anim=.../SwitchRoom_0_SwitchBox_Anim|rate=1
+MAPANIM ...|Switch_BlackMarket_2|same mesh/animation
+```
+
+Exporting the prop scene and reopening it:
+
+```text
+VP_ANIMSET_ARMATURES 1 ['SwitchRoom_0_SwitchBox_Skelmesh_LOD0.ao']
+VP_ANIMSET_ACTIONS_BEFORE 1 [('SwitchRoom_0_SwitchBox_Anim', True)]
+VP_ANIMSET_ACTIONS_AFTER 1
+VP_ANIMSET_OK 1
+```
+
+Gate 5 closes with the level tree, one animated prop Action and metadata-only baked-lighting classification.

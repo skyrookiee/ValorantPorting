@@ -2996,6 +2996,62 @@ internal static class Program
             return list.Count > 0 ? 0 : 1;
         }
 
+        if (args.Contains("mapanimations"))
+        {
+            var terms = args.SkipWhile(a => a != "mapanimations").Skip(1).ToList();
+            var filter = terms.FirstOrDefault() ?? "";
+            var maps = MapCatalog.Build(vm.Provider, AssetCatalog.MapAssets(vm.AssetDataBuffers))
+                .Where(map => string.IsNullOrEmpty(filter) ||
+                              map.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                              map.MapUrl.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var props = maps.SelectMany(map => MapAnimationCatalog.Build(vm.Provider, map)).ToList();
+            Console.WriteLine($"MAPANIMATIONS maps={maps.Count} props={props.Count} " +
+                              $"mapsWithProps={props.Select(prop => prop.Map).Distinct(StringComparer.OrdinalIgnoreCase).Count()}");
+            foreach (var prop in props.Take(30))
+                Console.WriteLine($"MAPANIM {prop.Map}|{prop.Level}|{prop.Actor}|mesh={prop.MeshPath}|anim={prop.AnimationPath}|rate={prop.PlayRate}");
+            return props.Count > 0 ? 0 : 1;
+        }
+
+        if (args.Contains("mapscene"))
+        {
+            var map = MapCatalog.Build(vm.Provider, AssetCatalog.MapAssets(vm.AssetDataBuffers))
+                .FirstOrDefault(item => item.Name.Contains("Ascent", StringComparison.OrdinalIgnoreCase));
+            if (map == null) { Console.WriteLine("MAPSCENE_NO_MAP"); return 1; }
+            var prop = MapAnimationCatalog.Build(vm.Provider, map).FirstOrDefault();
+            if (prop == null) { Console.WriteLine("MAPSCENE_NO_PROP"); return 2; }
+            var meshName = prop.MeshPath[(prop.MeshPath.LastIndexOf('.') + 1)..];
+            var meshPackage = prop.MeshPath[..prop.MeshPath.LastIndexOf('.')];
+            var mesh = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Assets.Exports.SkeletalMesh.USkeletalMesh>(
+                meshPackage + "." + meshName);
+            if (mesh == null) { Console.WriteLine("MAPSCENE_NO_MESH " + prop.MeshPath); return 3; }
+            var propData = new ExportData { Name = "SwitchRoom Prop", Type = "Prop" };
+            ExportHelpers.Mesh(mesh, propData.Parts);
+            await Task.WhenAll(ExportHelpers.Tasks);
+            ExportHelpers.Tasks.Clear();
+            var animName = prop.AnimationPath[(prop.AnimationPath.LastIndexOf('.') + 1)..];
+            var animPackage = prop.AnimationPath[..prop.AnimationPath.LastIndexOf('.')];
+            var animation = new AnimationItem(animPackage, animName);
+            var psa = await AnimationExport.ExportPsa(animation);
+            if (psa == null) { Console.WriteLine("MAPSCENE_NO_PSA"); return 4; }
+            var propStep = BlenderService.ExportMessage(propData, new BlenderExportSettings
+            {
+                ReorientBones = true,
+                SceneRole = "ability",
+                SceneTarget = null,
+            });
+            var animStep = BlenderService.AnimationMessage("SwitchRoom Anim", psa, mode: "Replace");
+            var scene = new
+            {
+                AssetsRoot = App.AssetsFolder.FullName.Replace("\\", "/"),
+                Data = new { Name = "Ascent SwitchRoom Prop", Type = "Scene", Steps = new object[] { propStep, animStep } },
+            };
+            var scenePath = Path.Combine(outDir, "ascent-switchroom-scene.json");
+            File.WriteAllText(scenePath, JsonConvert.SerializeObject(scene, Formatting.Indented));
+            Console.WriteLine($"MAPSCENE wrote={scenePath} prop={prop.Actor} mesh={prop.MeshPath} anim={prop.AnimationPath} psa={psa}");
+            return 0;
+        }
+
         if (args.Contains("mapcatalog"))
         {
             var mapAssets = AssetCatalog.MapAssets(vm.AssetDataBuffers);

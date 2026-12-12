@@ -242,7 +242,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | BL-08 | done | 4 |
 | R-06 / BL-07 | blocked | 4 |
 | MAP-01 / R-10 | done | 5 |
-| MAP-02 / R-11 | todo | 5 |
+| MAP-02 / R-11 | done | 5 |
 | MAP-03 / R-27 | done | 5 |
 | FID-01 | todo | 6 |
 | FID-02 | todo | 6 |
@@ -745,6 +745,10 @@ self-hosted Blender 5.2 CI runner (infrastructure only the user can provision).
 - **Goal:** discover animated props (AnimClass/skeletal/LevelSequence), export Actions on props; SwitchRoom fixture.
 - **Evidence:** docs 17, 21; F-09.
 - **Acceptance:** at least one prop Action persists; no map-wide flattening.
+- **Evidence 2026-12-12:** new `MapAnimationCatalog` walks each map world and finds placed skeletal components with
+  `FSingleAnimationPlayData.AnimToPlay`. Ascent reports **2 animated SwitchRoom props** (`B_Site_Door_Switch`,
+  `Switch_BlackMarket_2`) on `SwitchRoom_0_SwitchBox_Skelmesh` playing `SwitchRoom_0_SwitchBox_Anim`. A prop scene
+  reopens with **1 armature / 1 Action** (`VP_ANIMSET_OK 1`), so the map is not flattened. MAP-02 done.
 
 #### MAP-03 / R-27 — Baked lighting/UIData
 
@@ -757,7 +761,9 @@ self-hosted Blender 5.2 CI runner (infrastructure only the user can provision).
   but lightmaps are neither decoded nor faked. This is the feasibility conclusion: the cooked BuiltData/lighting
   data is metadata-only in this pipeline until a lightmap decoder is implemented. MAP-03 done.
 
-**Gate 5:** tree + animated prop + lighting classification pass.
+**Gate 5:** tree + animated prop + lighting classification pass. **Closed 2026-12-12:** 28 maps / 915 sublevel files /
+941 tree nodes (660 persistent / 281 streaming / 668 visual), Ascent 43/40/25, 853 BuiltData / 0 standalone lightmap
+textures (metadata-only), and the Ascent SwitchRoom prop Action persists on its own armature.
 
 ---
 
