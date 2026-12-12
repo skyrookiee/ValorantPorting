@@ -965,3 +965,16 @@ VP_SAVE_BLEND_OK 1 0.08
 ```
 
 `selftest` **49/49**; build 0 errors.
+
+## Phase 5 — Map level tree and baked-lighting classification (MAP-01, MAP-03)
+
+`MapCatalog` now walks `UWorld` + `WorldDto.StreamingLevels` recursively and classifies levels:
+
+```text
+MAPCATALOG assets=28 rows=28 sublevels=915 levelTree=941 persistent=660 streaming=281 visual=668
+           builtData=853 lightmapTextures=0 ubulk=585 ascent=43/40/25
+```
+
+The 941 tree nodes include 26 shared/out-of-folder worlds beyond the 915 `.umap` files under the 28 map folders.
+Every Maps row shows sublevel/BuiltData/visual/persistent/streaming counts and `baked lighting: metadata only`
+or `none`; `MapExport.IsVisualSubLevel` remains the exclude rule. No lightmap texture decoding is faked.

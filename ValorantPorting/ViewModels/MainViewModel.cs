@@ -1473,6 +1473,10 @@ public partial class MainViewModel : ObservableObject
             if (map.Coordinates.Length > 0) extraParts.Add(map.Coordinates);
             if (map.ModeTags.Count > 0) extraParts.Add(string.Join(", ", map.ModeTags));
             extraParts.Add($"{map.Sublevels} sublevels");
+            if (map.BuiltData > 0) extraParts.Add($"{map.BuiltData} BuiltData");
+            extraParts.Add(map.BakedLighting ? "baked lighting: metadata only" : "baked lighting: none");
+            if (map.LevelPaths.Count > 0)
+                extraParts.Add($"{map.VisualLevels} visual / {map.PersistentLevels} persistent / {map.StreamingLevels} streaming");
             items.Add(new MapItem(name, map.MapUrl, description, string.Join("  ·  ", extraParts)));
         }
 

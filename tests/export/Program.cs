@@ -3008,7 +3008,12 @@ internal static class Program
                               $"modeTags={maps.Count(map => map.ModeTags.Count > 0)} " +
                               $"uuids={maps.Count(map => map.Uuid.Length > 0)} " +
                               $"sublevels={maps.Sum(map => map.Sublevels)} " +
+                              $"levelTree={maps.Sum(map => map.LevelPaths.Count)} " +
+                              $"persistent={maps.Sum(map => map.PersistentLevels)} " +
+                              $"streaming={maps.Sum(map => map.StreamingLevels)} " +
+                              $"visual={maps.Sum(map => map.VisualLevels)} " +
                               $"builtData={maps.Sum(map => map.BuiltData)} " +
+                              $"lightmapTextures={maps.Sum(map => map.LightmapTextures)} " +
                               $"ubulk={maps.Sum(map => map.Ubulk)} " +
                               $"ascent={(ascent == null ? "none" : $"{ascent.Sublevels}/{ascent.BuiltData}/{ascent.Ubulk}")}");
             foreach (var map in maps)

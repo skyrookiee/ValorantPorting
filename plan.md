@@ -241,9 +241,9 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | BL-06 | done | 4 |
 | BL-08 | done | 4 |
 | R-06 / BL-07 | blocked | 4 |
-| MAP-01 / R-10 | todo | 5 |
+| MAP-01 / R-10 | done | 5 |
 | MAP-02 / R-11 | todo | 5 |
-| MAP-03 / R-27 | todo | 5 |
+| MAP-03 / R-27 | done | 5 |
 | FID-01 | todo | 6 |
 | FID-02 | todo | 6 |
 | FID-03 | todo | 6 |
@@ -734,6 +734,11 @@ self-hosted Blender 5.2 CI runner (infrastructure only the user can provision).
 - **Goal:** 28 maps / 915 sublevels / 853 BuiltData / 585 ubulk; persistent/streaming flags; counts; unsupported list.
 - **Evidence:** docs 17, 33, 34.
 - **Acceptance:** Ascent 43/40/25; counts match manifest; include/exclude sublevels.
+- **Evidence 2026-12-12:** `mapcatalog` now walks each `UWorld` and its `WorldDto.StreamingLevels` recursively:
+  **28 maps / 915 sublevel files / 941 tree nodes (26 shared/out-of-folder) / 660 persistent / 281 streaming /
+  668 visual / 853 BuiltData / 585 ubulk / Ascent 43/40/25**. Each Maps row shows sublevel, BuiltData and
+  visual/persistent/streaming counts; `MapExport.IsVisualSubLevel` drives the existing exclude list for
+  non-visual/blockout levels. MAP-01 done.
 
 #### MAP-02 / R-11 — Environmental animations
 
@@ -747,6 +752,10 @@ self-hosted Blender 5.2 CI runner (infrastructure only the user can provision).
   parity.
 - **Evidence:** docs 06, 17, 21; F-29.
 - **Acceptance:** inspector shows baked-lighting status; one feasibility report.
+- **Evidence 2026-12-12:** `mapcatalog` reports **853 BuiltData / 585 ubulk / 0 standalone lightmap texture
+  assets**. The Maps row now says `baked lighting: metadata only` (or `none`); `BuiltData` is classified and counted
+  but lightmaps are neither decoded nor faked. This is the feasibility conclusion: the cooked BuiltData/lighting
+  data is metadata-only in this pipeline until a lightmap decoder is implemented. MAP-03 done.
 
 **Gate 5:** tree + animated prop + lighting classification pass.
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CUE4Parse.FileProvider;
+using CUE4Parse_Conversion.Dto;
 using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Objects;
 using CUE4Parse.UE4.Objects.Core.i18N;
@@ -32,6 +33,12 @@ public sealed class MapCatalog
         public int BuiltData;
         public int Ubulk;
         public int Packages;
+        public int PersistentLevels;
+        public int StreamingLevels;
+        public int VisualLevels;
+        public List<string> LevelPaths = new();
+        public int LightmapTextures;
+        public bool BakedLighting => BuiltData > 0;
     }
 
     public static List<MapEntry> Build(IFileProvider provider, IEnumerable<string> mapAssetPaths)
@@ -80,8 +87,48 @@ public sealed class MapCatalog
             entry.BuiltData = files.Count(key => key.Contains("_BuiltData", StringComparison.OrdinalIgnoreCase) &&
                                                  key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase));
             entry.Ubulk = files.Count(key => key.EndsWith(".ubulk", StringComparison.OrdinalIgnoreCase));
+            entry.LightmapTextures = files.Count(key =>
+                key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) &&
+                (key.Contains("Lightmap", StringComparison.OrdinalIgnoreCase) ||
+                 key.Contains("LightMap", StringComparison.OrdinalIgnoreCase) ||
+                 key.Contains("/Lighting/", StringComparison.OrdinalIgnoreCase)));
+            ReadLevels(provider, entry);
         }
         return entry;
+    }
+
+    private static void ReadLevels(IFileProvider provider, MapEntry entry)
+    {
+        try
+        {
+            var name = entry.MapUrl[(entry.MapUrl.LastIndexOf('/') + 1)..];
+            if (provider.LoadPackageObject<UWorld>(entry.MapUrl + "." + name) is not { } world) return;
+            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void Walk(UWorld levelWorld, bool persistent)
+            {
+                if (!visited.Add(levelWorld.GetPathName())) return;
+                var worldPath = levelWorld.GetPathName();
+                var normalized = AssetIndex.NormalizePackagePath(worldPath);
+                var key = normalized.StartsWith("/Game/", StringComparison.OrdinalIgnoreCase)
+                    ? "ShooterGame/Content/" + normalized["/Game/".Length..]
+                    : normalized;
+                if (provider.Files.ContainsKey(key + ".umap"))
+                {
+                    entry.LevelPaths.Add(worldPath);
+                    if (persistent) entry.PersistentLevels++;
+                    else entry.StreamingLevels++;
+                    if (MapExport.IsVisualSubLevel(levelWorld.Name)) entry.VisualLevels++;
+                }
+                using var dto = new WorldDto(levelWorld);
+                foreach (var level in dto.StreamingLevels)
+                    Walk(level.World, level.IsPersistent);
+            }
+            Walk(world, true);
+        }
+        catch (Exception)
+        {
+            // A map without a readable UWorld keeps its file counts; no fake level tree.
+        }
     }
 
     public static string Describe(MapEntry entry)
