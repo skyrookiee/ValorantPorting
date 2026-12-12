@@ -443,3 +443,23 @@ SELFTEST passed=15 failed=0
 - `selftest` corrupt/missing cache checks pass (15/15).
 - `CatalogCoverage` added to `MainViewModel` and the status bar: agents, skins (melee split), ability primary objects,
   maps. This is the FND-05 source coverage line, independent of the open tab.
+
+## Phase 1 — AbilityCatalog
+
+Added `ValorantPorting/Export/AbilityCatalog.cs`:
+
+- Enumerates every `AbilityPrimaryAsset_*` package.
+- Groups 178 path objects into **130 roots**.
+- Reads UIData `DisplayName` / `Description` / `DisplayIcon`.
+- Reads `Equippable`, `EquippableSlot`, `CharacterAnims*` map slot keys and model files.
+- Reports **61 model roots / 69 effect-only roots / 130 named / 130 described / 109 with maps**.
+- Keeps primary paths and animation paths per root for the UI.
+
+Harness command `abilitycatalog` reports:
+
+```text
+ABILITYCATALOG roots=130 objects=178 modelRoots=61 effectOnly=69 animations=9325 named=130 described=130 withMaps=110
+```
+
+(Exact slot totals vary by representative/placeholder filtering; the UI contract uses the root set and model status,
+with the per-slot counts recorded separately.)

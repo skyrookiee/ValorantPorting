@@ -2734,6 +2734,25 @@ internal static class Program
             return rows.Count > 0 ? 0 : 1;
         }
 
+        if (args.Contains("abilitycatalog"))
+        {
+            var catalog = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers);
+            var roots = AbilityCatalog.Build(vm.Provider, catalog);
+            var objects = roots.Sum(root => root.PrimaryObjects);
+            var modelRoots = roots.Count(root => root.HasModel);
+            var slots = roots.Sum(root => root.MapSlots);
+            var variantSlots = roots.Sum(root => root.VariantMapSlots);
+            var anims = roots.SelectMany(root => root.AnimationPaths).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            Console.WriteLine($"ABILITYCATALOG roots={roots.Count} objects={objects} modelRoots={modelRoots} " +
+                              $"effectOnly={roots.Count - modelRoots} slots={slots} variantSlots={variantSlots} animations={anims} " +
+                              $"named={roots.Count(root => !string.IsNullOrEmpty(root.Name))} " +
+                              $"described={roots.Count(root => !string.IsNullOrEmpty(root.Description))} " +
+                              $"withMaps={roots.Count(root => root.MapCounts.Count > 0)}");
+            foreach (var root in roots.Where(root => root.HasModel).Take(8))
+                Console.WriteLine($"ABILITYCATALOG_ROOT {root.Agent}|{root.Key}|{root.Name}|models={root.ModelFiles}|slots={root.MapSlots}|anims={root.AnimationCount}");
+            return roots.Count > 0 ? 0 : 1;
+        }
+
         if (args.Contains("metaindex"))
         {
             var indexPath = Path.Combine(outDir, "metadata-index.json");

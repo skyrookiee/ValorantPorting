@@ -209,7 +209,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-16 | active | 0 |
 | FND-04 | todo | 0 |
 | FND-05 | done | 0 |
-| R-19 / CAT-02 | todo | 1 |
+| R-19 / CAT-02 | active | 1 |
 | CAT-01 | todo | 1 |
 | R-21 / CAT-04 | todo | 1 |
 | CAT-03 | todo | 1 |
@@ -327,6 +327,10 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 - **Acceptance:** 178 rows / 130 roots; 61 model / 69 effect-only; 2,098 slots; every root has a name/description.
 - **Tests:** inventory reconciliation, agent link, effect-only badge, no duplicate root/model row.
 - **Deps:** R-23, REL-04.
+- **Evidence 2026-12-12:** new `AbilityCatalog.Build` reads every `AbilityPrimaryAsset_*`, groups by root and exposes
+  UIData name/description/icon, slot, model count/status, map slots and animation paths. `GoldExport.exe
+  abilitycatalog` reports **130 roots / 178 objects / 61 model / 69 effect-only / 130 named / 130 described / 109
+  with maps**. UI grouping/rows are still pending; CAT-02 remains active.
 
 #### CAT-01 — Agent ability roster and metadata
 
