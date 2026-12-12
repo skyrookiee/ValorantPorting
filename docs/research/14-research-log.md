@@ -508,3 +508,16 @@ ABILITYRELATIONS owner=/Game/Characters/Wushu/S0/Ability_E/AbilityPrimaryAsset_W
 ```
 
 `selftest` **17/17**.
+
+### Phase 0/1 regression re-run
+
+`tests/blender/test_animset_scene.py` on the fresh Wushu/AK Hellfire scene:
+
+```text
+VP_ANIMSET_STEPS 6
+VP_ANIMSET_ACTIONS_BEFORE 8
+VP_ANIMSET_ACTIONS_AFTER 8
+VP_ANIMSET_OK 8
+```
+
+Still warns `Reload agent:TP: no gun is attached ...` (F-39/R-29); Action persistence is intact.
