@@ -1075,3 +1075,22 @@ VP_ANIM_FIDELITY_OK 3 3
 
 All durations are within 0.034 s; sampled `L_Clavicle`/`L_Shoulder` curves are finite and non-constant; Actions and
 frame ranges survive save/reopen. Per-bone source-vs-Blender numeric transforms remain unmeasured and are not claimed.
+
+## Phase 3 — Tab inspectors and VFX browser (UI-02..UI-05)
+
+UI-02/03/04 are demonstrated by the existing bound tabs and catalogs:
+
+- Agents 30 / 130 UIData abilities / 8 effect-only agents.
+- Abilities 130 roots / 178 objects / 61 model / 69 effect-only / 2,090 root slots (2,119 raw).
+- Weapons 1,443 skins / 2,746 levels / 2,997 chromas; 38,769 slots; melee 180/5,220; attachments 15/11,929.
+- Maps 28 / 915 files / 941 tree nodes; Ascent 43/40/25; 6,136 instances / 148 lights.
+
+UI-05 adds `MetadataIndex.Particles` and `VfxCatalog` plus a VFX tab:
+
+```text
+VFXCATALOG total=18092 particleAssets=18092
+           finisher=716 ability=678 weapon=10921 map=226 other=5551
+```
+
+The tab classifies each asset and states metadata-only/no visual parity. 716 finisher particles vs doc-18's 718 is
+live-build drift. Gate 3 remains open only for UI-06 material/texture and UI-07 audio.

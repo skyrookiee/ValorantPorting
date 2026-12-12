@@ -133,6 +133,18 @@ public partial class MainView
             return;
         }
 
+        if (assetType == EAssetType.VFX)
+        {
+            foreach (var handlerData in handlers.Values) handlerData.PauseState.Pause();
+            AppVM.MainVM.CurrentAsset = null;
+            AppVM.MainVM.Styles.Clear();
+            AppVM.MainVM.LoadVfx();
+            ApplySearchFilter(VfxList, SearchText);
+            DiscordService.Update(assetType);
+            AppVM.MainVM.CurrentAssetType = assetType;
+            return;
+        }
+
         if (assetType == EAssetType.Ability)
         {
             foreach (var handlerData in handlers.Values) handlerData.PauseState.Pause();

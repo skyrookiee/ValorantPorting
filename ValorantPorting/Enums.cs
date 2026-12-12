@@ -28,7 +28,8 @@ public enum EAssetType
     [Description("Sounds")] Sound, // the game's sound effects and voice lines
     [Description("Mesh")] Mesh, // (no tab: its tab slot is an empty placeholder)
     [Description("Flexes")] Flex, // after the older ones, so saved presets keep their types
-    [Description("Finishers")] Finisher
+    [Description("Finishers")] Finisher,
+    [Description("VFX")] VFX // particle/effect-only assets, metadata browser
 }
 
 public enum ETreeItemType

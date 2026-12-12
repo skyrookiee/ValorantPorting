@@ -200,6 +200,25 @@ internal static class Program
             return 0;
         }
 
+        if (args.Contains("vfxcatalog"))
+        {
+            var metadata = MetadataIndex.LoadOrBuild(vm.Provider, Path.Combine(outDir, "metadata-index.json"),
+                MapExport.LastGameUpdate());
+            var items = VfxCatalog.List(metadata.Index.Particles);
+            Console.WriteLine($"VFXCATALOG total={items.Count} fromCache={metadata.FromCache} " +
+                              $"particleAssets={metadata.Index.Particles.Count} " +
+                              $"finisher={items.Count(item => item.Category == "Finisher")} " +
+                              $"ability={items.Count(item => item.Category == "Ability")} " +
+                              $"weapon={items.Count(item => item.Category == "Weapon")} " +
+                              $"map={items.Count(item => item.Category == "Map")} " +
+                              $"other={items.Count(item => item.Category == "Other")}");
+            foreach (var item in items.Take(12))
+                Console.WriteLine($"VFX {item.Category}|{item.Name}|{item.Path}");
+            return items.Count > 0 ? 0 : 1;
+        }
+
+        if (args.Contains("fidelityscene"))
+
         if (args.Contains("fidelityscene"))
         {
             var fidelityBase = Path.Combine(outDir, "animset-Wushu_AK_Hellfire_AnimSet-scene.json");

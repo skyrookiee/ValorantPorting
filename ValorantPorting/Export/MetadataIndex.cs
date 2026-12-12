@@ -23,7 +23,7 @@ namespace ValorantPorting.Export;
 // the edge view stays a bounded, on-demand view rather than a 378 MB full-graph dump.
 public static class MetadataIndex
 {
-    public const string Schema = "valorantporting.metadata-index/4";
+    public const string Schema = "valorantporting.metadata-index/5";
 
     public sealed class Entry
     {
@@ -52,6 +52,8 @@ public static class MetadataIndex
         public int Classes;
         public Dictionary<string, int> ClassCounts = new(StringComparer.OrdinalIgnoreCase);
         public List<Entry> Animations = new();
+        // Particle/effect assets (metadata-only VFX browser).
+        public List<Entry> Particles = new();
         // Dependency view summary. Package-level closures are computed on demand by AssetIndex.PlanMany.
         public long ImportRefs;
         public long SoftPathRefs;
@@ -69,6 +71,7 @@ public static class MetadataIndex
         public Dictionary<string, int> ClassCounts = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, string> ClassExamples = new(StringComparer.OrdinalIgnoreCase);
         public List<Entry> Animations = new();
+        public List<Entry> Particles = new();
         public List<PackageFingerprint> Fingerprints = new();
         public long ImportRefs;
         public long SoftPathRefs;
@@ -97,6 +100,11 @@ public static class MetadataIndex
     {
         "AnimSequence", "AnimMontage", "AnimComposite", "BlendSpace", "BlendSpace1D",
         "AimOffsetBlendSpace", "AimOffsetBlendSpace1D", "PoseAsset",
+    };
+
+    private static readonly HashSet<string> ParticleClasses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ParticleSystem", "NiagaraSystem", "NiagaraEmitter",
     };
 
     public static bool IsAnimationClass(string className) => AnimationClasses.Contains(className);
@@ -185,6 +193,7 @@ public static class MetadataIndex
             Classes = scan.ClassCounts.Count,
             ClassCounts = scan.ClassCounts,
             Animations = scan.Animations,
+            Particles = scan.Particles,
             ImportRefs = scan.ImportRefs,
             SoftPathRefs = scan.SoftPathRefs,
             DependsRefs = scan.DependsRefs,
@@ -265,6 +274,7 @@ public static class MetadataIndex
         var classCounts = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var classExamples = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var animations = new ConcurrentDictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+        var particles = new ConcurrentDictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         var fingerprintList = fingerprints
             ? new ConcurrentDictionary<string, PackageFingerprint>(StringComparer.OrdinalIgnoreCase)
             : null;
@@ -313,14 +323,25 @@ public static class MetadataIndex
                 foreach (var asset in record.AssetList)
                 {
                     classExamples.TryAdd(asset.ClassName, packagePath + "." + asset.Name);
-                    if (!AnimationClasses.Contains(asset.ClassName)) continue;
                     var objectPath = packagePath + "." + asset.Name;
-                    animations.TryAdd(objectPath, new Entry
+                    if (AnimationClasses.Contains(asset.ClassName))
                     {
-                        Package = packagePath,
-                        Name = asset.Name,
-                        Class = asset.ClassName,
-                    });
+                        animations.TryAdd(objectPath, new Entry
+                        {
+                            Package = packagePath,
+                            Name = asset.Name,
+                            Class = asset.ClassName,
+                        });
+                    }
+                    if (ParticleClasses.Contains(asset.ClassName))
+                    {
+                        particles.TryAdd(objectPath, new Entry
+                        {
+                            Package = packagePath,
+                            Name = asset.Name,
+                            Class = asset.ClassName,
+                        });
+                    }
                 }
                 fingerprintList?.TryAdd(packagePath, new PackageFingerprint
                 {
@@ -348,6 +369,10 @@ public static class MetadataIndex
             ClassCounts = classCounts.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
             ClassExamples = classExamples.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
             Animations = animations.Values
+                .OrderBy(entry => entry.Package, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList(),
+            Particles = particles.Values
                 .OrderBy(entry => entry.Package, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList(),

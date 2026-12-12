@@ -271,6 +271,12 @@
                                 <TextBlock Text="Finishers" VerticalAlignment="Center" />
                             </StackPanel>
                         </RadioButton>
+                        <RadioButton Style="{StaticResource NavItem}" Tag="11" Checked="OnNavChecked" AutomationProperties.Name="VFX">
+                            <StackPanel Orientation="Horizontal">
+                                <Image Source="/ValorantPorting;component/Resources/Props.png" Width="16" Height="16" Opacity="0.85" Margin="0 0 10 0" RenderOptions.BitmapScalingMode="HighQuality" />
+                                <TextBlock Text="VFX" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
                         <RadioButton Style="{StaticResource NavItem}" Tag="3" Checked="OnNavChecked" AutomationProperties.Name="Abilities">
                             <StackPanel Orientation="Horizontal">
                                 <Image Source="/ValorantPorting;component/Resources/Pickaxe.png" Width="16" Height="16" Opacity="0.85" Margin="0 0 10 0" RenderOptions.BitmapScalingMode="HighQuality" />
@@ -705,6 +711,31 @@
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                 </TabItem>
+                                <TabItem Style="{StaticResource HiddenTab}">
+                                    <TabItem.Header>
+                                        <controls:TextWithIcon Label="VFX"
+                                                               ImageSource="/ValorantPorting;component/Resources/Props.png" />
+                                    </TabItem.Header>
+                                    <Grid>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding VfxCount}" FontSize="10"
+                                                       Opacity="0.5" Margin="6 4 0 0" />
+                                            <ListBox x:Name="VfxList" ItemsSource="{Binding VfxItems}"
+                                                     SelectedItem="{Binding SelectedVfx, Mode=TwoWay}"
+                                                     ItemContainerStyle="{StaticResource LibraryItemContainer}">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="2">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Details}" FontSize="10.5" Opacity="0.6"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </DockPanel>
+                                    </Grid>
+                                </TabItem>
                             </TabControl>
                         </GroupBox>
                         <Grid Visibility="{Binding LoadingVisibility}">
@@ -1077,6 +1108,25 @@
                                         <TextBlock TextWrapping="Wrap" Margin="0 0 0 6" Text="• The finisher's models, placed around where the victim falls (the world origin), each playing its own animation." />
                                         <TextBlock TextWrapping="Wrap" Margin="0 0 0 6" Text="• The victim's and killer's animations are in the Animations tab (search the skin line's name)." />
                                         <TextBlock TextWrapping="Wrap" Text="• Particle effects aren't included yet. Finishers made only of particles aren't listed." />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- VFX tab -->
+                        <ScrollViewer Visibility="{Binding VfxPanelVisibility}" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="{adonisUi:Space 1}">
+                                <Separator Style="{StaticResource NamedSeparator}" Tag="VFX" />
+                                <TextBlock Text="{Binding SelectedVfx.Name, TargetNullValue='Pick a VFX asset on the left.', FallbackValue='Pick a VFX asset on the left.'}"
+                                           FontSize="18" TextWrapping="Wrap" Margin="0 4 0 2" />
+                                <TextBlock Text="{Binding SelectedVfx.Category}" FontSize="11" Opacity="0.65" />
+                                <TextBlock Text="{Binding SelectedVfx.Path}" FontSize="10" Opacity="0.45" TextWrapping="Wrap"
+                                           ToolTip="Source object path" />
+                                <TextBlock Text="{Binding SelectedVfx.Details}" FontSize="10.5" Opacity="0.6" TextWrapping="Wrap" Margin="0 8 0 0" />
+                                <Border Background="#161C24" CornerRadius="4" Padding="10 8" Margin="0 12 0 0">
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" Margin="0 0 0 6" Text="Metadata-only: particle/effect assets are listed for discovery and provenance." />
+                                        <TextBlock TextWrapping="Wrap" Text="This pipeline does not rebuild the particle graph in Blender or Unreal; no visual parity is claimed." />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>

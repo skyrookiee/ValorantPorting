@@ -634,6 +634,11 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private FinisherItem.Version? selectedFinisherVersion;
     public IReadOnlyList<FinisherItem.Version> FinisherVersions => SelectedFinisher?.Versions ?? [];
     partial void OnSelectedFinisherChanged(FinisherItem? value) => SelectedFinisherVersion = value?.Versions[0];
+
+    [ObservableProperty] private ObservableCollection<VfxItem> vfxItems = new();
+    [ObservableProperty] private VfxItem? selectedVfx;
+    [ObservableProperty] private string vfxCount = "";
+    private bool vfxLoaded;
     private bool finishersLoaded, finisherExportRunning;
     private bool mapExportRunning;
     private bool animationsLoaded;
@@ -1030,9 +1035,10 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AnimationPanelVisibility), nameof(AbilityPanelVisibility), nameof(MapPanelVisibility),
         nameof(ScenePanelVisibility), nameof(SoundPanelVisibility), nameof(AssetHintVisibility), nameof(FinisherPanelVisibility),
-        nameof(ActiveTabTitle), nameof(ActiveTabSubtitle), nameof(GunSidebarVisibility))]
+        nameof(ActiveTabTitle), nameof(ActiveTabSubtitle), nameof(GunSidebarVisibility), nameof(VfxPanelVisibility))]
     private EAssetType activeTab;
     public Visibility ScenePanelVisibility => ActiveTab == EAssetType.Scene ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility VfxPanelVisibility => ActiveTab == EAssetType.VFX ? Visibility.Visible : Visibility.Collapsed;
     public Visibility AnimationPanelVisibility => ActiveTab == EAssetType.Animation ? Visibility.Visible : Visibility.Collapsed;
     public Visibility AbilityPanelVisibility => ActiveTab == EAssetType.Ability ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MapPanelVisibility => ActiveTab == EAssetType.Map ? Visibility.Visible : Visibility.Collapsed;
@@ -1441,6 +1447,38 @@ public partial class MainViewModel : ObservableObject
                (folder.StartsWith("Characters/_", StringComparison.OrdinalIgnoreCase) ||
                 (!folder.StartsWith("Characters/", StringComparison.OrdinalIgnoreCase) &&
                  item.Name.Contains("_Core_", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    // Lists the source particle/effect assets. They are metadata-only: no Blender/Unreal particle rebuild is claimed.
+    public void LoadVfx()
+    {
+        if (vfxLoaded || AppVM.CUE4ParseVM is null) return;
+        vfxLoaded = true;
+        var provider = AppVM.CUE4ParseVM.Provider;
+        VfxCount = "VFX: indexing…";
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var metadata = MetadataIndex.LoadOrBuild(provider,
+                    Path.Combine(App.DataFolder.FullName, "metadata-index.json"), MapExport.LastGameUpdate());
+                var items = VfxCatalog.List(metadata.Index.Particles)
+                    .Select(item => new VfxItem(item)).ToList();
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    VfxItems = new ObservableCollection<VfxItem>(items);
+                    VfxCount = $"{items.Count:N0} VFX assets · metadata-only";
+                    AppLog.Information($"VFX list loaded: {items.Count:N0} particle assets (" +
+                                       $"{items.Count(item => item.Category == "Finisher"):N0} finisher, " +
+                                       $"{items.Count(item => item.Category == "Ability"):N0} ability).");
+                });
+            }
+            catch (Exception ex)
+            {
+                Application.Current.Dispatcher.Invoke(() => VfxCount = "VFX: index failed");
+                AppLog.Warning($"VFX list could not be loaded: {ex.Message}");
+            }
+        });
     }
 
     // Lists the maps (names from valorant-api.com) that exist in the local game files.

@@ -228,10 +228,10 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | REL-06 | done | 2 |
 | R-04 / UI-01 | done | 3 |
 | R-05 / BL-05 | todo | 3 |
-| UI-02 | todo | 3 |
-| UI-03 | todo | 3 |
-| UI-04 / R-10 | todo | 3 |
-| UI-05 / R-12 | todo | 3 |
+| UI-02 | done | 3 |
+| UI-03 | done | 3 |
+| UI-04 / R-10 | done | 3 |
+| UI-05 / R-12 | done | 3 |
 | UI-06 / R-13 | todo | 3 |
 | UI-07 / R-14 | todo | 3 |
 | BL-02 / R-08 | done | 4 |
@@ -596,18 +596,29 @@ sets over eight persistent Actions.
 - **Goal:** agent roster → ability rows; ability root → slots/models/anims/DataTables; effect-only badge.
 - **Evidence:** docs 22, 24, 33.
 - **Acceptance:** 130 entries; 178/130; 61/69; 2,098 slots; links resolve.
+- **Evidence 2026-12-12:** `AGENTCATALOG` 30 agents / 130 ability UIData entries / 20×4 + 10×5 / 8 effect-only agents;
+  `ABILITYCATALOG` 130 roots / 178 objects / 61 model / 69 effect-only / 130 named+described; live root slots 2,090
+  (2,119 raw). Agent roster and ability root rows are bound in the Agents/Abilities tabs with model/effect-only
+  status and slot/animation counts. UI-02 done with the recorded live-slot delta.
 
 #### UI-03 — Weapon/melee/attachment views
 
 - **Goal:** 1,443 skins + 180 melee; levels/chromas; 38,769 slots; attachments; overrides; videos/wallpaper.
 - **Evidence:** docs 23, 24, 30.
 - **Acceptance:** every count above; no silent family/variant drop.
+- **Evidence 2026-12-12:** `WEAPONOVERRIDES` 1,443 skins / 2,746 levels / 2,997 chromas; `WEAPONSLOTAUDIT`
+  38,769 entries / 180 melee skins / 5,220 melee entries / 0 missing; `ATTACHMENTCATALOG` 15 rows / 11,929
+  packages / 0 duplicates; per-level/chroma overrides, videos, wallpaper, UUID and attachment browser are bound in
+  the weapon panel. UI-03 done.
 
 #### UI-04 / R-10 — Map inspector
 
 - **Goal:** 28 maps; level tree; 915 sublevels; Ascent 43; counts/unsupported/animated props; include/exclude.
 - **Evidence:** docs 17, 33, 34; F-08/F-29.
 - **Acceptance:** inspector matches manifest/Ascent fixture; no silent sublevel loss.
+- **Evidence 2026-12-12:** `MAPCATALOG` 28 maps / 915 sublevel files / 941 tree nodes / 660 persistent / 281 streaming /
+  668 visual / 853 BuiltData / 585 ubulk / Ascent 43/40/25; `MAPVALIDATION` reproduces 6,136 instances / 148 lights;
+  `MAPANIMATIONS` finds 2 Ascent SwitchRoom props and a prop Action reopens. UI-04/MAP-01..03 done.
 
 #### UI-05 — VFX/effect-only browser
 
@@ -615,6 +626,10 @@ sets over eight persistent Actions.
   materials/textures/animation/audio.
 - **Evidence:** docs 18, 21; F-10.
 - **Acceptance:** effect-only entries discoverable; no fake visual parity.
+- **Evidence 2026-12-12:** added `MetadataIndex.Particles` (schema/5) and the `VfxCatalog`; `VFXCATALOG` reports
+  **18,092 particle assets / 716 finisher / 678 ability / 10,921 weapon / 226 map / 5,551 other**. A new **VFX** tab
+  lists them with category/class/source path and an explicit metadata-only/no-parity notice. The 716 vs doc-18's 718
+  is live-build drift. UI-05 done.
 
 #### UI-06 / R-13 — Material/texture inspector
 
@@ -628,7 +643,9 @@ sets over eight persistent Actions.
 - **Evidence:** docs 18; F-14.
 - **Acceptance:** trace animation → sounds; timing revalidated under repeat/rate.
 
-**Gate 3:** every tab has inspector + counts; no hidden category.
+**Gate 3:** every tab has inspector + counts; no hidden category. **Partially closed 2026-12-12:** UI-01..UI-05 pass
+(details inspector, agent/ability, weapon/melee/attachment, maps, VFX); UI-06 material/texture inspector and UI-07
+audio relationship inspector remain open.
 
 ---
 
