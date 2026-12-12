@@ -920,3 +920,19 @@ VP_ANIMSET_OK 2
 The attack montage resolves to the melee attack clip and persists as an independent Action on the FP arms. The
 Afterglow buddy scene keeps its charm idle Action (1 Action after reopen) and carries `Collectible.IdleFx/FireFx`
 metadata from the explicit `CharmAttachment` fields. FXC remains metadata/proxy data, not a fake particle rebuild.
+
+## Gate 4 status (2026-12-12)
+
+Passing:
+
+- BL-02/R-08 Action library: 3 sets / 8 independent Actions, source metadata, one-click switch, 50-Action stress.
+- R-29/BL-01 per-perspective guns: shared armature/mesh data, FP GN vs TP GNTP Actions, TP magazine/sight attachments.
+- BL-04/R-26 receipts: imported/failed JSON receipts, pending IDs, timeout, UI status.
+- BL-08 melee/buddy: melee attack Action on FP arms + Afterglow buddy idle/FXC metadata, save/reopen.
+
+Blocked:
+
+- R-06/BL-07 Blender CI needs a self-hosted Windows runner with Blender 5.2. Local tests are green, but no CI job can
+  gate a release. Provisioning the runner is infrastructure only the user can provide.
+
+Open Phase 4 tasks: BL-03 incremental/conflict safety and BL-06 library organization.

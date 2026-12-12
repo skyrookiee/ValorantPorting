@@ -240,7 +240,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | BL-04 / R-26 | done | 4 |
 | BL-06 | todo | 4 |
 | BL-08 | done | 4 |
-| R-06 / BL-07 | todo | 4 |
+| R-06 / BL-07 | blocked | 4 |
 | MAP-01 / R-10 | todo | 5 |
 | MAP-02 / R-11 | todo | 5 |
 | MAP-03 / R-27 | todo | 5 |
@@ -703,8 +703,15 @@ sets over eight persistent Actions.
   sockets, scene reuse, melee/buddy, set switching.
 - **Evidence:** docs 05, 27; F-06.
 - **Acceptance:** green Blender job on release commit; failures block release.
+- **Blocker 2026-12-12:** no self-hosted Windows runner with Blender 5.2 is configured in this repository. The local
+  scripts (`test_animset_scene.py`, `test_action_sets.py`, `test_per_perspective_gun.py`, `test_receipts.py`,
+  `test_event_markers.py`, plus the existing socket/LOD/action tests) are green on the audit machine, but there is no
+  CI job to gate a release. Needs a runner registration / Blender install that only the user can provision. Gate 4
+  remains open on this infrastructure dependency; BL-02, R-29, BL-04 and BL-08 pass.
 
-**Gate 4:** Action library, per-perspective gun, receipt and Blender CI pass.
+**Gate 4:** Action library, per-perspective gun, receipt and Blender CI pass. **Partially closed 2026-12-12:**
+BL-02/R-08, R-29/BL-01, BL-04/R-26 and BL-08 pass with reopened .blend evidence; R-06 is blocked on a self-hosted
+Blender 5.2 CI runner (infrastructure only the user can provision). BL-03/BL-06 remain open Phase 4 tasks.
 
 ---
 
