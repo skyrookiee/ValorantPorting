@@ -1122,6 +1122,10 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
+                                    <TextBlock Text="{Binding WeaponOverrides}" FontSize="10" Opacity="0.5"
+                                               TextWrapping="Wrap" MaxHeight="110" TextTrimming="CharacterEllipsis"
+                                               Margin="0 4 0 0" Visibility="{Binding WeaponOverridesVisibility}"
+                                               ToolTip="{Binding WeaponOverrides}" />
                                 </StackPanel>
                             </StackPanel>
                             <Separator Grid.Row="1" Style="{StaticResource NamedSeparator}" Tag="STYLES" />

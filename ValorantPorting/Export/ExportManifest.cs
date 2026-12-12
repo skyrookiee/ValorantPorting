@@ -18,6 +18,10 @@ public sealed class ExportManifest
     public string Name;
     public string AssetType;
     public string SourceAsset;
+    // Weapon-only selection provenance: the 0-based level override that was exported (null = max level) and the
+    // chroma class whose materials/attachments were applied.
+    public int? SelectedWeaponLevel;
+    public string SelectedWeaponChroma = "";
     public List<ManifestPart> Parts = new();
     public List<string> Animations = new();
     public List<ManifestAnimationClip> AnimationClips = new();
@@ -416,6 +420,8 @@ public sealed class ExportManifest
             Name = data.Name,
             AssetType = data.Type,
             SourceAsset = sourceAsset ?? "",
+            SelectedWeaponLevel = data.WeaponLevel,
+            SelectedWeaponChroma = data.WeaponChroma,
         };
         if (animations is not null) manifest.Animations.AddRange(animations);
         manifest.Append(data);

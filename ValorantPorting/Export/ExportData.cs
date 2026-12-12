@@ -15,6 +15,8 @@ public class ExportData
     public string Name;
     public List<ExportPart> Parts = new();
     public string Type;
+    public int? WeaponLevel;       // selected level override (0-based); null = the skin's max level
+    public string WeaponChroma = ""; // selected chroma class path
     public AgentGlow.Spec? Glow; // an agent's in-game glow (Reyna's heart, her ultimate's tattoos), rebuilt in Blender
     public List<AgentEffects.Spawn>? Effects; // an agent's ability particle effects, rebuilt in Blender
 
@@ -58,6 +60,8 @@ public class ExportData
                     data.Effects = AgentEffects.For(data.Parts);
                     break;
                 case EAssetType.Weapon:
+                    data.WeaponLevel = choices.WeaponLevel;
+                    data.WeaponChroma = style?.GetPathName() ?? "";
                     ExportHelpers.Weapon(data.Parts, style, choices.WeaponLevel);
                     break;
                 case EAssetType.GunBuddy:

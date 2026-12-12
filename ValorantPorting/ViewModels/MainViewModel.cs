@@ -49,6 +49,25 @@ public partial class MainViewModel : ObservableObject
     public Visibility SourceMetadataVisibility =>
         string.IsNullOrEmpty(SourceMetadata) ? Visibility.Collapsed : Visibility.Visible;
 
+    // Weapon detail: non-null level/chroma overrides for the selected skin. Level changes rebuild it; chroma selection
+    // is pushed by StyleSelector.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WeaponOverridesVisibility))]
+    private string weaponOverrides = "";
+    public Visibility WeaponOverridesVisibility =>
+        string.IsNullOrEmpty(WeaponOverrides) ? Visibility.Collapsed : Visibility.Visible;
+    private WeaponDetailCatalog.SkinDetail? weaponDetail;
+    private string selectedWeaponChroma = "";
+    public string SelectedWeaponChroma
+    {
+        get => selectedWeaponChroma;
+        set
+        {
+            if (!SetProperty(ref selectedWeaponChroma, value)) return;
+            RefreshWeaponOverrides();
+        }
+    }
+
     // Agents tab: the source UIData.Abilities roster for the selected agent. Model status is joined from the Abilities
     // catalog when it loads, so effect-only slots are labeled instead of missing.
     [ObservableProperty]
@@ -72,6 +91,9 @@ public partial class MainViewModel : ObservableObject
         AgentRoster = new ObservableCollection<AgentAbilityRow>();
         AgentRosterSummary = "";
         AgentDescription = "";
+        weaponDetail = null;
+        WeaponOverrides = "";
+        selectedWeaponChroma = "";
         if (value is not AssetSelectorItem tile) return;
 
         static string? ShortAssetName(CUE4Parse.UE4.Objects.UObject.FSoftObjectPath path)
@@ -170,6 +192,19 @@ public partial class MainViewModel : ObservableObject
                 });
             });
         }
+        if (type == EAssetType.Weapon)
+        {
+            _ = Task.Run(() =>
+            {
+                var detail = WeaponDetailCatalog.Build(provider, path);
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    if (!ReferenceEquals(currentAsset, tile)) return;
+                    weaponDetail = detail;
+                    RefreshWeaponOverrides();
+                });
+            });
+        }
         _ = Task.Run(() =>
         {
             var result = type == EAssetType.Character
@@ -221,6 +256,23 @@ public partial class MainViewModel : ObservableObject
         if (!string.IsNullOrEmpty(agent.Uuid)) parts.Add(agent.Uuid);
         AgentRosterSummary = string.Join("  ·  ", parts);
     }
+
+    private void RefreshWeaponOverrides()
+    {
+        if (weaponDetail is not { } detail)
+        {
+            WeaponOverrides = "";
+            return;
+        }
+        var index = Math.Clamp(SelectedLevel, 0, Math.Max(0, detail.Levels.Count - 1));
+        var level = detail.Levels.ElementAtOrDefault(index);
+        var chroma = detail.Chromas.FirstOrDefault(item =>
+                         item.Path.Equals(SelectedWeaponChroma, StringComparison.OrdinalIgnoreCase)) ??
+                     detail.Chromas.FirstOrDefault();
+        WeaponOverrides = WeaponDetailCatalog.Describe(level, chroma);
+    }
+
+    partial void OnSelectedLevelChanged(int value) => RefreshWeaponOverrides();
 
     public EAssetType CurrentAssetType;
 

@@ -598,3 +598,37 @@ Doc 30 recorded 2,098 root-deduplicated slots and 2,119 per-primary-asset rows. 
 (8-slot drift) and the audit JSON's raw row count is 2,119; per-row dedup gives 2,090. Top roots match doc 30
 (M-pulse 49, Suspension 46, Dimensional Drift 36, High Gear 35, Thrash 33). The remaining CAT-02 gap is
 DataTables/VFX/audio breadth, not the root/model split.
+
+## Phase 1 — Weapon detail/override inspector (CAT-03/R-24)
+
+Added `ValorantPorting/Export/WeaponDetailCatalog.cs`:
+
+- Resolves `Levels`/`Chromas` from hard classes, soft paths or package indices.
+- Each level: UUID, StreamedVideo, BulletMeshOverride, BulletMaterialOverride, Shell Casing 1P/3P, shell materials,
+  BuddyMount/material, direct `EffectContainerOverrides`, ModelViewerFXC.
+- Each chroma: UUID, StreamedVideo, ModelViewerFXC and `AttachmentOverrides`.
+- Direct (not inherited) reads for per-level overrides; inherited reads for chroma attachment overrides and skin
+  metadata.
+
+Census evidence:
+
+```text
+WEAPONOVERRIDES skins=1443 levels=2746 chromas=2997
+                bullet=556 shell=537 buddy=593 effects=1599
+                viewer=2454 (levels=1471 chromas=983)
+                videos=2778 (levels=1883 chromas=895)
+                chromaAttachments=943 skinAttachments=779 failed=0
+```
+
+AK Hellfire detail: 4 levels and 4 chromas; Lv1-4 have per-level UUID/video/bullet/shell/buddy, Lv3-4 viewer FX;
+v1-v3 have one RedDot attachment override each.
+
+Manifest traceability:
+
+```text
+WEAPONMANIFEST level=0 chroma=/Game/.../Chromas/v1/AK_Hellfire_v1_PrimaryAsset...
+                parts=3 materials=9
+```
+
+The weapon panel shows the selected level/chroma overrides; level changes rebuild it and StyleSelector pushes the
+selected chroma. `selftest` **34/34**.

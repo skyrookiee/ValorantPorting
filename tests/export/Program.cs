@@ -2745,6 +2745,91 @@ internal static class Program
             return agents.Count == 30 ? 0 : 1;
         }
 
+        if (args.Contains("weapondetail"))
+        {
+            var terms = args.SkipWhile(a => a != "weapondetail").Skip(1).ToList();
+            var skinPath = terms.FirstOrDefault() ?? "/Game/Equippables/Guns/Rifles/AK/Hellfire/AK_Hellfire_PrimaryAsset";
+            var detail = WeaponDetailCatalog.Build(vm.Provider, skinPath);
+            if (detail == null) { Console.WriteLine("WEAPONDETAIL_NONE " + skinPath); return 1; }
+            Console.WriteLine($"WEAPONDETAIL skin={detail.Name} levels={detail.Levels.Count} chromas={detail.Chromas.Count} " +
+                              $"theme={detail.Theme} tier={detail.Tier} wallpaper={detail.Wallpaper} uuid={detail.Uuid} " +
+                              $"defaultChroma={detail.DefaultChroma}");
+            foreach (var level in detail.Levels)
+                Console.WriteLine($"WEAPONLEVEL {level.Index + 1} {level.Path} | bullet={level.BulletMesh} | " +
+                                  $"bulletMat={level.BulletMaterial} | shell1P={level.ShellCasing1P} | shell3P={level.ShellCasing3P} | " +
+                                  $"buddy={level.BuddyMount} | effects={level.EffectOverrides.Count} | video={level.Video} | " +
+                                  $"viewer={level.ModelViewerFxc} | uuid={level.Uuid}");
+            foreach (var chroma in detail.Chromas)
+                Console.WriteLine($"WEAPONCHROMA {chroma.Index + 1} {chroma.Path} | attachments={chroma.AttachmentOverrides.Count} | " +
+                                  $"video={chroma.Video} | viewer={chroma.ModelViewerFxc} | uuid={chroma.Uuid}");
+            Console.WriteLine("WEAPONDETAIL_DESCRIBE");
+            Console.WriteLine(WeaponDetailCatalog.Describe(detail.Levels.FirstOrDefault(),
+                detail.Chromas.FirstOrDefault()));
+            return 0;
+        }
+
+        if (args.Contains("weaponoverridecensus"))
+        {
+            var skins = AssetCatalog.WeaponSkins(vm.AssetDataBuffers);
+            int levels = 0, chromas = 0, bullet = 0, shell = 0, buddy = 0, effects = 0, viewer = 0, videos = 0,
+                chromaAttachments = 0, skinAttachments = 0, levelAttachmentSkins = 0, failed = 0;
+            int levelViewer = 0, chromaViewer = 0, levelVideos = 0, chromaVideos = 0;
+            int directSkinAttachments = 0, anyChromaAttachmentSkins = 0, skinOrChromaAttachments = 0;
+            foreach (var skin in skins)
+            {
+                var detail = WeaponDetailCatalog.Build(vm.Provider, skin);
+                if (detail == null) { failed++; continue; }
+                levels += detail.Levels.Count;
+                chromas += detail.Chromas.Count;
+                if (detail.HasLevelAttachmentOverrides) levelAttachmentSkins++;
+                if (detail.HasSkinAttachmentOverrides) skinAttachments++;
+                if (detail.HasDirectSkinAttachmentOverrides) directSkinAttachments++;
+                if (detail.Chromas.Any(chroma => chroma.AttachmentOverrides.Count > 0)) anyChromaAttachmentSkins++;
+                if (detail.HasSkinAttachmentOverrides ||
+                    detail.Chromas.Any(chroma => chroma.AttachmentOverrides.Count > 0)) skinOrChromaAttachments++;
+                foreach (var level in detail.Levels)
+                {
+                    if (level.BulletMesh.Length > 0) bullet++;
+                    if (level.ShellCasing1P.Length > 0) shell++;
+                    if (level.BuddyMount.Length > 0) buddy++;
+                    if (level.EffectOverrides.Count > 0) effects++;
+                    if (level.ModelViewerFxc.Length > 0) { viewer++; levelViewer++; }
+                    if (level.Video.Length > 0) { videos++; levelVideos++; }
+                }
+                foreach (var chroma in detail.Chromas)
+                {
+                    if (chroma.AttachmentOverrides.Count > 0) chromaAttachments++;
+                    if (chroma.ModelViewerFxc.Length > 0) { viewer++; chromaViewer++; }
+                    if (chroma.Video.Length > 0) { videos++; chromaVideos++; }
+                }
+            }
+            Console.WriteLine($"WEAPONOVERRIDES skins={skins.Count} levels={levels} chromas={chromas} " +
+                              $"bullet={bullet} shell={shell} buddy={buddy} effects={effects} " +
+                              $"viewer={viewer} (levels={levelViewer} chromas={chromaViewer}) " +
+                              $"videos={videos} (levels={levelVideos} chromas={chromaVideos}) " +
+                              $"chromaAttachments={chromaAttachments} skinAttachments={skinAttachments} " +
+                              $"directSkinAttachments={directSkinAttachments} anyChromaAttachmentSkins={anyChromaAttachmentSkins} " +
+                              $"skinOrChromaAttachments={skinOrChromaAttachments} " +
+                              $"levelAttachmentSkins={levelAttachmentSkins} failed={failed}");
+            return failed == 0 ? 0 : 1;
+        }
+
+        if (args.Contains("weaponmanifest"))
+        {
+            const string skinPath = "/Game/Equippables/Guns/Rifles/AK/Hellfire/AK_Hellfire_PrimaryAsset.AK_Hellfire_PrimaryAsset_C";
+            const string chromaPath = "/Game/Equippables/Guns/Rifles/AK/Hellfire/Chromas/v1/AK_Hellfire_v1_PrimaryAsset.AK_Hellfire_v1_PrimaryAsset_C";
+            var skin = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(skinPath)?.ClassDefaultObject.Load();
+            var chroma = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(chromaPath);
+            if (skin == null || chroma == null) { Console.WriteLine("WEAPONMANIFEST_NONE"); return 1; }
+            var weaponData = await ExportData.Create(skin, EAssetType.Weapon, chroma, new ExportChoices(0), skin);
+            var manifest = ExportManifest.From(weaponData, "blender", skinPath);
+            Console.WriteLine($"WEAPONMANIFEST level={manifest.SelectedWeaponLevel} " +
+                              $"chroma={manifest.SelectedWeaponChroma} parts={manifest.Parts.Count} " +
+                              $"materials={manifest.Parts.Sum(part => part.Materials.Count)}");
+            return manifest.SelectedWeaponLevel == 0 &&
+                   manifest.SelectedWeaponChroma.Contains("AK_Hellfire_v1", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
+        }
+
         if (args.Contains("metaindex"))
         {
             var indexPath = Path.Combine(outDir, "metadata-index.json");
@@ -3214,6 +3299,46 @@ internal static class Program
         Check("fidelity coverage", report.Contains("## Coverage", StringComparison.Ordinal));
         Check("fidelity approximations", report.Contains("Known approximations", StringComparison.Ordinal));
         Check("fidelity source", report.Contains("/Game/Selftest", StringComparison.Ordinal));
+
+        var weaponData = new ExportData
+        {
+            Name = "Weapon",
+            Type = "Weapon",
+            WeaponLevel = 2,
+            WeaponChroma = "/Game/Chroma.Chroma_C",
+        };
+        var weaponManifest = ExportManifest.From(weaponData, "blender", "/Game/Skin");
+        Check("weapon level traceable", weaponManifest.SelectedWeaponLevel == 2);
+        Check("weapon chroma traceable", weaponManifest.SelectedWeaponChroma == "/Game/Chroma.Chroma_C");
+        var detailText = WeaponDetailCatalog.Describe(
+            new WeaponDetailCatalog.LevelDetail
+            {
+                Index = 3,
+                BulletMesh = "/Game/Bullet.Bullet",
+                EffectOverrides =
+                {
+                    new WeaponDetailCatalog.Override
+                    {
+                        Property = "/Game/Base.Base_C",
+                        Path = "/Game/Hellfire.Hellfire_C",
+                    },
+                },
+            },
+            new WeaponDetailCatalog.ChromaDetail
+            {
+                Index = 0,
+                AttachmentOverrides =
+                {
+                    new WeaponDetailCatalog.Override
+                    {
+                        Property = "/Game/RedDot.RedDot_C",
+                        Path = "/Game/RedDot_V1.RedDot_V1_C",
+                    },
+                },
+            });
+        Check("weapon detail level", detailText.Contains("Lv4", StringComparison.Ordinal));
+        Check("weapon detail effect", detailText.Contains("effects 1", StringComparison.Ordinal));
+        Check("weapon detail chroma", detailText.Contains("attachments 1", StringComparison.Ordinal));
 
         Console.WriteLine("SELFTEST passed=" + passed + " failed=" + failed);
         return failed == 0 ? 0 : 1;

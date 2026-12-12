@@ -212,8 +212,8 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-19 / CAT-02 | active | 1 |
 | CAT-01 | done | 1 |
 | R-21 / CAT-04 | done | 1 |
-| CAT-03 | todo | 1 |
-| R-24 | todo | 1 |
+| CAT-03 | done | 1 |
+| R-24 | done | 1 |
 | R-22 / CAT-05 | todo | 1 |
 | R-25 / CAT-06 | todo | 1 |
 | CAT-07 / R-12 | todo | 1 |
@@ -382,6 +382,13 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
 - **Evidence:** docs 23, 24, 30; F-26.
 - **Acceptance:** all counts above; every non-null override shown; selected level/chroma recorded in manifest.
 - **Tests:** AK Lv1–Lv4, v1–v3; 2,746/2,997 census.
+- **Evidence 2026-12-12:** new `WeaponDetailCatalog` reads `Levels`/`Chromas` (hard, soft and package-index forms) and
+  each level's `SkinAttachment`/chroma's `EquippableSkinChroma`. `weaponoverridecensus` reports **1,443 skins /
+  2,746 levels / 2,997 chromas / 556 bullet / 537 shell / 593 buddy / 1,599 effects / 1,471 level viewer FX /
+  1,883 level videos / 943 chroma attachment overrides / 0 failed**; chroma viewer 983 and videos 895 also match
+  doc 23. AK Hellfire detail: 4 levels, 4 chromas, Lv1-4 UUID/video/bullet/shell/buddy/effects, v1-v3 RedDot
+  attachment overrides. A real `weaponmanifest` export records `level=0` and the v1 chroma path in the manifest.
+  `selftest` **34/34**.
 
 #### R-24 — Per-level/per-chroma override inspector
 
@@ -390,6 +397,11 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
 - **Evidence:** docs 23, 24; F-26.
 - **Acceptance:** every non-null override is visible and traceable; selected level/chroma is recorded in the manifest.
 - **Tests:** AK Lv1–Lv4 and v1–v3; override counts match Section 1.2.
+- **Evidence 2026-12-12:** the weapon panel shows a `WeaponOverrides` block for the selected level/chroma; level
+  changes rebuild it, `StyleSelector` pushes the selected chroma class. All values are source object paths (full text
+  in the tooltip). `ExportData.WeaponLevel/WeaponChroma` flow into `ExportManifest.SelectedWeaponLevel/
+  SelectedWeaponChroma`; `weaponmanifest` verified a real AK Hellfire Lv1 + v1 export (`parts=3 materials=9`).
+  `selftest` **34/34** includes level/chroma traceability and override-label checks.
 
 #### R-22 / CAT-05 — Attachment browser
 

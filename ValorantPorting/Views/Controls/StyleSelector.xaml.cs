@@ -6,6 +6,7 @@ using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using CUE4Parse.UE4.Objects.Core.i18N;
 using SkiaSharp;
+using ValorantPorting.Services;
 
 namespace ValorantPorting.Views.Controls;
 
@@ -43,6 +44,9 @@ public partial class StyleSelector
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (Options.SelectedItem is not StyleSelectorItem selectedItem) return;
+        // The weapon inspector uses the chroma class path (Chromas array entry), not the UIData swatch object.
+        if (selectedItem.ObjectData is not null)
+            AppVM.MainVM.SelectedWeaponChroma = selectedItem.ObjectData.GetPathName();
     }
 
     private void DrawBackground(SKCanvas canvas, int size)
