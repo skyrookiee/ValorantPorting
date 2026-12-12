@@ -774,6 +774,10 @@
                                 <TextBlock Text="{Binding SelectedAnimationRelationship}" FontSize="10" Opacity="0.55"
                                            TextWrapping="Wrap" Visibility="{Binding SelectedAnimationRelationshipVisibility}"
                                            ToolTip="Explicit source slot relationships for the scene agent/gun/ability" />
+                                <TextBlock Text="{Binding SelectedAnimationSounds}" FontSize="10" Opacity="0.55"
+                                           TextWrapping="Wrap" Margin="0 2 0 0"
+                                           Visibility="{Binding SelectedAnimationSoundsVisibility}"
+                                           ToolTip="Wwise sound cues played by the selected animation" />
                                 <Border Background="#33261A" BorderBrush="#7A5524" BorderThickness="1" CornerRadius="4" Padding="8 6" Margin="0 8 0 0"
                                         Visibility="{Binding SelectedAnimation.IsAdditive, Converter={StaticResource FavoriteVisibility}, FallbackValue=Collapsed}">
                                     <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#FFD08A">
@@ -1188,6 +1192,10 @@
                                                TextWrapping="Wrap" MaxHeight="110" TextTrimming="CharacterEllipsis"
                                                Margin="0 4 0 0" Visibility="{Binding WeaponOverridesVisibility}"
                                                ToolTip="{Binding WeaponOverrides}" />
+                                    <TextBlock Text="{Binding MaterialSummary}" FontSize="10" Opacity="0.55"
+                                               TextWrapping="Wrap" MaxHeight="160" TextTrimming="CharacterEllipsis"
+                                               Margin="0 4 0 0" Visibility="{Binding MaterialSummaryVisibility}"
+                                               ToolTip="{Binding MaterialSummary}" />
                                     <TextBlock Text="{Binding CollectibleSummary}" FontSize="10" Opacity="0.55"
                                                TextWrapping="Wrap" Margin="0 4 0 0" ToolTip="{Binding CollectibleSummary}"
                                                Visibility="{Binding CollectibleSummaryVisibility}" />

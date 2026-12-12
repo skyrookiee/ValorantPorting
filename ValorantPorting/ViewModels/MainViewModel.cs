@@ -15,6 +15,7 @@ using CommunityToolkit.Mvvm.Input;
 using CUE4Parse.FileProvider;
 using CUE4Parse.UE4.AssetRegistry.Objects;
 using CUE4Parse.UE4.Assets.Exports;
+using CUE4Parse.UE4.Objects.Engine;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Export;
 using ValorantPorting.Export.Blender;
@@ -56,6 +57,11 @@ public partial class MainViewModel : ObservableObject
     private string weaponOverrides = "";
     public Visibility WeaponOverridesVisibility =>
         string.IsNullOrEmpty(WeaponOverrides) ? Visibility.Collapsed : Visibility.Visible;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MaterialSummaryVisibility))]
+    private string materialSummary = "";
+    public Visibility MaterialSummaryVisibility =>
+        string.IsNullOrEmpty(MaterialSummary) ? Visibility.Collapsed : Visibility.Visible;
     private WeaponDetailCatalog.SkinDetail? weaponDetail;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AttachmentBrowserVisibility))]
@@ -120,6 +126,7 @@ public partial class MainViewModel : ObservableObject
         AgentDescription = "";
         weaponDetail = null;
         WeaponOverrides = "";
+        MaterialSummary = "";
         selectedWeaponChroma = "";
         collectibleInfo = null;
         CollectibleSummary = "";
@@ -373,6 +380,45 @@ public partial class MainViewModel : ObservableObject
                          item.Path.Equals(SelectedWeaponChroma, StringComparison.OrdinalIgnoreCase)) ??
                      detail.Chromas.FirstOrDefault();
         WeaponOverrides = WeaponDetailCatalog.Describe(level, chroma, detail);
+        RefreshMaterialSummary();
+    }
+
+    private int materialGeneration;
+
+    private void RefreshMaterialSummary()
+    {
+        if (CurrentAssetType != EAssetType.Weapon || currentAsset is not AssetSelectorItem asset ||
+            AppVM.CUE4ParseVM?.Provider is not { } provider)
+        {
+            MaterialSummary = "";
+            return;
+        }
+        var generation = ++materialGeneration;
+        var skin = asset.MainAsset;
+        var chromaPath = SelectedWeaponChroma;
+        var level = SelectedLevel;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                UObject? chroma = string.IsNullOrEmpty(chromaPath)
+                    ? null
+                    : provider.LoadPackageObject<UBlueprintGeneratedClass>(chromaPath);
+                var materials = MaterialInspector.Build(skin, chroma, level);
+                var text = MaterialInspector.Describe(materials);
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    if (generation == materialGeneration) MaterialSummary = text;
+                });
+            }
+            catch (Exception ex)
+            {
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    if (generation == materialGeneration) MaterialSummary = "material inspect failed: " + ex.Message;
+                });
+            }
+        });
     }
 
     // One-time attachment browser for the whole family; the 15 registry assets, not 11,929 packages.
@@ -444,12 +490,47 @@ public partial class MainViewModel : ObservableObject
     private string selectedAnimationRelationship = "";
     public Visibility SelectedAnimationRelationshipVisibility =>
         string.IsNullOrEmpty(SelectedAnimationRelationship) ? Visibility.Collapsed : Visibility.Visible;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedAnimationSoundsVisibility))]
+    private string selectedAnimationSounds = "";
+    public Visibility SelectedAnimationSoundsVisibility =>
+        string.IsNullOrEmpty(SelectedAnimationSounds) ? Visibility.Collapsed : Visibility.Visible;
 
     // Riot splits many 3rd person animations into an upper body ("_UB") and a lower body ("_LB") half
     partial void OnSelectedAnimationChanged(AnimationItem? value)
     {
         UpdateRepeatVisibility();
         UpdateSelectedAnimationRelationship();
+        UpdateSelectedAnimationSounds(value);
+    }
+
+    // UI-07: trace the selected animation to its Wwise events (the AK Hellfire reload has 8 cues).
+    private void UpdateSelectedAnimationSounds(AnimationItem? item)
+    {
+        SelectedAnimationSounds = "";
+        if (item == null || AppVM.CUE4ParseVM?.Provider is not { } provider) return;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var sources = AnimationSounds.SourcesOf(item);
+                var cues = sources.SelectMany(source => AnimationSounds.Read(provider, source)).ToList();
+                var names = cues.Select(cue => cue.EventPath[(cue.EventPath.LastIndexOf('/') + 1)..])
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var text = cues.Count == 0
+                    ? ""
+                    : $"{cues.Count} sound cue(s) from {sources.Count} source(s)  ·  " +
+                      string.Join(", ", names.Take(10)) + (names.Count > 10 ? "…" : "");
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    if (ReferenceEquals(SelectedAnimation, item)) SelectedAnimationSounds = text;
+                });
+            }
+            catch (Exception)
+            {
+                // no sound relationship: leave the line hidden
+            }
+        });
     }
 
     // Shows which explicit source slots (agent face/lower body, weapon 1P/3P) reference the selected clip. This is

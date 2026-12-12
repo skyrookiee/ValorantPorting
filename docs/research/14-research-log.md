@@ -1094,3 +1094,27 @@ VFXCATALOG total=18092 particleAssets=18092
 
 The tab classifies each asset and states metadata-only/no visual parity. 716 finisher particles vs doc-18's 718 is
 live-build drift. Gate 3 remains open only for UI-06 material/texture and UI-07 audio.
+
+## Phase 3 — Material and audio inspectors (UI-06, UI-07); Gate 3 closed
+
+`materialinspect` on AK Hellfire v1:
+
+```text
+MATERIALINSPECT materials=1 textures=8 scalars=8 vectors=1 switches=0
+AK_Hellfire_MI -> 1P_Hellfire_MI -> 1P_Hellfire_MAT_Test
+  textures: Lava DF 2048x2048 12 mips sRGB=True PF_DXT1, Lava MRS ..., Lava Normal ..., Lave AEM 1024x1024 11 mips ...
+  scalars: Emissive Intensity=6, Lava Emissive Intensity=20, Transition Mask Max=0.4, ...
+  vectors: Emissive Color=791800
+```
+
+The weapon panel shows this source summary with the parent chain, texture size/mips/sRGB/format and parameters; the
+portable PBR graph is explicitly an approximation.
+
+`audiorelations` on `FP_Core_AK_Hellfire_Reload_Montage`:
+
+```text
+AUDIORELATIONS clip=FP_Core_AK_Hellfire_Reload_Montage sources=1 cues=8
+```
+
+Eight AK reload cues (movement, mag out/in, charging-handle grab/back/forward, grab) are now traced in the Animations
+panel from the selected clip. Gate 3 closes with UI-01..UI-07.

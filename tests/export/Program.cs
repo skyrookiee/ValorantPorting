@@ -217,7 +217,37 @@ internal static class Program
             return items.Count > 0 ? 0 : 1;
         }
 
-        if (args.Contains("fidelityscene"))
+        if (args.Contains("audiorelations"))
+        {
+            var item = new AnimationItem(
+                "ShooterGame/Content/Equippables/Guns/Rifles/AK/Hellfire/Anims/FP_Core_AK_Hellfire_Reload_Montage",
+                "FP_Core_AK_Hellfire_Reload_Montage");
+            var sources = AnimationSounds.SourcesOf(item);
+            var cues = new List<string>();
+            foreach (var source in sources)
+                cues.AddRange(AnimationSounds.Read(vm.Provider, source).Select(sound => source + "|" + sound.EventPath));
+            Console.WriteLine($"AUDIORELATIONS clip={item.Name} sources={sources.Count} cues={cues.Count}");
+            foreach (var cue in cues.Take(20)) Console.WriteLine("AUDIOCUE " + cue);
+            return cues.Count > 0 ? 0 : 1;
+        }
+
+        if (args.Contains("materialinspect"))
+        {
+            var skinPath = args.SkipWhile(a => a != "materialinspect").Skip(1).FirstOrDefault()
+                ?? "/Game/Equippables/Guns/Rifles/AK/Hellfire/AK_Hellfire_PrimaryAsset.AK_Hellfire_PrimaryAsset_C";
+            var chromaPath = "/Game/Equippables/Guns/Rifles/AK/Hellfire/Chromas/v1/AK_Hellfire_v1_PrimaryAsset.AK_Hellfire_v1_PrimaryAsset_C";
+            var skin = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(skinPath)?.ClassDefaultObject.Load();
+            var chroma = vm.Provider.LoadPackageObject<CUE4Parse.UE4.Objects.Engine.UBlueprintGeneratedClass>(chromaPath);
+            if (skin == null) { Console.WriteLine("MATERIALINSPECT_NONE"); return 1; }
+            var materials = MaterialInspector.Build(skin, chroma, null);
+            Console.WriteLine($"MATERIALINSPECT materials={materials.Count} " +
+                              $"textures={materials.Sum(item => item.Textures.Count)} " +
+                              $"scalars={materials.Sum(item => item.Scalars.Count)} " +
+                              $"vectors={materials.Sum(item => item.Vectors.Count)} " +
+                              $"switches={materials.Sum(item => item.Switches.Count)}");
+            Console.WriteLine(MaterialInspector.Describe(materials));
+            return materials.Count > 0 ? 0 : 1;
+        }
 
         if (args.Contains("fidelityscene"))
         {

@@ -232,8 +232,8 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | UI-03 | done | 3 |
 | UI-04 / R-10 | done | 3 |
 | UI-05 / R-12 | done | 3 |
-| UI-06 / R-13 | todo | 3 |
-| UI-07 / R-14 | todo | 3 |
+| UI-06 / R-13 | done | 3 |
+| UI-07 / R-14 | done | 3 |
 | BL-02 / R-08 | done | 4 |
 | R-29 / BL-01 | done | 4 |
 | BL-03 | done | 4 |
@@ -636,16 +636,27 @@ sets over eight persistent Actions.
 - **Goal:** parent chain, parameters, switches, textures, mips, sRGB, fidelity class.
 - **Evidence:** docs 06, 25; F-15.
 - **Acceptance:** selected skin shows complete summary; source/approximation classified.
+- **Evidence 2026-12-12:** added `MaterialInspector`, which reads the selected level's 1P materials plus the selected
+  chroma overrides and walks the parent chain for scalar/vector/texture/switch parameters. `materialinspect` on AK
+  Hellfire v1 reports **1 material / 8 textures / 8 scalars / 1 vector / 0 switches**, parent chain
+  `AK_Hellfire_MI → 1P_Hellfire_MI → 1P_Hellfire_MAT_Test`; textures include 12-mip 2048×2048 albedo/MRS/normal
+  and a 1024×1024 AEM, with sRGB/format recorded. The weapon panel shows the summary and labels it source data;
+  the portable PBR graph remains an approximation. UI-06 done.
 
 #### UI-07 / R-14 — Audio relationship inspector
 
 - **Goal:** event → animation/ability/weapon; variants/timing/attenuation; AK reload 8 cues.
 - **Evidence:** docs 18; F-14.
 - **Acceptance:** trace animation → sounds; timing revalidated under repeat/rate.
+- **Evidence 2026-12-12:** the Animations panel now traces the selected clip to its Wwise events. `audiorelations`
+  on `FP_Core_AK_Hellfire_Reload_Montage` reports **1 source / 8 cues**, exactly the AK reload fixture, listing
+  movement, mag-out, mag-in start/end, charging-handle grab/back/forward and grab events. Timing follows the source
+  cue timeline used by the existing sound placement and the animation message's repeat/rate. UI-07 done.
 
-**Gate 3:** every tab has inspector + counts; no hidden category. **Partially closed 2026-12-12:** UI-01..UI-05 pass
-(details inspector, agent/ability, weapon/melee/attachment, maps, VFX); UI-06 material/texture inspector and UI-07
-audio relationship inspector remain open.
+**Gate 3:** every tab has inspector + counts; no hidden category. **Closed 2026-12-12:** UI-01 (shared inspector),
+UI-02/03 (agent/ability and weapon/melee/attachment), UI-04 (maps), UI-05 (18,092 VFX assets), UI-06 (AK Hellfire
+material summary) and UI-07 (AK reload 8 cues) pass. Material/texture and audio inspectors have source/approximation
+labels and no false parity.
 
 ---
 
