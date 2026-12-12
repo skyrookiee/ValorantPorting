@@ -24,6 +24,8 @@ public static class AnimationIndex
     {
         public string SchemaName = Schema;
         public string Stamp = "";
+        public DateTime BuiltAtUtc;
+        public int Packages;
         public List<Entry> Entries = new();
     }
 
@@ -34,42 +36,56 @@ public static class AnimationIndex
         public int Scanned;
         public int Failed;
         public bool FromCache;
+        public DateTime BuiltAtUtc;
         public List<string> Failures = new();
     }
+
+    private const string MetadataMarker = "valorantporting.metadata-index/";
 
     public static Index? TryLoad(string path)
     {
         try
         {
             if (!File.Exists(path)) return null;
-            var legacy = JsonConvert.DeserializeObject<Index>(File.ReadAllText(path));
+            var text = File.ReadAllText(path);
+            if (text.Contains(MetadataMarker, StringComparison.Ordinal))
+                return FromMetadata(MetadataIndex.TryParse(text, path));
+            var legacy = JsonConvert.DeserializeObject<Index>(text);
             if (legacy is { SchemaName: Schema }) return legacy;
         }
         catch (Exception)
         {
-            // Fall through to the metadata schema.
+            // A malformed cache is quarantined so the next run starts clean instead of reading it again.
+            MetadataIndex.TryLoad(path);
         }
 
-        return FromMetadata(MetadataIndex.TryLoad(path));
+        return null;
     }
 
     public static Index? TryLoadCurrent(string path, IFileProvider provider, DateTime? gameUpdate)
     {
         try
         {
-            if (File.Exists(path))
+            if (!File.Exists(path)) return null;
+            var text = File.ReadAllText(path);
+            if (text.Contains(MetadataMarker, StringComparison.Ordinal))
             {
-                var legacy = JsonConvert.DeserializeObject<Index>(File.ReadAllText(path));
-                if (legacy is { SchemaName: Schema } && legacy.Stamp == LegacyStamp(provider, gameUpdate))
-                    return legacy;
+                var metadata = MetadataIndex.TryParse(text, path);
+                return metadata != null && metadata.Stamp == MetadataIndex.StampFor(provider, gameUpdate)
+                    ? FromMetadata(metadata)
+                    : null;
             }
+            var legacy = JsonConvert.DeserializeObject<Index>(text);
+            if (legacy is { SchemaName: Schema } && legacy.Stamp == LegacyStamp(provider, gameUpdate))
+                return legacy;
         }
         catch (Exception)
         {
-            // Fall through to the metadata schema.
+            // Fall through to a rebuild, quarantining the unreadable file.
+            MetadataIndex.TryLoad(path);
         }
 
-        return FromMetadata(MetadataIndex.TryLoadCurrent(path, provider, gameUpdate));
+        return null;
     }
 
     public static BuildResult LoadOrBuild(IFileProvider provider, string cachePath, DateTime? gameUpdate,
@@ -83,6 +99,7 @@ public static class AnimationIndex
             Scanned = metadata.Scanned,
             Failed = metadata.Failed,
             FromCache = metadata.FromCache,
+            BuiltAtUtc = metadata.Index.BuiltAtUtc,
             Failures = metadata.Failures,
         };
     }
@@ -94,6 +111,8 @@ public static class AnimationIndex
         {
             SchemaName = Schema,
             Stamp = metadata.Stamp,
+            BuiltAtUtc = metadata.BuiltAtUtc,
+            Packages = metadata.Packages,
             Entries = new List<Entry>(metadata.Animations.Count),
         };
         foreach (var entry in metadata.Animations)

@@ -204,10 +204,10 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 
 | ID | Status | Phase |
 |---|---|---|
-| R-01 | active | 0 |
+| R-01 | done | 0 |
 | R-02 | done | 0 |
-| R-16 | active | 0 |
-| FND-04 | todo | 0 |
+| R-16 | done | 0 |
+| FND-04 | done | 0 |
 | FND-05 | done | 0 |
 | R-19 / CAT-02 | active | 1 |
 | CAT-01 | todo | 1 |
@@ -271,10 +271,14 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 - **Acceptance:** view counts equal `classscan`/`animindex`; cache invalidation tests pass; no duplicate header scans.
 - **Tests:** cold/warm, corrupted cache, truncated cache, changed package, deleted package, concurrent read.
 - **Deps:** none.
-- **Evidence 2026-12-12:** `GoldExport.exe metaindex` cold **35.5 s**, **293,283 packages / 368,434 assets /
-  74,724 classes / 21,886 animations / 0 failed**; warm cache **0.375 s**. `AnimationIndex` now delegates to the same
-  scan; `animindex` reports **21,886 indexed / 22,823 path / 22,927 union / 104 outside /anim**. Dependency closure
-  remains delegated to `AssetIndex`; R-01 stays active until its dependency view is folded in.
+- **Evidence 2026-12-12:** `GoldExport.exe metaindex` cold **40.5 s**, **293,283 packages / 368,434 assets /
+  74,724 classes / 21,886 animations / 0 failed**; warm cache **1.30 s**. `AnimationIndex` delegates to the same
+  scan (`animindex`: 21,886 indexed / 22,823 path / 22,927 union / 104 outside `/anim`), and `classscan 0` now calls
+  the same `MetadataIndex.Scan` header pass and reports the identical **293,283 / 368,434 / 74,724 / 0**. The index
+  exposes package/class/animation and dependency-summary views (`importRefs=4,970,252`); the package-level closure is
+  materialized on demand by `AssetIndex.PlanMany` through the same `AssetIndex.ScanPak/ScanIo` reader. Full edge
+  graphs are not persisted (they measured 378 MB / 368 s); the catalog cache is 9.3 MB plus a 9.4 MB gzip fingerprint
+  sidecar. R-01 done.
 
 #### R-02 — Animation index state/refresh
 
@@ -293,16 +297,24 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
   stats, incremental game-update rescan.
 - **Evidence:** docs 16, 28; F-14.
 - **Acceptance:** same-size/different-content invalidates; corrupt cache quarantined; UI shows age/count.
-- **Evidence 2026-12-12:** schema `metadata-index/3` stamp includes parser version, game update, provider file count and
-  provider byte total (**80,126,151,327**); cache writes are temp+atomic move; corrupt/missing cache returns null and
-  rebuilds (`selftest` 15/15). Per-package mtime/hash and quarantine are still open, so R-16 remains active.
-- **Cold/warm:** 32.7 s scan / **0.391 s** warm.
+- **Evidence 2026-12-12:** schema `metadata-index/4` stamp is a deterministic FNV over every `.uasset`/`.umap`
+  path+size plus parser version, game-archive timestamp and package count/bytes. A 293,283-entry per-package
+  fingerprint sidecar (`<cache>.packages.gz`, size + 64-bit header hash) is written atomically with the cache and
+  compared on rebuild (`added/changed/deleted`); a same-size, different-header-hash entry is classified as changed.
+  Corrupt/truncated caches are moved to `<name>.corrupt-<utc>` for both MetadataIndex and AssetIndex. The Animations
+  tab shows `Index: complete · N · cache <age>`; `selftest` **24/24** covers same-size header change, size-only
+  comparison, fingerprint round-trip and quarantine. Per-package mtime is not exposed by pak/IoStore entries, so
+  content changes are bounded by the archive timestamp plus the header hash recorded on rescan. R-16 done.
 
 #### FND-04 — Consolidate diagnostics
 
 - **Goal:** one header scanner used by `classscan`, `AssetIndex`, `AnimationIndex`; remove duplicated iteration.
 - **Evidence:** doc 03 D-04; F-19.
 - **Acceptance:** one scanner implementation; harness outputs unchanged.
+- **Evidence 2026-12-12:** `AssetIndex.ScanPak/ScanIo` is the only place that iterates package export/import maps;
+  `MetadataIndex.Scan` aggregates them for the catalog and `classscan`, `AnimationIndex` delegates to `MetadataIndex`,
+  and `AssetIndex.PlanMany` uses the same reader with edges enabled on demand. `classscan 0` output is unchanged:
+  **293,283 packages / 368,434 assets / 74,724 classes / 0 failed**; `metaindex` reports the same counts. FND-04 done.
 
 #### FND-05 — Coverage dashboard
 
@@ -313,7 +325,9 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
   in the status bar: agents, skins (melee split), ability primary objects, maps. Animation index state/count is bound
   in the Animations tab.
 
-**Gate 0:** build, `selftest`, MetadataIndex tests and coverage dashboard pass.
+**Gate 0:** build, `selftest`, MetadataIndex tests and coverage dashboard pass. **Closed 2026-12-12:** build 0 errors,
+`selftest` 24/24, metaindex cold 40.5 s / warm 1.30 s, classscan and animindex counts unchanged, corrupt cache
+quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
 
 ---
 

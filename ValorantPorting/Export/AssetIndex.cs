@@ -32,6 +32,7 @@ public static class AssetIndex
         public int Imports;
         public int Assets;
         public int SoftPaths;
+        public int Depends;
         public Dictionary<string, int> Classes = new(StringComparer.OrdinalIgnoreCase);
         public List<AssetRecord> AssetList = new();
         public List<EdgeRecord> Edges = new();
@@ -305,7 +306,7 @@ public static class AssetIndex
         return Schema + "|" + version + "|" + game + "|" + provider.Files.Count;
     }
 
-    private static PackageRecord ScanPak(Package package, string path, long size)
+    internal static PackageRecord ScanPak(Package package, string path, long size, bool includeEdges = true)
     {
         var record = new PackageRecord
         {
@@ -321,6 +322,15 @@ public static class AssetIndex
             var className = string.IsNullOrEmpty(export.ClassName) ? "Unknown" : export.ClassName;
             record.Classes[className] = record.Classes.GetValueOrDefault(className) + 1;
             record.AssetList.Add(new AssetRecord { Name = export.ObjectName.Text, ClassName = className });
+        }
+        if (!includeEdges)
+        {
+            // Catalog scans only need counts and asset rows; walking imports/soft paths/depends is the expensive part
+            // of header decoding and belongs to the on-demand dependency view.
+            record.SoftPaths = package.SoftObjectPaths?.Length ?? 0;
+            if (package.DependsMap is { Length: > 0 } dependsCounts)
+                record.Depends = dependsCounts.Sum(list => list?.Length ?? 0);
+            return record;
         }
         foreach (var import in package.ImportMap)
         {
@@ -361,7 +371,7 @@ public static class AssetIndex
         return record;
     }
 
-    private static PackageRecord ScanIo(IoPackage package, string path, long size)
+    internal static PackageRecord ScanIo(IoPackage package, string path, long size, bool includeEdges = true)
     {
         var record = new PackageRecord
         {
@@ -383,6 +393,7 @@ public static class AssetIndex
                 ClassName = className,
             });
         }
+        if (!includeEdges) return record;
         foreach (var import in package.ImportMap)
         {
             var resolved = package.ResolveObjectIndex(import);
@@ -426,11 +437,29 @@ public static class AssetIndex
     {
         try
         {
-            return File.Exists(path) ? JsonConvert.DeserializeObject<Index>(File.ReadAllText(path)) : null;
+            if (!File.Exists(path)) return null;
+            var index = JsonConvert.DeserializeObject<Index>(File.ReadAllText(path));
+            if (index != null) return index;
+            Quarantine(path);
+            return null;
         }
         catch (Exception)
         {
+            Quarantine(path);
             return null;
+        }
+    }
+
+    private static void Quarantine(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            File.Move(path, path + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"), true);
+        }
+        catch (Exception)
+        {
+            // Never delete user data; an unreadable cache simply triggers a rescan.
         }
     }
 

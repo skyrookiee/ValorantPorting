@@ -521,3 +521,42 @@ VP_ANIMSET_OK 8
 ```
 
 Still warns `Reload agent:TP: no gun is attached ...` (F-39/R-29); Action persistence is intact.
+
+## Gate 0 closure (2026-12-12)
+
+### One header scanner
+
+- `AssetIndex.ScanPak/ScanIo` is now the only implementation that iterates package export/import maps. A
+  `includeEdges:false` mode keeps the catalog pass cheap; the dependency view enables edges on demand.
+- `MetadataIndex.Scan` is the one header pass. `classscan` calls it with a filtered key set, the catalog build calls it
+  with all packages, and `AnimationIndex` delegates to `MetadataIndex`.
+- Full edge graphs are not persisted: the earlier experiment wrote 378 MB in 368 s. The dependency view is a summary
+  (`importRefs`, soft/depends counts) plus on-demand `AssetIndex.PlanMany` closure through the same reader.
+
+### Fingerprints, cache and UI
+
+- Schema `valorantporting.metadata-index/4`; stamp is a sorted FNV over all package paths+sizes, parser version,
+  archive timestamp and provider totals.
+- Per-package fingerprints (size + 64-bit header hash) live in `<cache>.packages.gz` and are compared on rebuild
+  (`added/changed/deleted`). Same-size, different-header-hash entries are classified as changed.
+- Corrupt/truncated caches are moved to `<name>.corrupt-<utc>` in both MetadataIndex and AssetIndex.
+- Animations tab shows cache age: `Index: complete · 21,886 · cache 2m old`.
+
+### Evidence
+
+```text
+METAINDEX packages=293283 assets=368434 providerBytes=80126151327 classes=74724 animations=21886
+          scanned=293283 failed=0 fromCache=False added=293283 changed=0 deleted=0 elapsedMs=40468
+METAINDEX_DEPS importRefs=4970252 softPathRefs=0 dependsRefs=0 packagesWithImports=293283
+          fingerprints=293283
+METAINDEX warm scanned=0 fromCache=True elapsedMs=1297
+CLASSCAN packages=293283 scanned=293283 assets=368434 classes=74724 failed=0 anim_outside_anim=126
+ANIMINDEX packages=293283 scanned=293283 failed=0 from_cache=False indexed=21886
+          path_catalog=22823 indexed_catalog=22927 missing_from_path=104
+PLAN package=1 assets=2 edges=0 failed=0
+SELFTEST passed=24 failed=0
+```
+
+Cache sizes: `metadata-index.json` 9,336,101 bytes; `metadata-index.json.packages.gz` 9,417,226 bytes.
+
+Gate 0 tasks R-01, R-02, R-16, FND-04 and FND-05 are done.

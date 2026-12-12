@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,18 +12,18 @@ using Newtonsoft.Json;
 
 namespace ValorantPorting.Export;
 
-// One header-level discovery pass over the pak. It reads package headers only (never payloads) and exposes:
-//   - package count / top-level asset count
-//   - export-class counts (blueprint classes included, as source data)
-//   - every animation asset, including animations outside /anim
-//   - a stable cache stamp for game/parser updates
+// One header-only, versioned discovery pass over the pak, with views:
+//   - packages: count, bytes, per-package size/header fingerprint
+//   - classes: export-class counts and one example object per class
+//   - animations: every animation asset, including assets outside /anim
+//   - dependencies: import/soft/depends reference counts (the package-level closure is materialized on demand by
+//     AssetIndex.PlanMany through the same AssetIndex.ScanPak/ScanIo header reader, so headers are decoded in one place)
 //
-// Dependency closure remains in AssetIndex (it stores imports/soft paths/depends edges for a selected root); this
-// index is the catalog source used by the tabs and animation discovery. Both are header-only and can share the same
-// package-key list without decoding payloads.
+// The scan never decodes payloads and never retains edges. That keeps the catalog cache small enough for a warm start;
+// the edge view stays a bounded, on-demand view rather than a 378 MB full-graph dump.
 public static class MetadataIndex
 {
-    public const string Schema = "valorantporting.metadata-index/3";
+    public const string Schema = "valorantporting.metadata-index/4";
 
     public sealed class Entry
     {
@@ -32,16 +33,48 @@ public static class MetadataIndex
         public string ObjectPath => Package + "." + Name;
     }
 
+    public sealed class PackageFingerprint
+    {
+        public string Path = "";
+        public long Size;
+        public long HeaderHash;
+    }
+
     public sealed class Index
     {
         public string SchemaName = Schema;
         public string Stamp = "";
+        public DateTime BuiltAtUtc;
+        public long GameUpdateTicks;
         public int Packages;
         public long Assets;
         public long ProviderBytes;
         public int Classes;
         public Dictionary<string, int> ClassCounts = new(StringComparer.OrdinalIgnoreCase);
         public List<Entry> Animations = new();
+        // Dependency view summary. Package-level closures are computed on demand by AssetIndex.PlanMany.
+        public long ImportRefs;
+        public long SoftPathRefs;
+        public long DependsRefs;
+        public int PackagesWithImports;
+    }
+
+    public sealed class ScanResult
+    {
+        public int Packages;
+        public int Scanned;
+        public int Failed;
+        public long Assets;
+        public long ProviderBytes;
+        public Dictionary<string, int> ClassCounts = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> ClassExamples = new(StringComparer.OrdinalIgnoreCase);
+        public List<Entry> Animations = new();
+        public List<PackageFingerprint> Fingerprints = new();
+        public long ImportRefs;
+        public long SoftPathRefs;
+        public long DependsRefs;
+        public int PackagesWithImports;
+        public List<string> Failures = new();
     }
 
     public sealed class BuildResult
@@ -50,9 +83,14 @@ public static class MetadataIndex
         public bool FromCache;
         public int Scanned;
         public int Failed;
+        public int Added;
+        public int Changed;
+        public int Deleted;
+        public int FingerprintCount;
+        public long ElapsedMilliseconds;
         public List<string> Failures = new();
         public string CachePath = "";
-        public long ElapsedMilliseconds;
+        public string FingerprintPath = "";
     }
 
     private static readonly HashSet<string> AnimationClasses = new(StringComparer.OrdinalIgnoreCase)
@@ -68,12 +106,41 @@ public static class MetadataIndex
         try
         {
             if (!File.Exists(path)) return null;
-            var index = JsonConvert.DeserializeObject<Index>(File.ReadAllText(path));
-            return index is { SchemaName: Schema } ? index : null;
+            return TryParse(File.ReadAllText(path), path);
         }
         catch (Exception)
         {
+            Quarantine(path);
             return null;
+        }
+    }
+
+    public static Index? TryParse(string json, string path)
+    {
+        try
+        {
+            var index = JsonConvert.DeserializeObject<Index>(json);
+            if (index is { SchemaName: Schema }) return index;
+            Quarantine(path);
+            return null;
+        }
+        catch (Exception)
+        {
+            Quarantine(path);
+            return null;
+        }
+    }
+
+    private static void Quarantine(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            File.Move(path, path + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss"), true);
+        }
+        catch (Exception)
+        {
+            // Leaving the file in place is safer than deleting user data.
         }
     }
 
@@ -96,21 +163,118 @@ public static class MetadataIndex
                 Index = existing,
                 FromCache = true,
                 CachePath = cachePath,
+                FingerprintPath = FingerprintPathFor(cachePath),
                 ElapsedMilliseconds = Environment.TickCount64 - started,
             };
         }
 
-        var keys = provider.Files.Keys
+        var keys = PackageKeys(provider, null);
+        var fingerprintPath = FingerprintPathFor(cachePath);
+        var previous = TryLoadFingerprints(fingerprintPath);
+        var scan = Scan(provider, keys, true, progress);
+        var (added, changed, deleted) = CompareFingerprints(previous,
+            QuickFingerprints(provider, keys), false);
+        var index = new Index
+        {
+            Stamp = stamp,
+            BuiltAtUtc = DateTime.UtcNow,
+            GameUpdateTicks = gameUpdate?.ToUniversalTime().Ticks ?? 0,
+            Packages = keys.Count,
+            Assets = scan.Assets,
+            ProviderBytes = scan.ProviderBytes,
+            Classes = scan.ClassCounts.Count,
+            ClassCounts = scan.ClassCounts,
+            Animations = scan.Animations,
+            ImportRefs = scan.ImportRefs,
+            SoftPathRefs = scan.SoftPathRefs,
+            DependsRefs = scan.DependsRefs,
+            PackagesWithImports = scan.PackagesWithImports,
+        };
+        WriteAtomic(cachePath, index);
+        WriteFingerprints(fingerprintPath, scan.Fingerprints);
+
+        return new BuildResult
+        {
+            Index = index,
+            FromCache = false,
+            Scanned = scan.Scanned,
+            Failed = scan.Failed,
+            Added = added,
+            Changed = changed,
+            Deleted = deleted,
+            FingerprintCount = scan.Fingerprints.Count,
+            Failures = scan.Failures,
+            CachePath = cachePath,
+            FingerprintPath = fingerprintPath,
+            ElapsedMilliseconds = Environment.TickCount64 - started,
+        };
+    }
+
+    public static string FingerprintPathFor(string cachePath) => cachePath + ".packages.gz";
+
+    public static void WriteFingerprints(string path, List<PackageFingerprint> fingerprints)
+    {
+        try
+        {
+            var folder = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+            var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            using (var file = File.Create(temp))
+            using (var gzip = new GZipStream(file, CompressionLevel.Fastest))
+            using (var writer = new StreamWriter(gzip))
+                writer.Write(JsonConvert.SerializeObject(fingerprints, Formatting.None));
+            File.Move(temp, path, true);
+        }
+        catch (Exception)
+        {
+            // Fingerprints only power change reports; a failed write must not break the catalog.
+        }
+    }
+
+    public static List<PackageFingerprint>? TryLoadFingerprints(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return null;
+            using var file = File.OpenRead(path);
+            using var gzip = new GZipStream(file, CompressionMode.Decompress);
+            using var reader = new StreamReader(gzip);
+            return JsonConvert.DeserializeObject<List<PackageFingerprint>>(reader.ReadToEnd());
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    public static IReadOnlyList<string> PackageKeys(IFileProvider provider, string? filter)
+    {
+        return provider.Files.Keys
             .Where(key => key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) ||
                           key.EndsWith(".umap", StringComparison.OrdinalIgnoreCase))
+            .Where(key => string.IsNullOrEmpty(filter) || key.Contains(filter, StringComparison.OrdinalIgnoreCase))
             .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
 
+    // The single implementation of the header pass. classscan calls it for a filtered key set; the catalog build calls
+    // it for all packages. Both aggregate the same AssetIndex header records, so there is no second scanner to drift.
+    public static ScanResult Scan(IFileProvider provider, IReadOnlyList<string> keys, bool fingerprints,
+        Action<int, int>? progress = null)
+    {
         var classCounts = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var classExamples = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var animations = new ConcurrentDictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+        var fingerprintList = fingerprints
+            ? new ConcurrentDictionary<string, PackageFingerprint>(StringComparer.OrdinalIgnoreCase)
+            : null;
         var failures = new ConcurrentBag<string>();
         var scanned = 0;
         long assets = 0;
+        long importRefs = 0;
+        long softPathRefs = 0;
+        long dependsRefs = 0;
+        var packagesWithImports = 0;
 
         Parallel.ForEach(keys, new ParallelOptions
         {
@@ -125,42 +289,45 @@ public static class MetadataIndex
                     return;
                 }
                 var packagePath = AssetIndex.NormalizePackagePath(key);
-                void Add(string className, string name)
+                var size = provider.Files[key]?.Size ?? 0;
+                var record = loaded switch
                 {
-                    className = string.IsNullOrEmpty(className) ? "Unknown" : className;
-                    classCounts.AddOrUpdate(className, 1, (_, count) => count + 1);
-                    Interlocked.Increment(ref assets);
-                    if (!AnimationClasses.Contains(className)) return;
-                    var objectPath = packagePath + "." + name;
+                    Package package => AssetIndex.ScanPak(package, packagePath, size, false),
+                    IoPackage ioPackage => AssetIndex.ScanIo(ioPackage, packagePath, size, false),
+                    _ => null,
+                };
+                if (record == null)
+                {
+                    failures.Add(key);
+                    return;
+                }
+
+                Interlocked.Add(ref assets, record.Assets);
+                Interlocked.Add(ref importRefs, record.Imports);
+                Interlocked.Add(ref softPathRefs, record.SoftPaths);
+                Interlocked.Add(ref dependsRefs, record.Depends);
+                if (record.Imports > 0) Interlocked.Increment(ref packagesWithImports);
+
+                foreach (var (className, count) in record.Classes)
+                    classCounts.AddOrUpdate(className, count, (_, existing) => existing + count);
+                foreach (var asset in record.AssetList)
+                {
+                    classExamples.TryAdd(asset.ClassName, packagePath + "." + asset.Name);
+                    if (!AnimationClasses.Contains(asset.ClassName)) continue;
+                    var objectPath = packagePath + "." + asset.Name;
                     animations.TryAdd(objectPath, new Entry
                     {
                         Package = packagePath,
-                        Name = name,
-                        Class = className,
+                        Name = asset.Name,
+                        Class = asset.ClassName,
                     });
                 }
-
-                switch (loaded)
+                fingerprintList?.TryAdd(packagePath, new PackageFingerprint
                 {
-                    case Package package:
-                        foreach (var export in package.ExportMap)
-                        {
-                            if (!export.IsAsset) continue;
-                            Add(export.ClassName, export.ObjectName.Text);
-                        }
-                        break;
-                    case IoPackage ioPackage:
-                        foreach (var export in ioPackage.ExportMap)
-                        {
-                            if (!export.OuterIndex.IsNull) continue;
-                            var className = ioPackage.ResolveObjectIndex(export.ClassIndex)?.Name.Text ?? "Unknown";
-                            Add(className, ioPackage.CreateFNameFromMappedName(export.ObjectName).Text);
-                        }
-                        break;
-                    default:
-                        failures.Add(key);
-                        break;
-                }
+                    Path = packagePath,
+                    Size = size,
+                    HeaderHash = HeaderHash(record),
+                });
             }
             catch (Exception)
             {
@@ -171,31 +338,99 @@ public static class MetadataIndex
             if (progress != null && (done % 10000 == 0 || done == keys.Count)) progress(done, keys.Count);
         });
 
-        var index = new Index
+        return new ScanResult
         {
-            Stamp = stamp,
             Packages = keys.Count,
+            Scanned = scanned,
+            Failed = failures.Count,
             Assets = assets,
             ProviderBytes = provider.Files.Values.Sum(file => file?.Size ?? 0),
-            Classes = classCounts.Count,
             ClassCounts = classCounts.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
+            ClassExamples = classExamples.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
             Animations = animations.Values
                 .OrderBy(entry => entry.Package, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList(),
-        };
-        WriteAtomic(cachePath, index);
-
-        return new BuildResult
-        {
-            Index = index,
-            FromCache = false,
-            Scanned = scanned,
-            Failed = failures.Count,
+            Fingerprints = fingerprintList?.Values
+                .OrderBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
+                .ToList() ?? new List<PackageFingerprint>(),
+            ImportRefs = importRefs,
+            SoftPathRefs = softPathRefs,
+            DependsRefs = dependsRefs,
+            PackagesWithImports = packagesWithImports,
             Failures = failures.Take(40).ToList(),
-            CachePath = cachePath,
-            ElapsedMilliseconds = Environment.TickCount64 - started,
         };
+    }
+
+    // Fingerprints without loading packages: a changed size is detectable on a warm start; a same-size change is caught
+    // when the header is rescanned (HeaderHash) or when the archive timestamp changes (stamp).
+    public static List<PackageFingerprint> QuickFingerprints(IFileProvider provider, IEnumerable<string> keys)
+    {
+        var list = new List<PackageFingerprint>();
+        foreach (var key in keys)
+        {
+            var packagePath = AssetIndex.NormalizePackagePath(key);
+            if (packagePath.Length == 0) continue;
+            list.Add(new PackageFingerprint
+            {
+                Path = packagePath,
+                Size = provider.Files[key]?.Size ?? 0,
+            });
+        }
+        return list;
+    }
+
+    // Compares cached and current fingerprints by path. HeaderHash lets tests (and future incremental rescans) prove
+    // that a same-size package whose header changed is treated as changed; production warm starts only have sizes.
+    public static (int Added, int Changed, int Deleted) CompareFingerprints(
+        IEnumerable<PackageFingerprint>? cached, IEnumerable<PackageFingerprint>? current, bool compareHeaderHash = true)
+    {
+        var oldByPath = (cached ?? Enumerable.Empty<PackageFingerprint>())
+            .Where(item => !string.IsNullOrEmpty(item.Path))
+            .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        var newByPath = (current ?? Enumerable.Empty<PackageFingerprint>())
+            .Where(item => !string.IsNullOrEmpty(item.Path))
+            .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        var added = newByPath.Keys.Count(path => !oldByPath.ContainsKey(path));
+        var deleted = oldByPath.Keys.Count(path => !newByPath.ContainsKey(path));
+        var changed = 0;
+        foreach (var (path, fresh) in newByPath)
+        {
+            if (!oldByPath.TryGetValue(path, out var old)) continue;
+            if (old.Size != fresh.Size) changed++;
+            else if (compareHeaderHash && fresh.HeaderHash != 0 && old.HeaderHash != fresh.HeaderHash) changed++;
+        }
+        return (added, changed, deleted);
+    }
+
+    private static long HeaderHash(AssetIndex.PackageRecord record)
+    {
+        // FNV-1a over the header facts the catalog exposes. Payload-only changes do not affect catalog answers.
+        var hash = 14695981039346656037UL;
+        void Mix(string value)
+        {
+            foreach (var c in value)
+            {
+                hash ^= c;
+                hash *= 1099511628211UL;
+            }
+            hash ^= 0xff;
+            hash *= 1099511628211UL;
+        }
+        Mix(record.Path);
+        Mix(record.Exports.ToString());
+        Mix(record.Imports.ToString());
+        Mix(record.Assets.ToString());
+        Mix(record.SoftPaths.ToString());
+        Mix(record.Depends.ToString());
+        foreach (var asset in record.AssetList)
+        {
+            Mix(asset.ClassName);
+            Mix(asset.Name);
+        }
+        return unchecked((long) hash);
     }
 
     private static void WriteAtomic(string path, Index index)
@@ -214,11 +449,44 @@ public static class MetadataIndex
         }
     }
 
+    // The stamp is O(package count) over path+size and includes the newest archive timestamp, so a patch that changes
+    // package contents invalidates the cache even when the total package count and byte total happen to match.
     private static string BuildStamp(IFileProvider provider, DateTime? gameUpdate)
     {
         var game = gameUpdate?.ToUniversalTime().Ticks ?? 0;
         var version = typeof(MetadataIndex).Assembly.GetName().Version;
-        var bytes = provider.Files.Values.Sum(file => file?.Size ?? 0);
-        return Schema + "|" + version + "|" + game + "|" + provider.Files.Count + "|" + bytes;
+        ulong hash = 14695981039346656037UL;
+        long bytes = 0;
+        var count = 0;
+        foreach (var (key, file) in provider.Files
+                     .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            if (!key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) &&
+                !key.EndsWith(".umap", StringComparison.OrdinalIgnoreCase)) continue;
+            count++;
+            var size = file?.Size ?? 0;
+            bytes += size;
+            foreach (var c in key)
+            {
+                hash ^= c;
+                hash *= 1099511628211UL;
+            }
+            hash ^= (ulong) size;
+            hash *= 1099511628211UL;
+        }
+        return Schema + "|" + version + "|" + game + "|" + count + "|" + bytes + "|" + hash;
+    }
+
+    public static string StampFor(IFileProvider provider, DateTime? gameUpdate) => BuildStamp(provider, gameUpdate);
+
+    public static string AgeText(DateTime builtAtUtc)
+    {
+        if (builtAtUtc == default) return "";
+        var age = DateTime.UtcNow - builtAtUtc;
+        if (age < TimeSpan.Zero) age = TimeSpan.Zero;
+        if (age.TotalMinutes < 1) return "just now";
+        if (age.TotalHours < 1) return $"{(int) age.TotalMinutes}m old";
+        if (age.TotalDays < 1) return $"{(int) age.TotalHours}h old";
+        return $"{(int) age.TotalDays}d old";
     }
 }

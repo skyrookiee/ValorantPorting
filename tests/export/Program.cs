@@ -1847,111 +1847,53 @@ internal static class Program
             var maxPackages = 20000;
             if (terms.Count > 0 && int.TryParse(terms[0], out var parsedMax)) { maxPackages = parsedMax; terms.RemoveAt(0); }
             var filter = terms.FirstOrDefault() ?? "";
-            var keys = vm.Provider.Files.Keys
-                .Where(key => key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) ||
-                              key.EndsWith(".umap", StringComparison.OrdinalIgnoreCase))
-                .Where(key => string.IsNullOrEmpty(filter) || key.Contains(filter, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(key => key, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+            var keys = MetadataIndex.PackageKeys(vm.Provider, filter).ToList();
             if (maxPackages > 0 && keys.Count > maxPackages) keys = keys.Take(maxPackages).ToList();
 
-            var classCounts = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var examples = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var animOutside = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var failures = new ConcurrentBag<string>();
-            var scanned = 0;
-            var assets = 0;
-            var animationClasses = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            // classscan shares the single MetadataIndex header pass; only the key filter differs from the catalog build.
+            var scan = MetadataIndex.Scan(vm.Provider, keys, false, (done, total) =>
             {
-                "AnimSequence", "AnimMontage", "AnimComposite", "BlendSpace", "BlendSpace1D",
-                "AimOffsetBlendSpace", "AimOffsetBlendSpace1D", "PoseAsset",
-            };
-            Parallel.ForEach(keys, new ParallelOptions
-            {
-                MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount / 2),
-            }, key =>
-            {
-                try
-                {
-                    if (!vm.Provider.TryLoadPackage(key, out var loaded) || loaded == null)
-                    {
-                        failures.Add(key);
-                        return;
-                    }
-                    var packagePath = AssetIndex.NormalizePackagePath(key);
-                    void Add(string className, string objectName)
-                    {
-                        className = string.IsNullOrEmpty(className) ? "Unknown" : className;
-                        classCounts.AddOrUpdate(className, 1, (_, count) => count + 1);
-                        examples.TryAdd(className, packagePath + "." + objectName);
-                        if (animationClasses.Contains(className) &&
-                            !packagePath.Contains("/anim", StringComparison.OrdinalIgnoreCase))
-                            animOutside.TryAdd(packagePath, className + ":" + objectName);
-                    }
-
-                    switch (loaded)
-                    {
-                        case CUE4Parse.UE4.Assets.Package package:
-                            foreach (var export in package.ExportMap)
-                            {
-                                if (!export.IsAsset) continue;
-                                Add(export.ClassName, export.ObjectName.Text);
-                                Interlocked.Increment(ref assets);
-                            }
-                            break;
-                        case CUE4Parse.UE4.Assets.IoPackage ioPackage:
-                            foreach (var export in ioPackage.ExportMap)
-                            {
-                                if (!export.OuterIndex.IsNull) continue;
-                                var className = ioPackage.ResolveObjectIndex(export.ClassIndex)?.Name.Text ?? "Unknown";
-                                Add(className, ioPackage.CreateFNameFromMappedName(export.ObjectName).Text);
-                                Interlocked.Increment(ref assets);
-                            }
-                            break;
-                        default:
-                            failures.Add(key);
-                            break;
-                    }
-                }
-                catch (Exception)
-                {
-                    failures.Add(key);
-                }
-                var done = Interlocked.Increment(ref scanned);
-                if (done % 5000 == 0) Console.WriteLine("CLASSCAN_PROGRESS " + done + "/" + keys.Count);
+                if (done % 5000 == 0 || done == total) Console.WriteLine("CLASSCAN_PROGRESS " + done + "/" + total);
             });
-
-            var rows = classCounts.OrderByDescending(pair => pair.Value)
+            var rows = scan.ClassCounts.OrderByDescending(pair => pair.Value)
                 .Select(pair => new
                 {
                     Class = pair.Key,
                     Count = pair.Value,
-                    Example = examples.GetValueOrDefault(pair.Key, ""),
+                    Example = scan.ClassExamples.GetValueOrDefault(pair.Key, ""),
+                }).ToList();
+            var animOutside = scan.Animations
+                .Where(entry => !entry.Package.Contains("/anim", StringComparison.OrdinalIgnoreCase))
+                .GroupBy(entry => entry.Package, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new
+                {
+                    Package = group.Key,
+                    Asset = group.First().Class + ":" + group.First().Name,
                 }).ToList();
             var summary = new
             {
                 Filter = filter,
                 Limit = maxPackages,
                 Packages = keys.Count,
-                Scanned = scanned,
-                Assets = assets,
+                Scanned = scan.Scanned,
+                Assets = scan.Assets,
                 Classes = rows.Count,
-                Failed = failures.Count,
-                AnimationOutsideAnimPaths = animOutside.OrderBy(pair => pair.Key)
-                    .Select(pair => new { Package = pair.Key, Asset = pair.Value }).ToList(),
+                Failed = scan.Failed,
+                AnimationOutsideAnimPaths = animOutside,
                 ClassRows = rows,
-                Failures = failures.Take(40).ToList(),
+                Failures = scan.Failures,
             };
             Directory.CreateDirectory(outDir);
             var suffix = string.IsNullOrEmpty(filter) ? "all" : ExportManifest.SafeName(filter.Replace('/', '_'));
             var outputPath = Path.Combine(outDir, "classscan-" + suffix + ".json");
             File.WriteAllText(outputPath, JsonConvert.SerializeObject(summary, Formatting.Indented));
-            Console.WriteLine("CLASSCAN packages=" + keys.Count + " scanned=" + scanned + " assets=" + assets +
-                              " classes=" + rows.Count + " failed=" + failures.Count +
+            Console.WriteLine("CLASSCAN packages=" + keys.Count + " scanned=" + scan.Scanned + " assets=" + scan.Assets +
+                              " classes=" + rows.Count + " failed=" + scan.Failed +
                               " anim_outside_anim=" + animOutside.Count + " wrote=" + outputPath);
             foreach (var row in rows.Take(40)) Console.WriteLine("CLASSCAN_CLASS " + row.Class + " " + row.Count + " | " + row.Example);
-            foreach (var item in animOutside.Take(20)) Console.WriteLine("CLASSCAN_ANIM_OUTSIDE " + item.Key + " | " + item.Value);
-            return failures.Count == 0 ? 0 : 1;
+            foreach (var item in animOutside.Take(20)) Console.WriteLine("CLASSCAN_ANIM_OUTSIDE " + item.Package + " | " + item.Asset);
+            return scan.Failed == 0 ? 0 : 1;
         }
 
         if (Environment.GetCommandLineArgs().Contains("charcount"))
@@ -2779,7 +2721,13 @@ internal static class Program
                               $"providerBytes={result.Index.ProviderBytes} " +
                               $"classes={result.Index.Classes} animations={result.Index.Animations.Count} " +
                               $"scanned={result.Scanned} failed={result.Failed} fromCache={result.FromCache} " +
+                              $"added={result.Added} changed={result.Changed} deleted={result.Deleted} " +
                               $"elapsedMs={result.ElapsedMilliseconds} cache={result.CachePath}");
+            Console.WriteLine($"METAINDEX_DEPS importRefs={result.Index.ImportRefs} softPathRefs={result.Index.SoftPathRefs} " +
+                              $"dependsRefs={result.Index.DependsRefs} packagesWithImports={result.Index.PackagesWithImports} " +
+                              $"fingerprints={(result.FromCache ? "cached" : result.FingerprintCount.ToString())} " +
+                              $"builtAt={result.Index.BuiltAtUtc:O} " +
+                              $"fingerprintCache={result.FingerprintPath}");
             var top = result.Index.ClassCounts.OrderByDescending(pair => pair.Value).Take(12);
             foreach (var (className, count) in top)
                 Console.WriteLine($"METAINDEX_CLASS {className} {count}");
@@ -3166,7 +3114,39 @@ internal static class Program
         var corruptCache = Path.Combine(Path.GetTempPath(), "vp-corrupt-" + Guid.NewGuid().ToString("N") + ".json");
         File.WriteAllText(corruptCache, "{not json");
         Check("metadata corrupt cache", MetadataIndex.TryLoad(corruptCache) == null);
+        var quarantined = Directory.Exists(Path.GetDirectoryName(corruptCache))
+            ? Directory.GetFiles(Path.GetDirectoryName(corruptCache)!, Path.GetFileName(corruptCache) + ".corrupt-*")
+            : Array.Empty<string>();
+        Check("metadata corrupt cache quarantined", quarantined.Length == 1 && !File.Exists(corruptCache));
+        foreach (var file in quarantined) try { File.Delete(file); } catch { }
         try { File.Delete(corruptCache); } catch { }
+
+        // Same path and size, different header hash: a touched package must be classified as changed, not reused.
+        var oldPrints = new[]
+        {
+            new MetadataIndex.PackageFingerprint { Path = "/Game/A", Size = 10, HeaderHash = 1 },
+            new MetadataIndex.PackageFingerprint { Path = "/Game/B", Size = 20, HeaderHash = 2 },
+        };
+        var newPrints = new[]
+        {
+            new MetadataIndex.PackageFingerprint { Path = "/Game/A", Size = 10, HeaderHash = 9 },
+            new MetadataIndex.PackageFingerprint { Path = "/Game/C", Size = 30, HeaderHash = 3 },
+        };
+        var changes = MetadataIndex.CompareFingerprints(oldPrints, newPrints);
+        Check("fingerprint same-size header change", changes.Changed == 1);
+        Check("fingerprint added", changes.Added == 1);
+        Check("fingerprint deleted", changes.Deleted == 1);
+        var sizeOnly = MetadataIndex.CompareFingerprints(oldPrints, newPrints, false);
+        Check("fingerprint size-only skips header hash", sizeOnly.Changed == 0);
+        Check("cache age text", MetadataIndex.AgeText(DateTime.UtcNow.AddMinutes(-5)).EndsWith("m old"));
+        var fpDir = Path.Combine(Path.GetTempPath(), "vp-fp-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(fpDir);
+        var fpPath = MetadataIndex.FingerprintPathFor(Path.Combine(fpDir, "index.json"));
+        MetadataIndex.WriteFingerprints(fpPath, newPrints.ToList());
+        var fpLoaded = MetadataIndex.TryLoadFingerprints(fpPath);
+        Check("fingerprint sidecar round-trip",
+            fpLoaded is { Count: 2 } && fpLoaded[0].Path == "/Game/A" && fpLoaded[0].HeaderHash == 9);
+        try { Directory.Delete(fpDir, true); } catch { }
 
         var unsafeName = ExportManifest.SafeName("A/B:C*D?E");
         Check("safe file name", unsafeName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0);

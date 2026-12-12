@@ -1403,7 +1403,7 @@ public partial class MainViewModel : ObservableObject
         var animationIndex = AnimationIndex.TryLoadCurrent(animationIndexPath, provider, MapExport.LastGameUpdate());
         AnimationIndexState = animationIndex == null
             ? "Index: path scan (building in background)"
-            : $"Index: complete · {animationIndex.Entries.Count:N0}";
+            : CompleteIndexText(animationIndex);
         if (animationIndex == null)
         {
             _ = Task.Run(() =>
@@ -1419,7 +1419,7 @@ public partial class MainViewModel : ObservableObject
                         });
                     Application.Current.Dispatcher.Invoke(() =>
                     {
-                        AnimationIndexState = $"Index: complete · {built.Index.Entries.Count:N0}";
+                        AnimationIndexState = CompleteIndexText(built.Index);
                         ApplyAnimationCatalog(provider, registry, built.Index.Entries);
                     });
                     AppLog.Information($"Animation index ready: {built.Index.Entries.Count:N0} assets ({built.Failed} failed).");
@@ -1434,6 +1434,13 @@ public partial class MainViewModel : ObservableObject
         }
 
         ApplyAnimationCatalog(provider, registry, animationIndex?.Entries);
+    }
+
+    // Cache age is part of the index state so a stale catalog is visible instead of silently presented as current.
+    private static string CompleteIndexText(AnimationIndex.Index index)
+    {
+        var age = MetadataIndex.AgeText(index.BuiltAtUtc);
+        return $"Index: complete · {index.Entries.Count:N0}" + (age.Length > 0 ? $" · cache {age}" : "");
     }
 
     // Rebuilds the Animations list from a path catalog plus optional class-index entries. Used on first load and when
