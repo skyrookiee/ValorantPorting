@@ -761,6 +761,7 @@ public partial class MainViewModel : ObservableObject
     // Abilities tab: every model in the agents' ability folders (Skye's dog, Raze's grenade, ...)
     [ObservableProperty] private ObservableCollection<AbilityItem> abilities = new();
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(SelectedAbilityVisibility))] private AbilityItem? selectedAbility;
+    [ObservableProperty] private string abilitySlotCensusText = "";
     private bool abilitiesLoaded;
     private bool abilityExportRunning;
 
@@ -792,6 +793,11 @@ public partial class MainViewModel : ObservableObject
         var items = AbilityResolver.BuildList(provider, provider.Files.Keys.Where(p => AbilityModel.IsMatch(p)).ToList(), InfoOf);
         var animations = AnimationCatalog.Build(provider, AppVM.CUE4ParseVM.AssetDataBuffers);
         var roots = AbilityCatalog.Build(provider, animations);
+        var primaryPaths = provider.Files.Keys
+            .Where(key => key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) &&
+                          key[(key.LastIndexOf('/') + 1)..].StartsWith("AbilityPrimaryAsset_",
+                              StringComparison.OrdinalIgnoreCase));
+        var slotCensus = AbilitySlotCensus.Build(provider, primaryPaths).Text;
         var byFolder = items.GroupBy(item => item.Folder, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.OrdinalIgnoreCase);
         var rows = new List<AbilityItem>();
@@ -810,6 +816,7 @@ public partial class MainViewModel : ObservableObject
 
         Application.Current.Dispatcher.Invoke(() =>
         {
+            AbilitySlotCensusText = slotCensus;
             Abilities = new ObservableCollection<AbilityItem>(rows);
             RefreshAgentRoster();
             AbilitiesLoaded?.Invoke();

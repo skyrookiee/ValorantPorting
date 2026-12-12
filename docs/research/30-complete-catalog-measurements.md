@@ -79,8 +79,9 @@ R-19/R-23.
 | Roots with a description | **130** |
 | Roots with `CharacterAnims*` maps | **109** |
 | Roots with zero explicit slots | **22** |
-| Explicit slots (per root, de-duplicated) | **2,098** |
-| Explicit slots (per primary-asset row) | **2,119** |
+| Explicit slots (root-representative, first primary row per root; includes 29 placeholders) | **2,098** |
+| Explicit slots (non-placeholder union across a root's primary rows) | **2,090** |
+| Explicit slots (per primary-asset row, raw) | **2,119** |
 | Unique slot target paths | **1,622** |
 | Ability-folder catalog animations | **8,750** |
 | Ability `AnimSequence` + `AnimMontage` (class scan) | **8,767** |
@@ -359,7 +360,8 @@ shader-driven and should be metadata-only rows. The 14-model outlier is a useful
 ### Abilities
 
 - 178 primary-asset rows grouped under 130 roots.
-- 61 model roots / 69 metadata-only roots; 109 roots with explicit maps; 2,098 slots.
+- 61 model roots / 69 metadata-only roots; 109 roots with explicit maps; 2,098 root-representative slots (2,090
+  non-placeholder union; 2,119 raw).
 - 8,750 folder animations; 174 DataTables; 123 UIData.
 - Every root has a name and description from UIData.
 

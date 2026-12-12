@@ -3316,26 +3316,19 @@ internal static class Program
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            var entries = 0;
             var missing = new List<string>();
             var placeholders = new List<string>();
             var unresolvedNames = new List<string>();
             var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var ownersWithSlots = 0;
-            var owners = 0;
             foreach (var primary in primaryPaths)
             {
-                owners++;
                 var result = AnimationRelationships.ForAbility(vm.Provider, primary);
                 if (result == null || result.Entries.Count == 0) continue;
-                ownersWithSlots++;
                 foreach (var entry in result.Entries)
                 {
-                    entries++;
                     var entryPath = entry.ObjectPath;
                     targets.Add(entryPath);
-                    if (entryPath.Contains("FP_NullAdd", StringComparison.OrdinalIgnoreCase) ||
-                        entryPath.Equals("None", StringComparison.OrdinalIgnoreCase))
+                    if (AbilitySlotCensus.IsPlaceholder(entryPath))
                     {
                         placeholders.Add(primary + " " + entry.Map + "/" + entry.Slot);
                         continue;
@@ -3355,9 +3348,17 @@ internal static class Program
                     if (!vm.Provider.Files.ContainsKey(key + ".uasset")) missing.Add(primary + " " + entry.Map + "/" + entry.Slot + " -> " + entryPath);
                 }
             }
-            Console.WriteLine($"ABILITYSLOTAUDIT owners={owners} ownersWithSlots={ownersWithSlots} entries={entries} " +
-                              $"distinctTargets={targets.Count} missing={missing.Count} placeholders={placeholders.Count} " +
-                              $"unresolvedNames={unresolvedNames.Count}");
+            var census = AbilitySlotCensus.Build(vm.Provider, primaryPaths);
+            Console.WriteLine($"ABILITYSLOTAUDIT owners={census.Owners} ownersWithSlots={census.OwnersWithSlots} " +
+                              $"entries={census.Raw} distinctTargets={targets.Count} missing={missing.Count} " +
+                              $"placeholders={census.Placeholders} unresolvedNames={unresolvedNames.Count}");
+            Console.WriteLine($"ABILITYSLOTAUDIT_METRICS rootRepresentative={census.Representative} " +
+                              $"rootRepresentativeClean={census.RepresentativeClean} rootUnion={census.Union} " +
+                              $"rootUnionClean={census.UnionClean} roots={census.Roots}");
+            Console.WriteLine("ABILITYSLOTAUDIT_CENSUS " + census.Text);
+            foreach (var row in census.RootStats.OrderByDescending(row => row.Representative).Take(12))
+                Console.WriteLine($"ABILITYSLOT_ROOT {row.Root} representative={row.Representative} " +
+                                  $"clean={row.RepresentativeClean} objects={row.Objects}");
             foreach (var item in missing.Take(12)) Console.WriteLine("ABILITYSLOT_MISSING " + item);
             foreach (var item in unresolvedNames.Take(12)) Console.WriteLine("ABILITYSLOT_UNRESOLVED " + item);
             foreach (var item in placeholders.Take(12)) Console.WriteLine("ABILITYSLOT_PLACEHOLDER " + item);

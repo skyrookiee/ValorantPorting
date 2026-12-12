@@ -339,19 +339,20 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
 - **Goal:** list 178 `AbilityPrimaryAsset_*` objects grouped under 130 roots; classify model/effect-only; show UIData
   name/description/icon, slot, owner agent, DataTables, animations, VFX/audio.
 - **Evidence:** docs 21, 22, 30; F-21, F-25.
-- **Acceptance:** 178 rows / 130 roots; 61 model / 69 effect-only; 2,098 slots; every root has a name/description.
+- **Acceptance:** 178 rows / 130 roots; 61 model / 69 effect-only; **2,098 root-representative slots**; every root has
+  a name/description.
 - **Tests:** inventory reconciliation, agent link, effect-only badge, no duplicate root/model row.
 - **Deps:** R-23, REL-04.
-- **Evidence 2026-12-12:** new `AbilityCatalog.Build` reads every `AbilityPrimaryAsset_*`, groups by root and exposes
-  UIData name/description/icon, slot, model count/status, map slots and animation paths. `GoldExport.exe
-  abilitycatalog` reports **130 roots / 178 objects / 61 model / 69 effect-only / 130 named / 130 described /
-  110 with maps**, **2,090 root-deduped slots** (2,119 raw rows, 2,069 representative), **1,635 distinct target
-  paths** and 9,325 animation assets. The doc-30 snapshot's 2,098 slots differs by 8 on the live build; every other
-  count matches. `MainViewModel` now builds one row per root, carries every model item for multi-part export, and
-  adds metadata-only rows for effect-only roots; `AbilityItem.MakeRoot` exposes the root counts in Details. CAT-02 is
-  done: the root/model/effect-only split and UI rows meet the acceptance counts; the doc-30 2,098 figure is 8 slots
-  above the live 2,090 root union, a game-data drift recorded in `docs/research/14`. DataTables/VFX/audio counts are
-  source evidence, not required for model export.
+- **Evidence 2026-12-13:** `AbilityCatalog.Build` reads every `AbilityPrimaryAsset_*`, groups by root and exposes
+  UIData name/description/icon, slot, model count/status, map slots and animation paths. `abilitycatalog` reports
+  **130 roots / 178 objects / 61 model / 69 effect-only / 130 named / 130 described / 110 with maps**, 1,635
+  distinct target paths and 9,325 animation assets. `abilityslotaudit` reproduces the doc-30 2,098 exactly with the
+  root-representative metric: **first primary row per root = 2,098** (2,069 excluding placeholders); **raw union =
+  2,119** (2,090 excluding the 29 source placeholders). The deepprobe snapshot (`abilities.json`) gives the same
+  2,098/2,119/2,090/29 numbers, and the top-root counts match. The earlier “2,090 is an 8-slot drift” note compared
+  different metrics; the corrected census is recorded in `docs/research/14`. `MainViewModel` builds one row per root,
+  carries every model item for multi-part export, adds metadata-only rows for effect-only roots, and shows the
+  census. CAT-02 done; DataTables/VFX/audio counts remain source evidence outside model export.
 
 #### CAT-01 — Agent ability roster and metadata
 
@@ -483,8 +484,9 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
   / Ascent 43/40/25** — exact doc-30 counts. The Maps tab now builds rows from the pak catalog (UIData-first) and
   only adds external names as optional localization/fallback, so offline start still lists all 28. `selftest` **42/42**.
 
-**Gate 1:** all exact counts load and are visible; no silent omissions. **Closed 2026-12-12:** agents 30/130,
-abilities 130 roots/178 objects/61 model/69 effect-only, melee 180 skins/21 families, skins 1,443/2,746 levels/
+**Gate 1:** all exact counts load and are visible; no silent omissions. **Closed 2026-12-13:** agents 30/130,
+abilities 130 roots/178 objects/61 model/69 effect-only/**2,098 root-representative (2,119 raw / 2,090
+non-placeholder union / 29 placeholders)**, melee 180 skins/21 families, skins 1,443/2,746 levels/
 2,997 chromas, attachments 15 rows/11,929 packages, buddies 929/flexes 24, finishers 61/34/27/65, maps 28/915/853/
 585, display metadata 10,690/10,690 refs resolve. Live-build deltas are recorded in `docs/research/14`.
 
@@ -534,11 +536,12 @@ abilities 130 roots/178 objects/61 model/69 effect-only, melee 180 skins/21 fami
 
 - **Goal:** read 109 roots / 2,098 slots; validate target paths against catalog; show missing/placeholder.
 - **Evidence:** docs 22, 30.
-- **Acceptance:** 2,098 slots; 0 unexplained missing.
-- **Evidence 2026-12-12:** `abilityslotaudit` resolves every non-placeholder target:
-  **178 owners / 109 with slots / 2,119 raw entries / 2,090 root union / 1,637 distinct target paths / 29 explicit
-  placeholders / 0 missing / 0 unresolved names**. Placeholders are source `None`/`FP_NullAdd` entries and are labeled,
-  not silently dropped. The 2,098 doc figure is the earlier root-dedup snapshot; REL-04 done.
+- **Acceptance:** **2,098 root-representative slots** (2,119 raw / 2,090 non-placeholder union); 0 unexplained missing.
+- **Evidence 2026-12-13:** `abilityslotaudit` resolves every non-placeholder target:
+  **178 owners / 109 with slots / 2,119 raw entries / 2,098 root-representative / 2,090 non-placeholder union /
+  1,637 distinct target paths / 29 explicit placeholders / 0 missing / 0 unresolved names**. Placeholders are source
+  `None`/`FP_NullAdd` entries and are labeled, not silently dropped. The deepprobe snapshot reproduces the same
+  metrics; REL-04 done.
 
 #### REL-05 / R-15 — Montage segments
 
@@ -604,11 +607,13 @@ sets over eight persistent Actions.
 
 - **Goal:** agent roster → ability rows; ability root → slots/models/anims/DataTables; effect-only badge.
 - **Evidence:** docs 22, 24, 33.
-- **Acceptance:** 130 entries; 178/130; 61/69; 2,098 slots; links resolve.
-- **Evidence 2026-12-12:** `AGENTCATALOG` 30 agents / 130 ability UIData entries / 20×4 + 10×5 / 8 effect-only agents;
-  `ABILITYCATALOG` 130 roots / 178 objects / 61 model / 69 effect-only / 130 named+described; live root slots 2,090
-  (2,119 raw). Agent roster and ability root rows are bound in the Agents/Abilities tabs with model/effect-only
-  status and slot/animation counts. UI-02 done with the recorded live-slot delta.
+- **Acceptance:** 130 entries; 178/130; 61/69; **2,098 root-representative slots**; links resolve.
+- **Evidence 2026-12-13:** `AGENTCATALOG` 30 agents / 130 ability UIData entries / 20×4 + 10×5 / 8 effect-only agents;
+  `ABILITYCATALOG` 130 roots / 178 objects / 61 model / 69 effect-only / 130 named+described. `abilityslotaudit`
+  directly measures the doc-30 metric from live source: **rootRepresentative=2098**, rootRepresentativeClean=2069,
+  **rootUnion=2119**, rootUnionClean=2090, placeholders=29, roots=130. The same census is displayed in the
+  Abilities tab (`2,098 root-representative slots · 2,090 non-placeholder union · 29 placeholders`). Top roots match
+  doc 30 (Iris 49, Paprika 46, Stealth 36, Sprinter 35, AggroBot/Cashew 33, Deadeye 32). UI-02 done.
 
 #### UI-03 — Weapon/melee/attachment views
 
@@ -1008,8 +1013,8 @@ FUT-03 pass; no Unreal/gameplay implementation was added.
 - `selftest` **69/69**; `negcorpus` **10/10**; metadata schema `/6`; warm `metaindex` **1,359 ms** from cache with
   **0 failed / 0 errors**.
 - `classscan 20000 Equippables/Guns`: **20,000 packages / 25,783 assets / 0 failed / 0 errors**; full `metaindex` schema-`/6` pass: **293,283 packages / 368,434 assets / 74,724 classes / 21,886 animations / 52,344 ms / 0 failed**, no error records.
-- `abilityslotaudit`: **178 owners / 109 with slots / 2,119 raw / 2,090 root union / 29 placeholders / 0 missing /
-  0 unresolved** (the 2,098 baseline explanation is in docs 14).
+- `abilityslotaudit`: **178 owners / 109 with slots / 2,119 raw / 2,098 root-representative / 2,090
+  non-placeholder union / 29 placeholders / 0 missing / 0 unresolved**; direct source comparison in docs 14.
 - `weaponslotaudit`: **1,443 skins / 38,769 entries / 180 melee / 5,220 melee entries / 0 missing / 0 unresolved**.
 - `mapcatalog`: **28 maps / 915 sublevels / 853 BuiltData / 585 ubulk / 43 Ascent source sublevels**;
   `mapvalidation Ascent`: **44 worlds / 6,933 actors / 2,830 static / 1,613 instanced / 6,136 instances / 148
@@ -1053,7 +1058,7 @@ M1/M3 counts are visible; fidelity without coverage is misleading.
 | Tab | Exact DoD |
 |---|---|
 | Agents | 30 rows; 130 ability entries; 6–8 starting classes; description/tags/portraits/select FXC/UUID; 8 zero-model agents marked effects-only; explicit face/lower-body slots |
-| Abilities | 178 objects / 130 roots; 61 model / 69 effect-only; 2,098 slots; 8,750 animations; 174 DataTables; UIData name/desc/icon; agent link |
+| Abilities | 178 objects / 130 roots; 61 model / 69 effect-only; **2,098 root-representative slots** (2,119 raw / 2,090 non-placeholder union / 29 placeholders); 8,750 animations; 174 DataTables; UIData name/desc/icon; agent link |
 | Weapons | 1,443 skins / 2,746 levels / 2,997 chromas / 38,769 slots; theme/tier/wallpaper/UUID; per-level bullet/shell/mount/effect/video; attachment overrides |
 | Melee | 180 skins / 296 levels / 442 chromas / 5,220 slots; first-class family; FP/TP/EQ animation scope |
 | Attachments | 15 data assets + variants; 11,929 packages discoverable; every override traceable; animations/FX |

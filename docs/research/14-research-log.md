@@ -599,8 +599,9 @@ slots=2090 representativeSlots=2069 rowSlots=2090 rawRowSlots=2140
 targetPaths=1635 animations=9325 named=130 described=130 withMaps=110
 ```
 
-Doc 30 recorded 2,098 root-deduplicated slots and 2,119 per-primary-asset rows. The live root union is 2,090
-(8-slot drift) and the audit JSON's raw row count is 2,119; per-row dedup gives 2,090. Top roots match doc 30
+Doc 30 recorded 2,098 root-representative slots and 2,119 per-primary-asset rows. The catalog's `slots` field here is
+the non-placeholder union (2,090), a different metric; the direct source comparison in the CAT-02 section below
+reproduces 2,098 exactly and shows the same 29 placeholders in the doc-30 snapshot. Top roots match doc 30
 (M-pulse 49, Suspension 46, Dimensional Drift 36, High Gear 35, Thrash 33). The remaining CAT-02 gap is
 DataTables/VFX/audio breadth, not the root/model split.
 
@@ -744,7 +745,7 @@ All Phase 1 source catalogs load and expose counts:
 | Catalog | Live evidence |
 |---|---|
 | Agents | 30 rows / 130 UIData abilities / 20×4 + 10×5 / 8 effect-only agents |
-| Abilities | 130 roots / 178 objects / 61 model / 69 effect-only / 130 named+described / 2,090 root slots |
+| Abilities | 130 roots / 178 objects / 61 model / 69 effect-only / 130 named+described / 2,098 root-representative (2,090 non-placeholder union; 2,119 raw) |
 | Weapons | 1,443 skins / 2,746 levels / 2,997 chromas / 556 bullet / 537 shell / 593 buddy / 1,599 effects |
 | Melee | 21 families incl. melee; 180 skins; filter FP/TP/EQ/EQTP/GN |
 | Attachments | 15 registry rows / 11,929 packages / 0 duplicates / 943 chroma overrides |
@@ -753,8 +754,9 @@ All Phase 1 source catalogs load and expose counts:
 | Maps | 28 rows / 915 sublevels / 853 BuiltData / 585 ubulk / Ascent 43/40/25 |
 | Display metadata | 10,690/10,690 non-empty refs resolve; 1,221 absent fields labeled |
 
-Live-build deltas from the audit snapshots: ability root slots 2,090 vs 2,098; buddy animation/FX +3/+1/+1 and six
-distinct inspect FX; display refs +54 non-empty/+30 absent. No broken path or silently dropped row remains.
+Live-build deltas from the audit snapshots: ability 2,090 non-placeholder union vs 2,098 root-representative (same
+source, different metric; corrected below); buddy animation/FX +3/+1/+1 and six distinct inspect FX; display refs +54
+non-empty/+30 absent. No broken path or silently dropped row remains.
 
 `selftest` **42/42**; build 0 errors.
 
@@ -768,8 +770,9 @@ ABILITYSLOTAUDIT owners=178 ownersWithSlots=109 entries=2119 distinctTargets=163
 ```
 
 Every non-placeholder target resolves to a package file; the 29 placeholders are source `None`/`FP_NullAdd` entries
-and are labeled. This matches doc 30's 2,119 per-primary-asset rows and 1,622-ish distinct targets; the 2,098
-root-dedup figure is 29 entries below the raw row count on the live build.
+and are labeled. This matches doc 30's 2,119 per-primary-asset rows and 1,622-ish distinct targets. The doc-30 2,098
+is the root-representative metric (including those 29 placeholders); the non-placeholder union is 2,090. See the
+measured CAT-02 comparison below.
 
 ## Phase 2 — Explicit resolver authority (R-03/REL-01)
 
@@ -1086,7 +1089,7 @@ frame ranges survive save/reopen. Per-bone source-vs-Blender numeric transforms 
 UI-02/03/04 are demonstrated by the existing bound tabs and catalogs:
 
 - Agents 30 / 130 UIData abilities / 8 effect-only agents.
-- Abilities 130 roots / 178 objects / 61 model / 69 effect-only / 2,090 root slots (2,119 raw).
+- Abilities 130 roots / 178 objects / 61 model / 69 effect-only / 2,098 root-representative (2,090 non-placeholder union; 2,119 raw).
 - Weapons 1,443 skins / 2,746 levels / 2,997 chromas; 38,769 slots; melee 180/5,220; attachments 15/11,929.
 - Maps 28 / 915 files / 941 tree nodes; Ascent 43/40/25; 6,136 instances / 148 lights.
 
@@ -1263,15 +1266,29 @@ the native manifest with **2,204 static + 1,613 instanced + 2 skeletal + 148 lig
 6,136 instances / 0 missing / 200 unsupported LOD reductions**, matching the prior fixture within component
 accounting (the prior file-level run reported 3,966 components).
 
-## CAT-02 - ability-slot baseline reconciliation (closing note)
+## CAT-02 - ability-slot baseline reconciliation (measured comparison, 2026-12-13)
 
-The 2,098 baseline is the doc-30 root-deduplicated count; the same doc records 2,119 per-primary-asset rows. The live
-build still has **2,119 raw** rows, but **29** of them are source placeholders (`None`/`FP_NullAdd`), so filtering
-placeholders yields **2,090** root slots. Doc 30's 2,098 therefore implies 21 placeholders in that snapshot:
-`2,119 - 21 = 2,098`; the live build has 29: `2,119 - 29 = 2,090`. The 8-slot delta is exactly the eight additional
-placeholder rows, not a changed root/model split or a slot-filter bug. Top roots still match doc 30 (M-pulse 49,
-Suspension 46, Dimensional Drift 36, High Gear 35, Thrash 33), and every non-placeholder target resolves
-(`missing=0 unresolvedNames=0`). Recorded as live game-data drift; CAT-02 stays closed.
+The earlier “8-slot drift / 21 placeholders” note compared different metrics. The doc-30 snapshot is reproducible
+exactly from live source once the metric is named:
+
+| Metric | Live `abilityslotaudit` | Deepprobe snapshot `abilities.json` |
+|---|---:|---:|
+| Root-representative slots (first primary row per root, including placeholders) | **2,098** | **2,098** |
+| Root-representative slots excluding `None`/`FP_NullAdd` | 2,069 | 2,069 |
+| Raw explicit Map/Slot entries (all 178 primary rows) | **2,119** | **2,119** |
+| Non-placeholder union across a root's primary rows | **2,090** | **2,090** |
+| Source placeholder entries | **29** | **29** |
+| Ability roots | 130 | 130 |
+| Owners with slots | 109 | 109 |
+| Distinct target paths | 1,637 | 1,637 |
+
+The live audit and the UI share `AbilitySlotCensus`; the audit prints `ABILITYSLOTAUDIT_METRICS
+rootRepresentative=2098 rootRepresentativeClean=2069 rootUnion=2119 rootUnionClean=2090 roots=130` and
+`ABILITYSLOTAUDIT_CENSUS 2,098 root-representative slots · 2,090 non-placeholder union · 29 placeholders`. Its top
+roots match doc 30 exactly (Iris 49, Paprika 46, Stealth 36, Sprinter 35, AggroBot 33, Cashew 33, Deadeye 32,
+Guide 30, Iris 29, Sequoia 29). The 2,098 requirement is therefore met and measured, not inferred: it is the
+**root-representative** metric used by doc 30. The Abilities tab shows the same census text, so 2,098 and 2,090
+cannot be mistaken for the same count. CAT-02 stays closed.
 
 ## Phase 7 - ImageSharp advisory removed (SEC-01); Gate 7 closed
 

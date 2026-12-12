@@ -883,6 +883,8 @@
                         <ScrollViewer Visibility="{Binding AbilityPanelVisibility}" VerticalScrollBarVisibility="Auto">
                             <StackPanel Margin="{adonisUi:Space 1}">
                                 <Separator Style="{StaticResource NamedSeparator}" Tag="ABILITY" />
+                                <TextBlock Text="{Binding AbilitySlotCensusText}" FontSize="11" Opacity="0.6" Margin="0 4 0 0"
+                                           ToolTip="Source census: the first primary-asset row per ability root (the doc-30 2,098 metric), the non-placeholder union across variants, and the source None/FP_NullAdd placeholders. Raw explicit entries are 2,119." />
                                 <DockPanel Margin="0 6 0 0">
                                     <Border DockPanel.Dock="Left" Width="52" Height="52" Margin="0 0 10 0" Background="#161C24" CornerRadius="6"
                                             Visibility="{Binding SelectedAbilityVisibility}">

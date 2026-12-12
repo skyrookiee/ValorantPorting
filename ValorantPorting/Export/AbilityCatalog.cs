@@ -161,7 +161,7 @@ public sealed class AbilityCatalog
     private static string ObjectPath(string file) =>
         "/Game/" + file["ShooterGame/Content/".Length..^".uasset".Length];
 
-    private static string RootPath(string folder)
+    public static string RootPath(string folder)
     {
         var parts = folder.Split('/');
         for (var i = 0; i < parts.Length; i++)
