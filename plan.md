@@ -215,7 +215,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | CAT-03 | done | 1 |
 | R-24 | done | 1 |
 | R-22 / CAT-05 | done | 1 |
-| R-25 / CAT-06 | todo | 1 |
+| R-25 / CAT-06 | done | 1 |
 | CAT-07 / R-12 | todo | 1 |
 | R-23 / CAT-09 | todo | 1 |
 | R-09 | todo | 1 |
@@ -423,6 +423,14 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
 - **Evidence:** docs 21, 30, 35; F-27.
 - **Acceptance:** at least one buddy and one flex export with animation/FX metadata; Action persists.
 - **Tests:** Afterglow buddy, Airhorn flex; melee/buddy scenes.
+- **Evidence 2026-12-12:** new `CollectibleCatalog` reads buddy levels → `CharmAttachment` (`Charm Animation`,
+  `Idle FXC`, `Fire FXC`) and flex `Totem` (`CharacterAnims*`, `FXC Inspect`, `ModelViewerFXC`).
+  `buddyflexcatalog` reports **929 buddies / 241 charm animations / 43 idle FX / 31 fire FX / 24 flexes /
+  8 flex maps / 39 slots / 282 folder animations / 6 inspect FX assets / 18 viewer FX**. The few buddy deltas are
+  live-build drift from doc 21 (238/42/30) and doc 30's 5 inspect assets. Buddy and flex summary is shown in the
+  panel and recorded in the scene `Collectible` metadata. Blender reopens
+  `buddy-afterglow.blend` with **1 charm armature / 1 Action**, and the Airhorn-on-agent scene with **1 Action**
+  (`FP_Core_Totems_Airhorn_Idle`) that survives save/reopen.
 
 #### CAT-07 / R-12 — Finisher/effect-only rows
 

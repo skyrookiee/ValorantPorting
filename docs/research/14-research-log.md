@@ -647,3 +647,37 @@ ATTACHMENTCATALOG registry=15 rows=15 sockets=15 bases=15 uuids=15 meshes=15
 ```
 
 The weapon panel lists the 15-row browser plus the selected skin/chroma override chain. `selftest` **37/37**.
+
+## Phase 1 — Buddy/flex animation sets (R-25/CAT-06)
+
+Added `ValorantPorting/Export/CollectibleCatalog.cs`:
+
+- Buddy: primary asset → `Levels[0]` → `CharmAttachment` → `Charm`, `Charm Animation`, `Idle FXC`, `Fire FXC`.
+- Flex: primary asset → `Totem` → `CharacterAnims*` maps, `FXC Inspect`, `ModelViewerFXC`, folder animations.
+- The panel shows the summary and exports put it in `ExportData.Collectible` / manifest `Collectible`.
+
+```text
+BUDDYFLEXCATALOG buddies=929 buddyAnims=241 buddyIdleFx=43 buddyFireFx=31 buddyUuids=929
+                flexes=24 flexMaps=8 flexSlots=39 flexAnims=282
+                flexInspectFx=24 flexInspectFxAssets=6 flexViewerFx=18
+```
+
+Doc 21/30 baseline: 238 charm animations / 42 idle FX / 30 fire FX / 5 inspect FX; the live build has a few extra
+buddy entries and six distinct inspect assets. Flex maps/slots/animations/viewer FX match exactly.
+
+Blender persistence:
+
+```text
+Buddy:  VP_ANIMSET_ARMATURES 1 ['GN_Buddies_Charm_Afterglow_Skelmesh_LOD0.ao']
+        VP_ANIMSET_ACTIONS_BEFORE 1 ['GN_Core_Buddies_Afterglow_Idle']
+        VP_ANIMSET_ACTIONS_AFTER 1
+        VP_ANIMSET_OK 1
+
+Flex:   VP_ANIMSET_ARMATURES 3 ['FP_Wushu_S0_Skelmesh_LOD0.ao', 'Totem_Airhorn_Skelmesh_LOD0.ao',
+                                'TP_Wushu_S0_Skelmesh_LOD0.ao']
+        VP_ANIMSET_ACTIONS_BEFORE 1 ['FP_Core_Totems_Airhorn_Idle']
+        VP_ANIMSET_ACTIONS_AFTER 1
+        VP_ANIMSET_OK 1
+```
+
+`selftest` **40/40**.

@@ -17,8 +17,19 @@ public class ExportData
     public string Type;
     public int? WeaponLevel;       // selected level override (0-based); null = the skin's max level
     public string WeaponChroma = ""; // selected chroma class path
+    public CollectibleInfo? Collectible; // buddy/flex animation/FX/map metadata
     public AgentGlow.Spec? Glow; // an agent's in-game glow (Reyna's heart, her ultimate's tattoos), rebuilt in Blender
     public List<AgentEffects.Spawn>? Effects; // an agent's ability particle effects, rebuilt in Blender
+
+    public sealed class CollectibleInfo
+    {
+        public string Animation = "";
+        public string IdleFx = "";
+        public string FireFx = "";
+        public string InspectFx = "";
+        public string ViewerFx = "";
+        public Dictionary<string, int> Maps = new(StringComparer.OrdinalIgnoreCase);
+    }
 
     public static async Task<UObject> CreateUiData(UBlueprintGeneratedClass asset)
     {

@@ -22,6 +22,8 @@ public sealed class ExportManifest
     // chroma class whose materials/attachments were applied.
     public int? SelectedWeaponLevel;
     public string SelectedWeaponChroma = "";
+    // Buddy/flex metadata that has no mesh slot in the destination: source animation and idle/fire/inspect/viewer FX.
+    public ExportData.CollectibleInfo? Collectible;
     public List<ManifestPart> Parts = new();
     public List<string> Animations = new();
     public List<ManifestAnimationClip> AnimationClips = new();
@@ -422,6 +424,7 @@ public sealed class ExportManifest
             SourceAsset = sourceAsset ?? "",
             SelectedWeaponLevel = data.WeaponLevel,
             SelectedWeaponChroma = data.WeaponChroma,
+            Collectible = data.Collectible,
         };
         if (animations is not null) manifest.Animations.AddRange(animations);
         manifest.Append(data);

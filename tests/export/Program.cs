@@ -2856,6 +2856,123 @@ internal static class Program
             return attachments.Count > 0 ? 0 : 1;
         }
 
+        if (args.Contains("buddyflexcatalog"))
+        {
+            var buddyPaths = AssetCatalog.Buddies(vm.AssetDataBuffers);
+            var flexPaths = AssetCatalog.Flexes(vm.AssetDataBuffers);
+            var buddies = CollectibleCatalog.BuildBuddies(vm.Provider, buddyPaths);
+            var flexes = CollectibleCatalog.BuildFlexes(vm.Provider, flexPaths);
+            Console.WriteLine($"BUDDYFLEXCATALOG buddies={buddies.Count} buddyAnims={buddies.Count(b => b.Animation.Length > 0)} " +
+                              $"buddyIdleFx={buddies.Count(b => b.IdleFx.Length > 0)} " +
+                              $"buddyFireFx={buddies.Count(b => b.FireFx.Length > 0)} " +
+                              $"buddyUuids={buddies.Count(b => b.Uuid.Length > 0)} " +
+                              $"flexes={flexes.Count} flexMaps={flexes.Count(f => f.Maps.Count > 0)} " +
+                              $"flexSlots={flexes.Sum(f => f.MapSlots.Count)} " +
+                              $"flexAnims={flexes.Sum(f => f.FolderAnimations)} " +
+                              $"flexInspectFx={flexes.Count(f => f.InspectFx.Length > 0)} " +
+                              $"flexInspectFxAssets={flexes.Where(f => f.InspectFx.Length > 0).Select(f => f.InspectFx).Distinct(StringComparer.OrdinalIgnoreCase).Count()} " +
+                              $"flexViewerFx={flexes.Count(f => f.ViewerFx.Length > 0)}");
+            var afterglow = buddies.FirstOrDefault(b => b.Name.Contains("Afterglow", StringComparison.OrdinalIgnoreCase));
+            if (afterglow != null)
+                Console.WriteLine($"BUDDY Afterglow|{afterglow.Name}|{CollectibleCatalog.Describe(afterglow)}|charm={afterglow.Charm}");
+            var airhorn = flexes.FirstOrDefault(f => f.Name.Contains("Airhorn", StringComparison.OrdinalIgnoreCase));
+            if (airhorn != null)
+                Console.WriteLine($"FLEX Airhorn|{airhorn.Name}|{CollectibleCatalog.Describe(airhorn)}|totem={airhorn.Totem}");
+            foreach (var flex in flexes.Where(f => f.Maps.Count > 0))
+                Console.WriteLine($"FLEX_MAPS {flex.Name}|maps={string.Join(",", flex.Maps.Select(p => p.Key + ":" + p.Value))}|" +
+                                  $"slots={flex.MapSlots.Count}|anims={flex.FolderAnimations}|inspect={flex.InspectFx}|viewer={flex.ViewerFx}");
+            return buddies.Count > 0 && flexes.Count > 0 ? 0 : 1;
+        }
+
+        if (args.Contains("buddyscene"))
+        {
+            var buddyPath = args.SkipWhile(a => a != "buddyscene").Skip(1).FirstOrDefault()
+                ?? "/Game/Equippables/Buddies/Afterglow/GunBuddy_Afterglow_PrimaryAsset";
+            var buddyEntry = CollectibleCatalog.BuildBuddy(vm.Provider, buddyPath);
+            var buddyLevelPath = buddyEntry?.Level ?? buddyPath;
+            var buddyAsset = CollectibleCatalog.LoadAsset(vm.Provider, buddyLevelPath);
+            if (buddyAsset == null) { Console.WriteLine("BUDDYSCENE_NONE " + buddyLevelPath); return 1; }
+            var buddyData = await ExportData.Create(buddyAsset, EAssetType.GunBuddy, buddyAsset, new ExportChoices(), buddyAsset);
+            buddyData.Name = "Afterglow Buddy";
+            if (buddyEntry != null)
+                buddyData.Collectible = new ExportData.CollectibleInfo
+                {
+                    Animation = buddyEntry.Animation,
+                    IdleFx = buddyEntry.IdleFx,
+                    FireFx = buddyEntry.FireFx,
+                };
+            var buddyStep = BlenderService.ExportMessage(buddyData, new BlenderExportSettings
+            {
+                ReorientBones = true,
+                SceneRole = "ability",
+                SceneTarget = null,
+            });
+            var psaPath = Path.Combine(outDir, "Assets",
+                "ShooterGame/Content/Equippables/Buddies/Afterglow/Anims/GN_Core_Buddies_Afterglow_Idle.psa");
+            if (!File.Exists(psaPath)) { Console.WriteLine("BUDDYSCENE_NO_PSA " + psaPath); return 2; }
+            var animationStep = BlenderService.AnimationMessage("Afterglow Idle", psaPath, mode: "Replace",
+                metadata: null);
+            var scene = new
+            {
+                AssetsRoot = App.AssetsFolder.FullName.Replace("\\", "/"),
+                Data = new
+                {
+                    Name = "Afterglow Buddy Scene",
+                    Type = "Scene",
+                    Steps = new object[] { buddyStep, animationStep },
+                },
+            };
+            var scenePath = Path.Combine(outDir, "buddy-afterglow-scene.json");
+            File.WriteAllText(scenePath, JsonConvert.SerializeObject(scene, Formatting.Indented));
+            Console.WriteLine($"BUDDYSCENE wrote={scenePath} parts={buddyData.Parts.Count} " +
+                              $"anim={buddyEntry?.Animation} idleFx={buddyEntry?.IdleFx} fireFx={buddyEntry?.FireFx} " +
+                              $"psa={psaPath}");
+            return 0;
+        }
+
+        if (args.Contains("flexscene"))
+        {
+            const string flexPath = "/Game/Equippables/Totems/Airhorn/Totem_Airhorn_PrimaryAsset";
+            var flexEntry = CollectibleCatalog.BuildFlex(vm.Provider, flexPath);
+            var flexAsset = CollectibleCatalog.LoadAsset(vm.Provider, flexPath);
+            if (flexAsset == null) { Console.WriteLine("FLEXSCENE_NONE " + flexPath); return 1; }
+            var flexData = await ExportData.Create(flexAsset, EAssetType.Flex, flexAsset, new ExportChoices(), flexAsset);
+            flexData.Name = "Airhorn Flex";
+            if (flexEntry != null)
+                flexData.Collectible = new ExportData.CollectibleInfo
+                {
+                    InspectFx = flexEntry.InspectFx,
+                    ViewerFx = flexEntry.ViewerFx,
+                    Maps = flexEntry.Maps,
+                };
+            var flexStep = BlenderService.ExportMessage(flexData, new BlenderExportSettings
+            {
+                ReorientBones = true,
+                SceneRole = "gun",
+                SceneTarget = null,
+            });
+            var psaPath = Path.Combine(outDir, "Assets",
+                "ShooterGame/Content/Equippables/Totems/Airhorn/Anims/FP_Core_Totems_Airhorn_Idle.psa");
+            if (!File.Exists(psaPath)) { Console.WriteLine("FLEXSCENE_NO_PSA " + psaPath); return 2; }
+            var animationStep = BlenderService.AnimationMessage("Airhorn Idle", psaPath, mode: "Replace");
+            var scene = new
+            {
+                AssetsRoot = App.AssetsFolder.FullName.Replace("\\", "/"),
+                Data = new
+                {
+                    Name = "Airhorn Flex Scene",
+                    Type = "Scene",
+                    Steps = new object[] { flexStep, animationStep },
+                },
+            };
+            var scenePath = Path.Combine(outDir, "flex-airhorn-scene.json");
+            File.WriteAllText(scenePath, JsonConvert.SerializeObject(scene, Formatting.Indented));
+            Console.WriteLine($"FLEXSCENE wrote={scenePath} parts={flexData.Parts.Count} " +
+                              $"maps={string.Join(",", flexEntry?.Maps.Select(p => p.Key + ":" + p.Value) ?? Array.Empty<string>())} " +
+                              $"inspect={flexEntry?.InspectFx} viewer={flexEntry?.ViewerFx} psa={psaPath}");
+            return 0;
+        }
+
         if (args.Contains("metaindex"))
         {
             var indexPath = Path.Combine(outDir, "metadata-index.json");
@@ -3365,6 +3482,33 @@ internal static class Program
         Check("weapon detail level", detailText.Contains("Lv4", StringComparison.Ordinal));
         Check("weapon detail effect", detailText.Contains("effects 1", StringComparison.Ordinal));
         Check("weapon detail chroma", detailText.Contains("attachments 1", StringComparison.Ordinal));
+        var buddyInfo = new ExportData.CollectibleInfo
+        {
+            Animation = "/Game/Idle.Idle",
+            IdleFx = "/Game/IdleFx.IdleFx",
+            FireFx = "/Game/FireFx.FireFx",
+        };
+        var buddyManifest = ExportManifest.From(new ExportData
+        {
+            Name = "Buddy",
+            Type = "GunBuddy",
+            Collectible = buddyInfo,
+        }, "blender");
+        Check("buddy manifest animation", buddyManifest.Collectible?.Animation == "/Game/Idle.Idle");
+        Check("buddy describe",
+            CollectibleCatalog.Describe(new CollectibleCatalog.BuddyEntry
+            {
+                Animation = "/Game/Idle.Idle",
+                IdleFx = "/Game/IdleFx.IdleFx",
+            }).Contains("idle", StringComparison.Ordinal));
+        Check("flex describe",
+            CollectibleCatalog.Describe(new CollectibleCatalog.FlexEntry
+            {
+                Maps = new Dictionary<string, int> { ["CharacterAnims1P"] = 2 },
+                MapSlots = new List<string> { "a|b", "a|c" },
+                FolderAnimations = 18,
+                InspectFx = "/Game/FXC.FXC",
+            }).Contains("maps 1 (2 slots)", StringComparison.Ordinal));
         Check("attachment display name",
             AttachmentCatalog.DisplayName(
                 "/Game/Equippables/Guns/Rifles/AK/Attachments/Reflex/RedDot/Attachment_AK_ReflexPrimaryAsset.Attachment_AK_ReflexPrimaryAsset_C") ==

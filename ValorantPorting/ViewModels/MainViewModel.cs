@@ -63,6 +63,13 @@ public partial class MainViewModel : ObservableObject
     public Visibility AttachmentBrowserVisibility =>
         AttachmentBrowser.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     private bool attachmentBrowserLoaded;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CollectibleSummaryVisibility))]
+    private string collectibleSummary = "";
+    public Visibility CollectibleSummaryVisibility =>
+        string.IsNullOrEmpty(CollectibleSummary) ? Visibility.Collapsed : Visibility.Visible;
+    private ExportData.CollectibleInfo? collectibleInfo;
     private string selectedWeaponChroma = "";
     public string SelectedWeaponChroma
     {
@@ -100,6 +107,8 @@ public partial class MainViewModel : ObservableObject
         weaponDetail = null;
         WeaponOverrides = "";
         selectedWeaponChroma = "";
+        collectibleInfo = null;
+        CollectibleSummary = "";
         if (value is not AssetSelectorItem tile) return;
 
         static string? ShortAssetName(CUE4Parse.UE4.Objects.UObject.FSoftObjectPath path)
@@ -209,6 +218,40 @@ public partial class MainViewModel : ObservableObject
                     if (!ReferenceEquals(currentAsset, tile)) return;
                     weaponDetail = detail;
                     RefreshWeaponOverrides();
+                });
+            });
+        }
+        if (type is EAssetType.GunBuddy or EAssetType.Flex)
+        {
+            _ = Task.Run(() =>
+            {
+                ExportData.CollectibleInfo? info = null;
+                var summary = "";
+                if (type == EAssetType.GunBuddy && CollectibleCatalog.BuildBuddy(provider, path) is { } buddy)
+                {
+                    info = new ExportData.CollectibleInfo
+                    {
+                        Animation = buddy.Animation,
+                        IdleFx = buddy.IdleFx,
+                        FireFx = buddy.FireFx,
+                    };
+                    summary = CollectibleCatalog.Describe(buddy);
+                }
+                else if (type == EAssetType.Flex && CollectibleCatalog.BuildFlex(provider, path) is { } flex)
+                {
+                    info = new ExportData.CollectibleInfo
+                    {
+                        InspectFx = flex.InspectFx,
+                        ViewerFx = flex.ViewerFx,
+                        Maps = flex.Maps,
+                    };
+                    summary = CollectibleCatalog.Describe(flex);
+                }
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    if (!ReferenceEquals(currentAsset, tile)) return;
+                    collectibleInfo = info;
+                    CollectibleSummary = summary;
                 });
             });
         }
@@ -1066,6 +1109,8 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        if (CurrentAssetType is EAssetType.GunBuddy or EAssetType.Flex)
+            data.Collectible = collectibleInfo;
         data.Name = currentAsset.DisplayName + ExportNameSuffix();
         ExportManifest.From(data, "blender", currentAsset.PackagePath)
             .Write(Path.Combine(App.ExportsFolder.FullName, "Blender", ExportManifest.SafeName(data.Name)));
