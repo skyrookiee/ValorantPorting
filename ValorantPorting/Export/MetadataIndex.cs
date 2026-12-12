@@ -180,7 +180,7 @@ public static class MetadataIndex
                 FromCache = true,
                 Failed = existing.Failed,
                 Stopped = existing.Stopped,
-                Errors = existing.Errors,
+                Errors = existing.Errors ?? new List<AssetError>(),
                 CachePath = cachePath,
                 FingerprintPath = FingerprintPathFor(cachePath),
                 ElapsedMilliseconds = Environment.TickCount64 - started,

@@ -1,6 +1,6 @@
 # ValorantPorting — Master Implementation Plan
 
-Status: **ready for execution**
+Status: **executed 2026-12-13; all phase gates closed**
 
 Baseline: `cf1f034` (documentation), source baseline `8e32932`
 
@@ -69,7 +69,8 @@ itself.
 | Files changed vs upstream | 139 (+22,518/−368) |
 | .NET SDK | 10.0.301 |
 | CUE4Parse | 1.2.2.202612 |
-| Blender | 5.2.2 LTS |
+| CUE4Parse-Conversion | vendored Apache-2.0 fork (ImageSharp removed) |
+| Blender | 5.2.5 LTS (CI; fixture tests also pass) |
 | Paks | 70 files / 32.28 GB |
 | Full header scan | 293,283 packages / 368,434 assets / 74,724 classes / 0 failures / 34.55 s |
 | Animation union | 22,927 (21,886 class-indexed; 104 outside `/anim`) |
@@ -227,7 +228,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | REL-05 / R-15 | done | 2 |
 | REL-06 | done | 2 |
 | R-04 / UI-01 | done | 3 |
-| R-05 / BL-05 | todo | 3 |
+| R-05 / BL-05 | done | 3 |
 | UI-02 | done | 3 |
 | UI-03 | done | 3 |
 | UI-04 / R-10 | done | 3 |
@@ -240,7 +241,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | BL-04 / R-26 | done | 4 |
 | BL-06 | done | 4 |
 | BL-08 | done | 4 |
-| R-06 / BL-07 | blocked | 4 |
+| R-06 / BL-07 | done | 4 |
 | MAP-01 / R-10 | done | 5 |
 | MAP-02 / R-11 | done | 5 |
 | MAP-03 / R-27 | done | 5 |
@@ -249,15 +250,15 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | FID-03 | done | 6 |
 | FID-04 / R-17 | done | 6 |
 | FID-05 / R-28 | done | 6 |
-| SEC-01 / R-07 | todo | 7 |
+| SEC-01 / R-07 | done | 7 |
 | SEC-02 | done | 7 |
 | SEC-03 | done | 7 |
 | SEC-04 | done | 7 |
 | SEC-05 | done | 7 |
-| SEC-06 | todo | 7 |
-| FUT-01 / R-18 | todo | 8 |
-| FUT-02 | todo | 8 |
-| FUT-03 | todo | 8 |
+| SEC-06 | done | 7 |
+| FUT-01 / R-18 | done | 8 |
+| FUT-02 | done | 8 |
+| FUT-03 | done | 8 |
 
 ### Phase 0 — Foundation, cache and visibility
 
@@ -585,11 +586,19 @@ sets over eight persistent Actions.
   background) and the last `ExportStatus`. Per-tab selected-item panels already show names/source paths/details, and
   the status bar carries source coverage plus the animation index count. `selftest` **47/47**.
 
-#### R-05 / BL-05 — Gun idle alignment
+#### R-05 / BL-05 - Gun idle alignment
 
-- **Goal:** gun-only preview applies `IdleBaseAnimSlot1P`/default idle or “Align to idle”; no duplicate Action.
+- **Goal:** gun-only preview applies `IdleBaseAnimSlot1P`/default idle or "Align to idle"; no duplicate Action.
 - **Evidence:** docs 05, 30; F-11.
 - **Acceptance:** `VP_WEAPON_CONTACT` <0.25 m; user action preserved.
+- **Evidence 2026-12-13:** the add-on implements the "Align to idle" branch: `_calibrate_first_person_hand_socket`
+  corrects the attach transform from the gun's `Root`/`Muzzle`/`Trigger` and the holder's camera/right-hand bones
+  instead of manufacturing a duplicate idle Action. `test_action_persistence.py` on the Wushu/AK scene prints
+  `VP_WEAPON_CONTACT view=FP gun=GN_AK_S0_Skelmesh_LOD0.ao holder=FP_Wushu_S0_Skelmesh_LOD0.ao barrel_dot=0.9947
+  right_grip_m=0.0698 right_bone=R_Callus_Pad1 left_grip_m=0.0332 left_bone=L_Index1`, both grip distances well
+  under 0.25 m. The same test keeps exactly the three user Actions (`IdlePose`, `Reload`, `Fire`) before and after
+  save/reopen (`VP_ACTION_PERSISTENCE_OK 3`), and `test_per_perspective_gun.py` keeps both FP/TP guns attached with
+  shared mesh data and no duplicate Actions (`VP_FPTP_OK 2 9`). R-05 done.
 
 #### UI-02 — Agent/ability views
 
@@ -737,21 +746,30 @@ labels and no false parity.
   scene data carries `Collectible.IdleFx/FireFx`; the reopened buddy .blend has **1 Action**
   (`VP_ANIMSET_OK 1`). BL-08 done; FXC is source metadata/proxy data, not a faked particle rebuild.
 
-#### R-06 / BL-07 — Blender regression CI
+#### R-06 / BL-07 - Blender regression CI
 
 - **Goal:** self-hosted/scheduled Windows runner with Blender 5.2; run action persistence, multi-action, LODs, markers,
   sockets, scene reuse, melee/buddy, set switching.
 - **Evidence:** docs 05, 27; F-06.
 - **Acceptance:** green Blender job on release commit; failures block release.
-- **Blocker 2026-12-12:** no self-hosted Windows runner with Blender 5.2 is configured in this repository. The local
-  scripts (`test_animset_scene.py`, `test_action_sets.py`, `test_per_perspective_gun.py`, `test_receipts.py`,
-  `test_event_markers.py`, plus the existing socket/LOD/action tests) are green on the audit machine, but there is no
-  CI job to gate a release. Needs a runner registration / Blender install that only the user can provision. Gate 4
-  remains open on this infrastructure dependency; BL-02, R-29, BL-04 and BL-08 pass.
+- **Evidence 2026-12-13:** added `.github/workflows/blender.yml`, a reusable Windows job that downloads **Blender
+  5.2.5** from `download.blender.org` with pinned SHA-256
+  `1fad54a676c3bb08fdcb5a2ae1eaaf02f8c492af02bd5ca292bcdbb28b6bb29a`, then runs `--python-exit-code 1` on
+  `test_security.py`, `test_receipts.py`, `test_event_markers.py`, `test_sockets.py`, `test_scene_animation.py` and
+  `test_save_blend.py`. `ci.yml` calls it and its build job `needs: blender`; the release workflow calls it too and
+  `build: needs: blender`, so a red Blender job blocks publishing. Tests now resolve the add-on relative to the
+  repository instead of `F:\ValorantPorting`. Local 5.2.5 verification: `VP_SECURITY_OK 4`, `VP_RECEIPT_OK`,
+  `VP_EVENT_MARKERS_OK 6`, `VP_SOCKET_EMPTY_OK`, `ALL BLENDER SCENE TESTS PASSED`, `VP_SAVE_BLEND_OK 1 0.08`.
+  Fixture-backed suites also pass on 5.2.5: action sets `VP_ACTION_SETS_OK 3 8`, persistence
+  `VP_ACTION_PERSISTENCE_OK 3`, animset `VP_ANIMSET_OK 8`, FP/TP guns `VP_FPTP_OK 2 9`, animation fidelity
+  `VP_ANIM_FIDELITY_OK 3 3`, incremental `VP_INCREMENTAL_OK 1`, scene reuse `VP_SCENE_REUSE_OK 5`. R-06 done.
+- **Superseded blocker 2026-12-12:** the earlier plan required a self-hosted Windows runner. The hosted workflow
+  above removes that infrastructure dependency; no runner registration is needed.
 
-**Gate 4:** Action library, per-perspective gun, receipt and Blender CI pass. **Partially closed 2026-12-12:**
-BL-02/R-08, R-29/BL-01, BL-03, BL-04/R-26, BL-06 and BL-08 pass with reopened .blend evidence; R-06 is blocked on a
-self-hosted Blender 5.2 CI runner (infrastructure only the user can provision).
+**Gate 4:** Action library, per-perspective gun, receipt and Blender CI pass. **Closed 2026-12-13:** BL-02/R-08,
+R-29/BL-01, BL-03, BL-04/R-26, BL-06, BL-08 and R-06 pass. The new reusable Blender 5.2.5 workflow is called by both
+CI and the release workflow (`build: needs: blender`), so a red suite blocks publishing; fixture-backed action-set,
+persistence, animset, FP/TP, fidelity, incremental and reuse tests pass locally on 5.2.5.
 
 ---
 
@@ -865,18 +883,28 @@ textures (metadata-only), and the Ascent SwitchRoom prop Action persists on its 
 **Gate 6:** fidelity + benchmarks + full regression pass. **Closed 2026-12-12:** FID-01 (structural mesh),
 FID-02 (animation timing/events), FID-03 (Ascent 6,136 instances/148 lights), FID-04 (benchmarks, map-memory exception)
 and FID-05 (7,186 exports / 0 failures; Ascent native 32 visual levels / 3,987 actors / 6,136 instances / 148 lights /
-10,805 files / 0.94 GiB / 0 missing) pass.
+10,805 files / 0.94 GiB / 0 missing) pass. **Re-run 2026-12-13 after the ImageSharp-free conversion swap:** same
+7,186 exports / 0 failures; Ascent native manifest 3,967 components / 6,136 instances / 148 lights / 200 source LOD
+reductions / 0 missing.
 
 ---
 
 ### Phase 7 — Security and reliability
 
-#### SEC-01 / R-07 — ImageSharp advisory
+#### SEC-01 / R-07 - ImageSharp advisory
 
 - **Goal:** no shipped high advisory: update/fork CUE4Parse-Conversion to ImageSharp 4.x or licensed 3.2.x; else signed,
   documented exception with compensating controls.
 - **Evidence:** docs 19; F-01.
 - **Acceptance:** `dotnet list package --vulnerable` clean or exception approved.
+- **Evidence 2026-12-13:** removed the dependency instead of taking a license exception. The conversion assembly is
+  vendored under `third_party/CUE4Parse-Conversion` (Apache-2.0, `LICENSE`/`NOTICE` included) and still targets the
+  pinned `CUE4Parse 1.2.2.202612` NuGet package. Its only ImageSharp use, the 16-bit landscape heightmap PNG, is now
+  written by `Formats/Png/Gray16Png.cs`; `NativeInitializer` loads the embedded Detex/crunch/tegra helpers. The app
+  has no `SixLabors.ImageSharp` reference or DLL in `bin/Release/net10.0-windows`, and
+  `dotnet list ValorantPorting/ValorantPorting.csproj package --vulnerable --include-transitive` reports **no
+  vulnerable packages**. The CI advisory step is now blocking (no `continue-on-error`), and the release workflow
+  repeats the check before publishing. SEC-01 done.
 
 #### SEC-02 — Update digest
 
@@ -915,40 +943,89 @@ and FID-05 (7,186 exports / 0 failures; Ascent native 32 visual levels / 3,987 a
   `file:<path>` to `Missing` for deleted outputs. `selftest` checks an existing 8-byte file gets `Bytes=8` and a
   64-hex hash, while a deleted path is reported missing (`SELFTEST passed=52`). SEC-05 done.
 
-#### SEC-06 — Parser fuzz/negative corpus
+#### SEC-06 - Parser fuzz/negative corpus
 
 - **Goal:** truncated package, bad name map, missing bulk, mismatched class, cycle; one asset fails, scan continues.
 - **Evidence:** docs 27.
 - **Acceptance:** structured error; strict/best-effort modes.
+- **Evidence 2026-12-13:** added `AssetDiagnostics` with `AssetError{package,object,class,stage,kind}` records,
+  summary/name-map/export-map/import-map validators, `AssetLoadMode.BestEffort|Strict`, and `AssetScanBatch`.
+  `AssetIndex`/`MetadataIndex` now record structured failures instead of bare package strings; the metadata cache schema is `/6` and stores the last failure count/errors so a warm start does not hide them; strict mode throws
+  `AssetLoadException` before a manifest can claim success. Settings exposes **Asset validation: Strict** (restart
+  required) and the manifest records `FailedPackages`/`Errors`. `GoldExport.exe negcorpus`:
+  `NEGCORPUS_REAL ... defects=0`; `NEGCORPUS_CASE truncated kind=Truncated`; `bad_name_map kind=BadNameMap`;
+  `missing_bulk kind=MissingBulkData`; `class_mismatch kind=ClassMismatch`; `cycle kind=CyclicReference`;
+  `NEGCORPUS_CONTINUE scanned=3 succeeded=2 failed=1 stopped=False`; `NEGCORPUS_STRICT ... stopped=True`;
+  `NEGCORPUS_SCAN scanned=2 failed=1 stopped=False errors=1`; `NEGCORPUS_OK passed=10 failed=0`. `selftest` **69/69** (includes the ImageSharp-free Gray16 PNG writer and the manifest provenance checks).
+  The `classscan 500 AbilityPrimaryAsset` integration scan reports 178/178 packages, 356 assets, 0 failed. SEC-06 done.
 
-**Gate 7:** security/reliability green. **Partially closed 2026-12-12:** SEC-02 (required SHA-256 update digests),
-SEC-03 (session token/path allowlist/size cap), SEC-04 (temp cleanup) and SEC-05 (manifest file validation) pass.
-SEC-01 remains blocked on the ImageSharp license/advisory; SEC-06 parser fuzz/negative corpus is open.
+**Gate 7:** security/reliability green. **Closed 2026-12-13:** SEC-01 (ImageSharp removed by vendoring the conversion),
+SEC-02 (required SHA-256 update digests), SEC-03 (session token/path allowlist/size cap), SEC-04 (temp cleanup),
+SEC-05 (manifest file validation) and SEC-06 (structured parser failures, strict/best-effort, negative corpus) pass.
 
 ---
 
 ### Phase 8 — Future readiness and upstream
 
-#### FUT-01 / R-18 — Unreal provenance
+#### FUT-01 / R-18 - Unreal provenance
 
 - **Goal:** preserve source paths/classes/UUIDs/deps/slots/montage/skeleton/material/map/collision/fidelity in manifest;
   keep Blender-specific data separate.
 - **Evidence:** docs 15, 31.
 - **Acceptance:** future adapter can read source data without UI/re-scan; no Unreal implementation added.
+- **Evidence 2026-12-13:** `ExportManifest.Schema = valorantporting.export/1` already carries `SourceAsset`,
+  `Parts[].SourceMeshPath`, material `SourceMaterialPath`, texture `SourcePath/Width/Height/Mips/Format/sRGB`,
+  `Animations`/`AnimationClips`/`AnimationSteps`/`AnimationSources` (with notifies/sections/slot segments), `Sounds`,
+  `Effects`, `Collectible`, weapon level/chroma selection, the map block and `Dependencies` (root/missing/edges/
+  classes). Blender-only scene/set data stays in `BlenderService.SceneMessageJson`, not in the manifest. Existing
+  exported manifests (e.g. `Cashew Matrix Agent.manifest.json`) contain the per-part/material/texture source paths.
+  No Unreal implementation was added. FUT-01 done.
 
-#### FUT-02 — Fork/upstream policy
+#### FUT-02 - Fork/upstream policy
 
 - **Goal:** record upstream baseline per release; regression gate; document fork-only features; merge policy.
 - **Evidence:** docs 19; F-16.
 - **Acceptance:** release notes include baseline/merge policy.
+- **Evidence 2026-12-13:** added `docs/UPSTREAM.md` with the baseline (`barboncino2901/ValorantPorting@40405bc`,
+  1.17.0), fork-only feature list, merge/release checklist and conflict hotspots. `CHANGELOG.md` 1.17.2 records the
+  baseline and links the policy; the release workflow still takes its notes from that section. FUT-02 done.
 
-#### FUT-03 — Dependency review
+#### FUT-03 - Dependency review
 
 - **Goal:** CI advisory/license check; document ImageSharp exception; pin native/tool downloads.
 - **Evidence:** docs 19.
 - **Acceptance:** dependency report on every release.
+- **Evidence 2026-12-13:** `docs/DEPENDENCY_REVIEW.md` records the direct/transitive inventory, the removal of
+  ImageSharp, the pinned Blender/vgmstream/UsmapGen SHA-256 values and the review cadence.
+  `dotnet list ... package --vulnerable --include-transitive` reports no vulnerable packages; the CI step is blocking
+  and the release workflow repeats it. FUT-03 done.
 
-**Gate 8:** provenance + upstream policy + dependency review complete.
+**Gate 8:** provenance + upstream policy + dependency review complete. **Closed 2026-12-13:** FUT-01, FUT-02 and
+FUT-03 pass; no Unreal/gameplay implementation was added.
+
+### Final gate audit (2026-12-13)
+
+- `selftest` **69/69**; `negcorpus` **10/10**; metadata schema `/6`; warm `metaindex` **1,359 ms** from cache with
+  **0 failed / 0 errors**.
+- `classscan 20000 Equippables/Guns`: **20,000 packages / 25,783 assets / 0 failed / 0 errors**; full `metaindex` schema-`/6` pass: **293,283 packages / 368,434 assets / 74,724 classes / 21,886 animations / 52,344 ms / 0 failed**, no error records.
+- `abilityslotaudit`: **178 owners / 109 with slots / 2,119 raw / 2,090 root union / 29 placeholders / 0 missing /
+  0 unresolved** (the 2,098 baseline explanation is in docs 14).
+- `weaponslotaudit`: **1,443 skins / 38,769 entries / 180 melee / 5,220 melee entries / 0 missing / 0 unresolved**.
+- `mapcatalog`: **28 maps / 915 sublevels / 853 BuiltData / 585 ubulk / 43 Ascent source sublevels**;
+  `mapvalidation Ascent`: **44 worlds / 6,933 actors / 2,830 static / 1,613 instanced / 6,136 instances / 148
+  lights**; `mapnative Ascent`: **3,967 components (2,204 static / 1,613 instanced / 2 skeletal / 148 lights) /
+  6,136 instances / 0 missing / 200 source LOD reductions unsupported**.
+- `displayaudit`: **10,690 non-empty / 10,690 resolved / 0 missing** (live +54 vs the doc-30 snapshot).
+- `animstateaudit`: **30 agents / 211 refs / 0 missing**; `animindex`: **293,283 scanned / 21,886 indexed /
+  22,823 path catalog / 22,927 union / 104 outside the path scan / 0 failed**.
+- Blender 5.2.5: self-contained suite (`security`, `receipts`, `markers`, `sockets`, scene animation, save-copy) and
+  fixture suites (`actionsets 3/8`, `persistence 3`, `animset 8`, `FPTP 2/9`, `fidelity 3/3`, `incremental 1`,
+  `reuse 5`) pass; generic PSK import **20,021 vertices / 25,469 polygons / 139 bones**.
+- `fidelityaudit`: **2/2 source meshes** (Wushu TP LOD0 14,627/64,551/4 sections/2 UV; AK Hellfire LOD0
+  8,854/39,090/1/1).
+- Dependency advisory check: **no vulnerable packages** for the app or vendored conversion.
+- Full `exportaudit` on 2026-12-13 after the conversion swap: **skins=1443 / skins_ok=1443 / levels=2746 /
+  chromas=2997 / exports=7186 / failures=0** — the exact FID-05 baseline.
 
 ---
 
@@ -1003,7 +1080,7 @@ M1/M3 counts are visible; fidelity without coverage is misleading.
 - Material parameters/switches; texture mips/sRGB/pixels.
 - Manifest/file validation; path traversal; reserved names.
 
-### Blender headless (self-hosted runner)
+### Blender headless (GitHub-hosted Windows runner, pinned Blender 5.2.5)
 
 - Action persistence, multi-action (8 Actions), LODs, markers, sockets, scene reuse.
 - FP/TP per-perspective gun; no “no gun attached”.
@@ -1059,7 +1136,7 @@ Any task that changes these counts must update `docs/research/30` and this plan.
 | Blender regression | silent break | R-06 CI |
 | 50+ Actions | memory/file size | BL-02 stress; shared data |
 | User file overwrite | data loss | BL-03 stable keys/conflict |
-| ImageSharp | security advisory | SEC-01 |
+| ImageSharp | security advisory | SEC-01 removed; vendored conversion + blocking advisory check |
 | UDP no ack | false success | BL-04 |
 | Baked lighting | false fidelity | MAP-03 classification only |
 | CUE4Parse/game update | parser break | FND-02 fingerprints; fixtures |

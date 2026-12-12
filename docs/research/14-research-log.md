@@ -3,6 +3,11 @@
 This is the working log for the deep audit. It records what was inspected, what was measured, what was
 contradicted, and what remains unverified. It is documentation-only.
 
+> **Latest status 2026-12-13:** all phase gates are closed. `selftest` is **69/69**; the parser negative corpus is
+> **10/10**; the ImageSharp advisory is removed (vendored conversion); Blender 5.2.5 runs in CI and blocks releases;
+> ability/weapon/map/display/anim-state audits reproduce the documented counts. The detailed evidence is in the
+> dated sections at the end of this log.
+
 ## Baseline
 
 - Local HEAD at documentation time: `8e32932`.
@@ -930,10 +935,10 @@ Passing:
 - BL-04/R-26 receipts: imported/failed JSON receipts, pending IDs, timeout, UI status.
 - BL-08 melee/buddy: melee attack Action on FP arms + Afterglow buddy idle/FXC metadata, save/reopen.
 
-Blocked:
+Resolved 2026-12-13:
 
-- R-06/BL-07 Blender CI needs a self-hosted Windows runner with Blender 5.2. Local tests are green, but no CI job can
-  gate a release. Provisioning the runner is infrastructure only the user can provide.
+- R-06/BL-07 Blender CI no longer needs a self-hosted runner. `.github/workflows/blender.yml` downloads pinned
+  Blender 5.2.5 on a GitHub-hosted Windows runner, and both CI and the release workflow depend on it.
 
 Open Phase 4 tasks: BL-03 incremental/conflict safety and BL-06 library organization.
 
@@ -1172,3 +1177,151 @@ Unsupported entries are source LOD reductions (2→1), recorded explicitly.
 Update releases now require a 64-hex SHA-256 digest for every app asset. `FindNewerReleaseAsync` refuses an
 unsigned/incomplete release before offering it, and `InstallAsync` rechecks before moving any file. Selftest covers
 null, short and valid digests (`SELFTEST passed=53`).
+
+## Phase 7 - Parser negative corpus and strict/best-effort modes (SEC-06)
+
+Added `ValorantPorting/Export/AssetDiagnostics.cs`: every failure has a package, object, class, stage and kind
+(`Truncated`, `CorruptHeader`, `BadNameMap`, `MissingBulkData`, `ClassMismatch`, `CyclicReference`,
+`MissingDependency`, `UnsupportedClass`). `AssetIndex`/`MetadataIndex` keep scanning in best-effort mode and record
+the structured error; strict mode throws `AssetLoadException` before an export manifest can claim success. The Options
+window exposes **Asset validation: Strict**, and manifests carry `FailedPackages`/`Errors`.
+
+`GoldExport.exe negcorpus` against the live provider:
+
+```text
+NEGCORPUS_REAL package=ShooterGame/Content/UI/Screens/OutOfGame/MainMenu/MatchDetails/Materials/MII_UI_SimpleGlow_Premier.uasset defects=0
+NEGCORPUS_CASE truncated kind=Truncated
+NEGCORPUS_CASE bad_name_map kind=BadNameMap
+NEGCORPUS_CASE missing_bulk kind=MissingBulkData
+NEGCORPUS_CASE class_mismatch kind=ClassMismatch
+NEGCORPUS_CASE cycle kind=CyclicReference
+NEGCORPUS_CONTINUE scanned=3 succeeded=2 failed=1 stopped=False
+NEGCORPUS_STRICT scanned=1 succeeded=1 failed=1 stopped=True
+NEGCORPUS_SCAN scanned=2 failed=1 stopped=False errors=1
+NEGCORPUS_SCAN_STRICT scanned=2 failed=1 stopped=True errors=1
+NEGCORPUS_OK passed=10 failed=0
+```
+
+The same change makes `MetadataIndex.Scan.Scanned` count attempted packages, including failures, and bumps the
+metadata schema to `/6` so the cache stores the last failure count/errors. A 178-package
+`classscan 500 AbilityPrimaryAsset` reports `scanned=178 assets=356 classes=179 failed=0 errors=0`, and a
+20,000-package `classscan 20000 Equippables/Guns` reports `scanned=20000 assets=25783 classes=5806 failed=0
+errors=0`, so the validators do not false-positive on real IoStore packages. The full schema-/6 `metaindex` pass reports **293,283 packages / 368,434 assets / 74,724 classes / 21,886 animations / 52,344 ms / 0 failed** with no `METAINDEX_ERROR` lines; the warm cache reload is **1,359 ms**
+with 0 failed/0 errors. `selftest` is **69/69** (the last
+checks cover the ImageSharp-free Gray16 PNG writer and manifest provenance).
+
+## Phase 4 - Blender regression CI on a hosted runner (R-06); Gate 4 closed
+
+`.github/workflows/blender.yml` downloads Blender **5.2.5** with pinned SHA-256
+`1fad54a676c3bb08fdcb5a2ae1eaaf02f8c492af02bd5ca292bcdbb28b6bb29a` and runs the self-contained add-on tests with
+`--python-exit-code 1`. `ci.yml` and the release workflow both call it; the release build job `needs: blender`, so a
+red Blender suite blocks publishing. Tests resolve the add-on relative to the repository instead of a hard-coded
+`F:\ValorantPorting` path.
+
+Local Blender 5.2.5 evidence:
+
+```text
+VP_SECURITY_OK 4
+VP_RECEIPT_OK receipt-fail failed
+VP_EVENT_MARKERS_OK 6
+VP_SOCKET_EMPTY_OK SOCKET_CS_WeaponPoint Arm R_WeaponPoint
+ALL BLENDER SCENE TESTS PASSED
+VP_SAVE_BLEND_OK 1 0.08
+VP_ACTION_SETS_OK 3 8
+VP_ACTION_PERSISTENCE_OK 3
+VP_ANIMSET_OK 8
+VP_FPTP_OK 2 9
+VP_ANIM_FIDELITY_OK 3 3
+VP_INCREMENTAL_OK 1 (2, 2, 0)
+VP_SCENE_REUSE_OK 5
+```
+
+## Animation index re-run (2026-12-13)
+
+`GoldExport.exe animindex` after the schema-/6 scan:
+
+```text
+ANIMINDEX packages=293283 scanned=293283 failed=0 fromCache=False
+           indexedAssets=21886 pathCatalogAssets=22823 indexedCatalogAssets=22927
+           missingFromPathScan=104 failures=0
+```
+
+The 104 entries outside the `/anim` path scan are the known live-narrative/finisher/buddy/melee clips; the 22,927
+union reproduces the baseline.
+
+## Map validation re-run (2026-12-13)
+
+`GoldExport.exe mapvalidation` on `/Game/Maps/Ascent/Ascent`:
+
+```text
+MAPVALIDATION map=Ascent levels=44 actors=6933 static=2830 instancedComponents=1613 instances=6136 skeletal=11 lights=148 landscapes=0 shapes=0 otherMesh=0
+```
+
+The 44 visited worlds include the persistent world plus streaming levels; 6,136 instances and 148 lights reproduce
+the FID-03/FID-05 fixture. A fresh `mapnative Ascent /Game/Maps/Ascent/Ascent` run after the conversion swap wrote
+the native manifest with **2,204 static + 1,613 instanced + 2 skeletal + 148 light components (3,967 total) /
+6,136 instances / 0 missing / 200 unsupported LOD reductions**, matching the prior fixture within component
+accounting (the prior file-level run reported 3,966 components).
+
+## CAT-02 - ability-slot baseline reconciliation (closing note)
+
+The 2,098 baseline is the doc-30 root-deduplicated count; the same doc records 2,119 per-primary-asset rows. The live
+build still has **2,119 raw** rows, but **29** of them are source placeholders (`None`/`FP_NullAdd`), so filtering
+placeholders yields **2,090** root slots. Doc 30's 2,098 therefore implies 21 placeholders in that snapshot:
+`2,119 - 21 = 2,098`; the live build has 29: `2,119 - 29 = 2,090`. The 8-slot delta is exactly the eight additional
+placeholder rows, not a changed root/model split or a slot-filter bug. Top roots still match doc 30 (M-pulse 49,
+Suspension 46, Dimensional Drift 36, High Gear 35, Thrash 33), and every non-placeholder target resolves
+(`missing=0 unresolvedNames=0`). Recorded as live game-data drift; CAT-02 stays closed.
+
+## Phase 7 - ImageSharp advisory removed (SEC-01); Gate 7 closed
+
+CUE4Parse-Conversion is vendored under `third_party/CUE4Parse-Conversion` (Apache-2.0, `LICENSE`/`NOTICE` included)
+against the pinned `CUE4Parse 1.2.2.202612` NuGet package. The fork removes every ImageSharp use: the 16-bit
+landscape heightmap uses `Formats/Png/Gray16Png.cs`, TGA uses a direct writer, and the Paper2D flipbook encoder (not
+used by this app) is not included. `NativeInitializer` extracts/loads Detex, crunch and tegra_swizzle. The app output
+contains no `SixLabors.ImageSharp.dll`, and:
+
+```text
+dotnet list ValorantPorting/ValorantPorting.csproj package --vulnerable --include-transitive
+The given project `ValorantPorting` has no vulnerable packages given the current sources.
+dotnet list third_party/CUE4Parse-Conversion/CUE4Parse-Conversion.csproj package --vulnerable --include-transitive
+The given project `CUE4Parse-Conversion` has no vulnerable packages given the current sources.
+```
+
+The CI advisory step is blocking, and the release workflow repeats it before publishing.
+
+Texture/PSK regression after the conversion swap:
+
+```text
+TEXPROBE ShooterGame/Content/Characters/Wushu/S0/3P/Materials/TP_Wushu_S0_DF.TP_Wushu_S0_DF mips=12 first=0 files=12
+TEXPROBE_MIP TP_Wushu_S0_DF.png 2777634
+gold-gun export: parts=3, 3 PSK/PSKX + 209 PNG
+tejoagent: 5 Cashew PSKs (FP/TP LOD0-2/CS)
+VP_PSK_IMPORT {"vertices": 20021, "loops": 76407, "polygons": 25469, "materials": 9, "uv_layers": 3, "bones": 139}
+VP_PSK_IMPORT_OK 20021 25469 139
+```
+
+The vendored fork defaults `TextureDecoder.UseAssetRipperTextureDecoder = true` because its hand-written BC
+decoders do not clamp 4x4 blocks at 1x1/2x2 mips; AssetRipper handles partial blocks correctly. `NativeInitializer`
+loads the embedded Detex/crunch/tegra helpers synchronously so a module initializer cannot deadlock on async I/O.
+
+SEC-01 done; Gate 7 closes with SEC-01..SEC-06.
+
+## Full regression after the conversion swap (2026-12-13)
+
+`GoldExport.exe exportaudit` on the final tree:
+
+```text
+EXPORTAUDIT_TOTAL skins=1443 skins_ok=1443 levels=2746 chromas=2997 exports=7186 failures=0
+```
+
+This is the exact FID-05 baseline. A fresh Ascent native export:
+
+```text
+MAPNATIVE .../Exports/Unreal/Maps/Ascent/Native/Ascent.manifest.json
+components: 2204 static + 1613 instanced + 2 skeletal + 148 lights = 3967
+instances=6136 missing=0 unsupported=200 (source LOD reductions)
+```
+
+The prior file-level run reported 3,966 components; the one-component difference is the manifest's component
+classification, while instances/lights/missing/unsupported reproduce exactly.

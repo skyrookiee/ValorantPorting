@@ -3,6 +3,14 @@
 This document records the repository relationship and dependency state at the time of the deep audit. It is
 documentation-only; no source code was changed in this pass.
 
+> **Update 2026-12-13 (post-audit):** `CUE4Parse-Conversion` is now vendored at
+> `third_party/CUE4Parse-Conversion` and the `SixLabors.ImageSharp` dependency is removed, so the advisory noted
+> below no longer applies. `dotnet list ... package --vulnerable --include-transitive` reports no vulnerable
+> packages for the app or the vendored conversion. The advisory check is blocking in `ci.yml` and the release
+> workflow. Blender CI now uses a GitHub-hosted Windows runner with pinned Blender 5.2.5 (no self-hosted runner).
+> The current dependency snapshot is `docs/DEPENDENCY_REVIEW.md`; the baseline/merge policy is `docs/UPSTREAM.md`.
+> The rest of this document is the original audit snapshot.
+
 ## Repository baseline
 
 | Item | Value |

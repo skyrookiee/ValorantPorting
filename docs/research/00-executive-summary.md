@@ -7,6 +7,10 @@ Upstream: `barboncino2901/ValorantPorting` at `40405bc` (`1.17.0`)
 Primary destination: Blender 5.2.2 LTS  
 Source: local VALORANT installation, 70 pak/ucas files, 32.28 GB
 
+> **Post-execution update 2026-12-13:** all phase gates are closed. `selftest` is 69/69, the parser negative corpus is
+> 10/10, the ImageSharp advisory is removed by the vendored conversion, and Blender 5.2.5 runs in CI/release. See
+> `docs/research/14-research-log.md` for the final evidence; this summary remains the audit-time snapshot.
+
 ## What was measured
 
 The investigation added independent, package-header-level inventory tools rather than relying on the asset

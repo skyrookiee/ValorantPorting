@@ -4,6 +4,24 @@ What changed in each version. The app shows the new version's section when an up
 updating; the release workflow puts the same text on the GitHub release. Add a `## <version>` section before
 running the release workflow with that version.
 
+## 1.17.2
+
+**After this update: close Blender and open it again** (the Blender add-on updates itself).
+
+### Security and reliability
+- **No ImageSharp advisory in shipped builds**: the conversion assembly is vendored and the ImageSharp dependency is
+  removed (landscape heightmap PNG, TGA and the unused flipbook encoder are written without it). The dependency
+  advisory check is now blocking in CI and before release.
+- **Parser failures are structured and bounded**: truncated packages, bad name maps, missing bulk data, class
+  mismatches and cyclic imports are recorded with package/object/stage/kind. Best-effort keeps the catalog loading;
+  **Strict** asset validation (Options) refuses an export instead of writing a manifest that silently lost a package.
+- **Blender regression gate**: CI and the release workflow run the add-on suite on pinned Blender 5.2.5; a red job
+  blocks publishing.
+
+### Upstream baseline
+Fork baseline remains `barboncino2901/ValorantPorting@40405bc` (1.17.0). Fork-only changes and the merge policy are
+recorded in `docs/UPSTREAM.md`; the dependency snapshot is in `docs/DEPENDENCY_REVIEW.md`.
+
 ## 1.17.1
 
 **After this update: close Blender and open it again** (the Blender add-on updates itself).

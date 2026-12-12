@@ -1,26 +1,35 @@
 # Blender tests
 
-These run inside Blender 5.2 (headless) and cover the agent + gun scene animation fixes:
+These run inside Blender 5.2 (headless). `.github/workflows/blender.yml` downloads pinned Blender 5.2.5 and runs the
+self-contained suite in CI and before a release; fixture-backed tests run locally against an exported game scene.
 
-- the scene timeline covers the longest animation instead of the last one,
-- a refused PSA import is not applied or recorded in presets,
-- a missing `SceneTarget` skips the step instead of importing an unattached gun,
-- an animation without a target uses the user's current selection,
-- imported actions keep fake users, so Idle/Reload/Fire all survive a save/reopen,
-- source notifies and montage sections become per-action pose markers (`VP Aud_C`, `VP Section: Loop`),
-- skeleton sockets become bone-following empties (`SOCKET_CS_WeaponPoint`),
-- all exported LODs import as separate objects (TP Wushu 3/3: LOD0/1/2),
-- sending the same scene twice reuses the existing agent/gun armatures (5 before, 5 after, gun still attached).
-
-Run from the repository root:
+## Self-contained (CI, no game install)
 
 ```powershell
-& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python tests/blender/test_scene_animation.py
-& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python tests/blender/test_action_persistence.py -- --scene "C:\path\to\scene.json" --out "C:\path\to\actions.blend"
-& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python tests/blender/test_scene_reuse.py -- --scene "C:\path\to\scene.json"
-& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python tests/blender/test_event_markers.py
-& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python tests/blender/test_sockets.py
-& "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" --background --factory-startup --python tests/blender/test_lods.py -- --scene "C:\path\to\TP_Wushu_LODs.json"
+$blender = "$env:TEMP\blender-5.2.5\blender-5.2.5-windows-x64\blender.exe"
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_security.py
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_receipts.py
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_event_markers.py
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_sockets.py
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_scene_animation.py
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_save_blend.py -- --out "$env:TEMP\collection.blend"
 ```
 
-The script prints `ALL BLENDER SCENE TESTS PASSED` and exits non-zero on the first failed assertion.
+## Fixture-backed (export a scene/PSK first)
+
+```powershell
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_action_sets.py -- --scene "<actionsets-scene.json>" --out "$env:TEMP\sets.blend"
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_action_persistence.py -- --scene "<scene.json>" --out "$env:TEMP\actions.blend"
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_animset_scene.py -- --scene "<animset-scene.json>" --out "$env:TEMP\animset.blend"
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_per_perspective_gun.py -- --scene "<fptp-scene.json>" --out "$env:TEMP\fptp.blend"
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_animation_fidelity.py -- --scene "<fid02-scene.json>" --out "$env:TEMP\fid02.blend"
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_incremental.py -- --scene "<flex-scene.json>" --out "$env:TEMP\incremental.blend"
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_scene_reuse.py -- --scene "<scene.json>"
+& $blender --background --factory-startup --python-exit-code 1 --python tests/blender/test_psk_import.py -- --psk "<.../mesh_LOD0.psk>"
+```
+
+`test_lods.py`, `test_material_switches.py` and the fidelity mesh threshold test need their specific LOD/material/PSK
+fixtures.
+
+Each script prints a `VP_*_OK` line and exits non-zero on a failed assertion; the CI workflow uses
+`--python-exit-code 1` so Blender propagates Python failures.
