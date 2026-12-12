@@ -53,4 +53,15 @@ public class SettingsViewModel : ObservableObject
             OnPropertyChanged();
         }
     }
+
+    public bool StrictAssetValidation
+    {
+        get => AppSettings.Current.StrictAssetValidation;
+        set
+        {
+            AppSettings.Current.StrictAssetValidation = value;
+            OnPropertyChanged();
+            IsRestartRequired = true;
+        }
+    }
 }

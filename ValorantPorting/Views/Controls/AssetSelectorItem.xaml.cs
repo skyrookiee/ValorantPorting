@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using ValorantPorting.AppUtils;
 using System.Text.RegularExpressions;
@@ -37,7 +37,7 @@ public partial class AssetSelectorItem : IExportableAsset, ILibraryItem
         IsRandom = isRandomSelector;
         IsFavorite = UserLibrary.IsFavorite(LibraryId);
 
-        using var iconBitmap = previewTexture.Decode(new ExportOptions(), default)?.ToSkBitmap();
+        using var iconBitmap = previewTexture.Decode(ETexturePlatform.DesktopMobile)?.ToSkBitmap();
         if (iconBitmap is null) return;
 
         FullSource = CreateThumbnail(iconBitmap);

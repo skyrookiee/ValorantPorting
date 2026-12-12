@@ -52,10 +52,10 @@ public static class MaterialTextures
             if (!File.Exists(file))
             {
                 var options = new ExportOptions(texturePlatform: ETexturePlatform.DesktopMobile, textureFormat: ETextureFormat.Png);
-                var decoded = TextureDecoder.Decode(texture, options, default);
+                var decoded = texture.Decode(options.TexturePlatform);
                 if (decoded is null) return null;
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                File.WriteAllBytes(file, TextureEncoder.Encode(decoded, options, out _, default));
+                File.WriteAllBytes(file, decoded.Encode(options, out _));
             }
             try
             {

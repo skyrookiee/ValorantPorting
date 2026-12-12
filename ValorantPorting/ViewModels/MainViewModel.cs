@@ -1275,8 +1275,18 @@ public partial class MainViewModel : ObservableObject
         if (CurrentAssetType is EAssetType.GunBuddy or EAssetType.Flex)
             data.Collectible = collectibleInfo;
         data.Name = currentAsset.DisplayName + ExportNameSuffix();
-        ExportManifest.From(data, "blender", currentAsset.PackagePath)
-            .Write(Path.Combine(App.ExportsFolder.FullName, "Blender", ExportManifest.SafeName(data.Name)));
+        try
+        {
+            ExportManifest.From(data, "blender", currentAsset.PackagePath)
+                .Write(Path.Combine(App.ExportsFolder.FullName, "Blender", ExportManifest.SafeName(data.Name)));
+        }
+        catch (AssetLoadException ex)
+        {
+            // Strict mode: refuse the send before the manifest claims a complete export.
+            ExportStatus = "failed (strict asset validation)";
+            AppLog.Warning(ex.Message);
+            return;
+        }
         var filterKey = BuildAnimationFilterKey(CurrentAssetType, currentAsset);
         var reorient = CurrentAssetType != EAssetType.Weapon;
         BlenderService.Send(data, new BlenderExportSettings
@@ -1542,7 +1552,8 @@ public partial class MainViewModel : ObservableObject
             try
             {
                 var metadata = MetadataIndex.LoadOrBuild(provider,
-                    Path.Combine(App.DataFolder.FullName, "metadata-index.json"), MapExport.LastGameUpdate());
+                    Path.Combine(App.DataFolder.FullName, "metadata-index.json"), MapExport.LastGameUpdate(),
+                    mode: AppSettings.Current.StrictAssetValidation ? AssetLoadMode.Strict : AssetLoadMode.BestEffort);
                 var items = VfxCatalog.List(metadata.Index.Particles)
                     .Select(item => new VfxItem(item)).ToList();
                 Application.Current.Dispatcher.Invoke(() =>
@@ -1850,7 +1861,8 @@ public partial class MainViewModel : ObservableObject
                             if (done % 10000 != 0 && done != total) return;
                             Application.Current.Dispatcher.BeginInvoke(() =>
                                 AnimationIndexState = $"Index: building {done:N0}/{total:N0}…");
-                        });
+                        },
+                        AppSettings.Current.StrictAssetValidation ? AssetLoadMode.Strict : AssetLoadMode.BestEffort);
                     Application.Current.Dispatcher.Invoke(() =>
                     {
                         AnimationIndexState = CompleteIndexText(built.Index);

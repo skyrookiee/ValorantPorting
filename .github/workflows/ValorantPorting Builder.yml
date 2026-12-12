@@ -12,7 +12,11 @@ permissions:
   contents: write # create the release
 
 jobs:
+  blender:
+    uses: ./.github/workflows/blender.yml
+
   build:
+    needs: blender
     runs-on: windows-latest
 
     steps:
@@ -28,6 +32,9 @@ jobs:
 
       - name: .NET Restore
         run: dotnet restore ValorantPorting
+
+      - name: Dependency advisories (blocking)
+        run: dotnet list ValorantPorting/ValorantPorting.csproj package --vulnerable --include-transitive
 
       - name: vgmstream (game sounds to .wav; built into the app)
         run: |

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using CUE4Parse.FileProvider;
 using CUE4Parse.UE4.Assets;
+using CUE4Parse.UE4.Objects.UObject;
 using Newtonsoft.Json;
 
 namespace ValorantPorting.Export;
@@ -59,6 +60,7 @@ public static class AssetIndex
         public int CacheMisses;
         public int Failed;
         public List<string> Failures = new();
+        public List<AssetError> Errors = new();
         public string CachePath;
     }
 
@@ -87,6 +89,7 @@ public static class AssetIndex
         public int CacheMisses;
         public int Failed;
         public List<string> Failures = new();
+        public List<AssetError> Errors = new();
     }
 
     public sealed class ClassCount
@@ -111,11 +114,13 @@ public static class AssetIndex
     // package-key map is cached per provider; the package headers themselves are cached by Builder. Multiple roots
     // are used for maps, whose sublevels are separate packages and would otherwise be missing from the closure.
     public static PlanResult Plan(IFileProvider provider, string cachePath, string root,
-        int maxDepth = 12, int maxPackages = 5000, DateTime? gameUpdate = null) =>
-        PlanMany(provider, cachePath, new[] { root }, maxDepth, maxPackages, gameUpdate);
+        int maxDepth = 12, int maxPackages = 5000, DateTime? gameUpdate = null,
+        AssetLoadMode mode = AssetLoadMode.BestEffort) =>
+        PlanMany(provider, cachePath, new[] { root }, maxDepth, maxPackages, gameUpdate, mode);
 
     public static PlanResult PlanMany(IFileProvider provider, string cachePath, IEnumerable<string> roots,
-        int maxDepth = 12, int maxPackages = 5000, DateTime? gameUpdate = null)
+        int maxDepth = 12, int maxPackages = 5000, DateTime? gameUpdate = null,
+        AssetLoadMode mode = AssetLoadMode.BestEffort)
     {
         var normalizedRoots = roots.Select(NormalizePackagePath)
             .Where(root => !string.IsNullOrEmpty(root))
@@ -129,7 +134,7 @@ public static class AssetIndex
             MaxPackages = Math.Max(0, maxPackages),
         };
         var keyByPath = KeyMaps.GetValue(provider, BuildKeyMap);
-        var builder = new Builder(provider, cachePath, gameUpdate);
+        var builder = new Builder(provider, cachePath, gameUpdate, mode);
         var queue = new Queue<(string Key, int Depth)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var root in normalizedRoots)
@@ -180,6 +185,7 @@ public static class AssetIndex
         result.CacheMisses = builder.CacheMisses;
         result.Failed = builder.Failed;
         result.Failures = builder.Failures;
+        result.Errors = builder.Errors;
         result.Assets = result.Packages
             .SelectMany(package => package.AssetList.Select(asset => new PlannedAsset
             {
@@ -205,16 +211,20 @@ public static class AssetIndex
         private bool _dirty;
 
         public Index Data { get; }
+        public AssetLoadMode Mode { get; }
         public int CacheHits { get; private set; }
         public int CacheMisses { get; private set; }
         public int Failed { get; private set; }
         public List<string> Failures { get; } = new();
+        public List<AssetError> Errors { get; } = new();
 
-        public Builder(IFileProvider provider, string cachePath, DateTime? gameUpdate)
+        public Builder(IFileProvider provider, string cachePath, DateTime? gameUpdate,
+            AssetLoadMode mode = AssetLoadMode.BestEffort)
         {
             _provider = provider;
             _cachePath = cachePath;
             _stamp = BuildStamp(provider, gameUpdate);
+            Mode = mode;
             var cached = Read(cachePath);
             if (cached is { } existing && existing.SchemaName == Schema && existing.Stamp == _stamp)
             {
@@ -241,9 +251,35 @@ public static class AssetIndex
             {
                 if (!_provider.TryLoadPackage(key, out var loaded) || loaded == null)
                 {
-                    Failed++;
-                    Failures.Add(key);
-                    return null;
+                    var error = new AssetError
+                    {
+                        Package = path,
+                        Stage = AssetErrorStage.PackageHeader,
+                        Kind = AssetErrorKind.MissingDependency,
+                        Message = "provider could not load package",
+                    };
+                    // Best-effort raw probe: when the provider can still hand back the package bytes, classify the
+                    // real defect (truncated header, bad name map, missing bulk, map/cycle) instead of a generic
+                    // load failure.
+                    try
+                    {
+                        if (_provider.TrySaveAsset(key, out var bytes) && bytes is { Length: > 0 })
+                        {
+                            var probe = AssetDiagnostics.Probe(path, bytes, _provider.Versions, _provider);
+                            if (probe.Defects.Count > 0) error = probe.Defects[0];
+                        }
+                    }
+                    catch (Exception) { }
+                    return Fail(key, error);
+                }
+
+                var defects = AssetDiagnostics.CheckPackage(loaded, path, file?.Size ?? 0)
+                    .Where(item => item.Kind != AssetErrorKind.Unknown)
+                    .ToList();
+                if (defects.Count > 0)
+                {
+                    if (Mode == AssetLoadMode.Strict) return Fail(key, defects[0]);
+                    Errors.AddRange(defects);
                 }
 
                 var record = loaded switch
@@ -254,21 +290,42 @@ public static class AssetIndex
                 };
                 if (record == null)
                 {
-                    Failed++;
-                    Failures.Add(key);
-                    return null;
+                    return Fail(key, new AssetError
+                    {
+                        Package = path,
+                        Stage = AssetErrorStage.PackageHeader,
+                        Kind = AssetErrorKind.UnsupportedClass,
+                        Message = "provider returned an unsupported package type",
+                    });
                 }
-                Data.Packages[path] = record;
                 CacheMisses++;
-                _dirty = true;
+                // A record with known defects is returned for this pass but not persisted: a later strict run must
+                // re-read and re-validate it rather than trusting the warm cache.
+                if (defects.Count == 0)
+                {
+                    Data.Packages[path] = record;
+                    _dirty = true;
+                }
                 return record;
             }
-            catch (Exception)
+            catch (AssetLoadException)
             {
-                Failed++;
-                Failures.Add(key);
-                return null;
+                throw;
             }
+            catch (Exception ex)
+            {
+                return Fail(key, AssetDiagnostics.Classify(path, null, null,
+                    AssetErrorStage.PackageHeader, ex));
+            }
+        }
+
+        private PackageRecord? Fail(string key, AssetError error)
+        {
+            Failed++;
+            Failures.Add(key);
+            Errors.Add(error);
+            if (Mode == AssetLoadMode.Strict) throw new AssetLoadException(error);
+            return null;
         }
 
         public void Save()
@@ -278,9 +335,10 @@ public static class AssetIndex
     }
 
     public static BuildResult LoadOrBuild(IFileProvider provider, string cachePath,
-        IReadOnlyList<string> packageKeys, DateTime? gameUpdate, Action<int, int>? progress = null)
+        IReadOnlyList<string> packageKeys, DateTime? gameUpdate, Action<int, int>? progress = null,
+        AssetLoadMode mode = AssetLoadMode.BestEffort)
     {
-        var builder = new Builder(provider, cachePath, gameUpdate);
+        var builder = new Builder(provider, cachePath, gameUpdate, mode);
         var total = packageKeys.Count;
         for (var i = 0; i < total; i++)
         {
@@ -295,6 +353,7 @@ public static class AssetIndex
             CacheMisses = builder.CacheMisses,
             Failed = builder.Failed,
             Failures = builder.Failures,
+            Errors = builder.Errors,
             CachePath = cachePath,
         };
     }
@@ -317,11 +376,19 @@ public static class AssetIndex
         };
         foreach (var export in package.ExportMap)
         {
-            if (!export.IsAsset) continue;
-            record.Assets++;
-            var className = string.IsNullOrEmpty(export.ClassName) ? "Unknown" : export.ClassName;
-            record.Classes[className] = record.Classes.GetValueOrDefault(className) + 1;
-            record.AssetList.Add(new AssetRecord { Name = export.ObjectName.Text, ClassName = className });
+            try
+            {
+                if (!export.IsAsset) continue;
+                record.Assets++;
+                var className = string.IsNullOrEmpty(export.ClassName) ? "Unknown" : export.ClassName;
+                record.Classes[className] = record.Classes.GetValueOrDefault(className) + 1;
+                record.AssetList.Add(new AssetRecord { Name = export.ObjectName.Text, ClassName = className });
+            }
+            catch (Exception ex)
+            {
+                throw new AssetObjectException(SafeName(export.ObjectName), export.ClassName ?? "",
+                    AssetErrorStage.ExportMap, ex);
+            }
         }
         if (!includeEdges)
         {
@@ -382,16 +449,23 @@ public static class AssetIndex
         };
         foreach (var export in package.ExportMap)
         {
-            if (!export.OuterIndex.IsNull) continue;
-            record.Assets++;
-            var resolvedClass = package.ResolveObjectIndex(export.ClassIndex);
-            var className = resolvedClass?.Name.Text ?? "Unknown";
-            record.Classes[className] = record.Classes.GetValueOrDefault(className) + 1;
-            record.AssetList.Add(new AssetRecord
+            try
             {
-                Name = package.CreateFNameFromMappedName(export.ObjectName).Text,
-                ClassName = className,
-            });
+                if (!export.OuterIndex.IsNull) continue;
+                record.Assets++;
+                var resolvedClass = package.ResolveObjectIndex(export.ClassIndex);
+                var className = resolvedClass?.Name.Text ?? "Unknown";
+                record.Classes[className] = record.Classes.GetValueOrDefault(className) + 1;
+                record.AssetList.Add(new AssetRecord
+                {
+                    Name = package.CreateFNameFromMappedName(export.ObjectName).Text,
+                    ClassName = className,
+                });
+            }
+            catch (Exception ex)
+            {
+                throw new AssetObjectException("", "", AssetErrorStage.ExportMap, ex);
+            }
         }
         if (!includeEdges) return record;
         foreach (var import in package.ImportMap)
@@ -403,6 +477,12 @@ public static class AssetIndex
             AddEdge(record, path, target, "import", resolved.Class?.Name.Text ?? "", resolved.Name.Text);
         }
         return record;
+    }
+
+    private static string SafeName(FName name)
+    {
+        try { return name.Text; }
+        catch (Exception) { return ""; }
     }
 
     private static void AddEdge(PackageRecord record, string source, string target, string kind,

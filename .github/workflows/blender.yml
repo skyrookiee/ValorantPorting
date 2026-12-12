@@ -1,0 +1,55 @@
+name: Blender regression
+
+# Reusable, self-contained Blender 5.2 suite. It deliberately does not need a game install or a self-hosted runner:
+# the add-on tests exercise message validation, receipts, markers, sockets, scene animation and save-copy behavior
+# with synthetic Blender data. Fixture-backed PSK/PSA parity tests remain in tests/blender and run locally against a
+# game install; the release workflow calls this file so a failure blocks publishing.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  blender:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Download Blender 5.2.5 (pinned SHA-256)
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "blender-5.2.5-windows-x64.zip"
+          Invoke-WebRequest "https://download.blender.org/release/Blender5.2/blender-5.2.5-windows-x64.zip" -OutFile $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne "1fad54a676c3bb08fdcb5a2ae1eaaf02f8c492af02bd5ca292bcdbb28b6bb29a") {
+            throw "Blender download hash mismatch: $hash"
+          }
+          Expand-Archive $zip -DestinationPath (Join-Path $env:RUNNER_TEMP "blender") -Force
+
+      - name: Headless add-on tests
+        shell: pwsh
+        run: |
+          $blender = Join-Path $env:RUNNER_TEMP "blender\blender-5.2.5-windows-x64\blender.exe"
+          $tests = @(
+            "test_security.py",
+            "test_receipts.py",
+            "test_event_markers.py",
+            "test_sockets.py",
+            "test_scene_animation.py"
+          )
+          foreach ($test in $tests) {
+            Write-Host "::group::$test"
+            & $blender --background --factory-startup --python-exit-code 1 --python "tests/blender/$test"
+            if ($LASTEXITCODE -ne 0) { throw "$test failed with exit code $LASTEXITCODE" }
+            Write-Host "::endgroup::"
+          }
+          Write-Host "::group::test_save_blend.py"
+          & $blender --background --factory-startup --python-exit-code 1 --python "tests/blender/test_save_blend.py" -- --out (Join-Path $env:RUNNER_TEMP "collection.blend")
+          if ($LASTEXITCODE -ne 0) { throw "test_save_blend.py failed with exit code $LASTEXITCODE" }
+          Write-Host "::endgroup::"

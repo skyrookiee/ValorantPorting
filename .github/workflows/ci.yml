@@ -9,7 +9,11 @@ permissions:
   contents: read
 
 jobs:
+  blender:
+    uses: ./.github/workflows/blender.yml
+
   build:
+    needs: blender
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -40,7 +44,6 @@ jobs:
       - name: Python syntax
         run: python -m compileall -q ValorantPortingBlender unreal tests/blender
 
-      # Report known package advisories without blocking the build until the dependency upgrades land.
+      # Blocking: SEC-01 removed the ImageSharp advisory by vendoring the conversion with the heightmap PNG writer.
       - name: Dependency advisories
-        continue-on-error: true
         run: dotnet list ValorantPorting/ValorantPorting.csproj package --vulnerable --include-transitive

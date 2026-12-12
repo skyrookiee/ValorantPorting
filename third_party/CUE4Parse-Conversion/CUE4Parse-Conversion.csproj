@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Vendored CUE4Parse-Conversion (Apache-2.0) matching CUE4Parse 1.2.2.202612.
+    Fork-only change: the SixLabors.ImageSharp dependency was removed; landscape heightmaps are written as 16-bit
+    grayscale PNGs by Formats/Png/Gray16Png.cs. Managed CUE4Parse is consumed from the same pinned NuGet package as
+    the app, so this project does not need the CUE4Parse source submodule or a native CMake build.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>CUE4Parse_Conversion</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Description>CUE4Parse Conversion (vendored, ImageSharp-free)</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AssetRipper.TextureDecoder" Version="2.6.2" />
+    <PackageReference Include="CUE4Parse" Version="1.2.2.202612" />
+    <PackageReference Include="SharpGLTF.Core" Version="1.0.6" />
+    <PackageReference Include="SharpGLTF.Toolkit" Version="1.0.6" />
+    <PackageReference Include="SkiaSharp" Version="2.88.9" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Resources" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Remove="Resources\Detex.dll" />
+    <EmbeddedResource Include="Resources\Detex.dll" />
+    <None Remove="Resources\tegra_swizzle_x64.dll" />
+    <EmbeddedResource Include="Resources\tegra_swizzle_x64.dll" />
+    <None Remove="Resources\crunch.dll" />
+    <EmbeddedResource Include="Resources\crunch.dll" />
+  </ItemGroup>
+
+</Project>

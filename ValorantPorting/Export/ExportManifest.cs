@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using ValorantPorting.AppUtils;
 
 namespace ValorantPorting.Export;
 
@@ -77,6 +78,8 @@ public sealed class ExportManifest
         public bool Truncated;
         public int CacheHits;
         public int CacheMisses;
+        public int FailedPackages;
+        public List<string> Errors = new();
         public List<ManifestClassCount> Classes = new();
     }
 
@@ -577,8 +580,10 @@ public sealed class ExportManifest
             if (Map is { } map)
                 roots.AddRange(map.Levels.Select(level => level.SourcePath)
                     .Where(path => !string.IsNullOrWhiteSpace(path)));
+            var strict = AppSettings.Current?.StrictAssetValidation == true;
             var plan = AssetIndex.PlanMany(provider, Path.Combine(App.DataFolder.FullName, "asset-index.json"),
-                roots, 6, 2000, MapExport.LastGameUpdate());
+                roots, 6, 2000, MapExport.LastGameUpdate(),
+                strict ? AssetLoadMode.Strict : AssetLoadMode.BestEffort);
             if (!plan.RootFound) return;
             Dependencies = new ManifestDependencies
             {
@@ -597,8 +602,15 @@ public sealed class ExportManifest
                 Truncated = plan.Truncated,
                 CacheHits = plan.CacheHits,
                 CacheMisses = plan.CacheMisses,
+                FailedPackages = plan.Failed,
+                Errors = plan.Errors.Take(20).Select(error => error.Describe()).ToList(),
                 Classes = plan.Classes.Select(item => new ManifestClassCount { Class = item.Class, Count = item.Count }).ToList(),
             };
+        }
+        catch (AssetLoadException)
+        {
+            // Strict mode must fail before a manifest can claim a complete export.
+            throw;
         }
         catch (Exception ex)
         {

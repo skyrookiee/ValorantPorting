@@ -21,6 +21,10 @@
       <HintPath>..\..\ValorantPorting\bin\Release\net10.0-windows\CUE4Parse-Conversion.dll</HintPath>
       <Private>true</Private>
     </Reference>
+    <Reference Include="OffiUtils">
+      <HintPath>..\..\ValorantPorting\bin\Release\net10.0-windows\OffiUtils.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
     <Reference Include="Newtonsoft.Json">
       <HintPath>..\..\ValorantPorting\bin\Release\net10.0-windows\Newtonsoft.Json.dll</HintPath>
       <Private>true</Private>

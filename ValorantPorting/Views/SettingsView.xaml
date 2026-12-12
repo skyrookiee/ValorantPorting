@@ -9,7 +9,7 @@
                           xmlns:adonisCtrls="clr-namespace:AdonisUI.Controls;assembly=AdonisUI"
                           xmlns:adonisExt="clr-namespace:AdonisUI.Extensions;assembly=AdonisUI"
 
-                          Title="Options" Width="480" Height="240" WindowStartupLocation="CenterScreen"
+                          Title="Options" Width="480" Height="300" WindowStartupLocation="CenterScreen"
                           ResizeMode="NoResize">
     <Grid>
         <Grid.RowDefinitions>
@@ -18,6 +18,8 @@
         </Grid.RowDefinitions>
         <Grid Grid.Row="0" Margin="{adonisUi:Space 1}">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="{adonisUi:Space 1}" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="{adonisUi:Space 1}" />
                 <RowDefinition Height="Auto" />
@@ -56,6 +58,12 @@
             <ComboBox Grid.Row="6" Grid.Column="2" Grid.ColumnSpan="3"
                       ItemsSource="{extensions:EnumToItemsSource {x:Type local:ERichPresenceAccess}}"
                       SelectedItem="{Binding DiscordRPC, Converter={StaticResource EnumToString}}" />
+
+            <TextBlock Grid.Row="8" Grid.Column="0" Text="Asset validation" VerticalAlignment="Center" />
+            <CheckBox Grid.Row="8" Grid.Column="2" Grid.ColumnSpan="3"
+                      Content="Strict: fail an export when a requested package is unreadable"
+                      IsChecked="{Binding StrictAssetValidation, Mode=TwoWay}"
+                      ToolTip="Best effort (default) records malformed packages and keeps the rest of the catalog. Strict also refuses an export before its manifest is written." />
 
 
         </Grid>

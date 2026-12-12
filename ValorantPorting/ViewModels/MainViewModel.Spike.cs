@@ -56,7 +56,7 @@ public partial class MainViewModel
             try
             {
                 if (AppVM.CUE4ParseVM.Provider.TryLoadPackageObject(item.IconPath!, out UTexture2D texture) &&
-                    texture.Decode(new ExportOptions(), default)?.ToSkBitmap() is { } bitmap)
+                    texture.Decode(ETexturePlatform.DesktopMobile)?.ToSkBitmap() is { } bitmap)
                     using (bitmap) item.Icon = bitmap.ToBitmapSource();
             }
             catch (Exception)

@@ -11,7 +11,7 @@ import sys
 
 
 def load_addon():
-    package = r"F:\ValorantPorting\ValorantPortingBlender"
+    package = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "ValorantPortingBlender"))
     init = os.path.join(package, "__init__.py")
     spec = importlib.util.spec_from_file_location("vp_repo", init, submodule_search_locations=[package])
     module = importlib.util.module_from_spec(spec)

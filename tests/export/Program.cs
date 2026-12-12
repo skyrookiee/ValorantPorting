@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading.Tasks;
 using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Wwise;
+using CUE4Parse.UE4.Objects.UObject;
 using CUE4Parse_Conversion.Dto;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -2041,8 +2042,9 @@ internal static class Program
             var outputPath = Path.Combine(outDir, "classscan-" + suffix + ".json");
             File.WriteAllText(outputPath, JsonConvert.SerializeObject(summary, Formatting.Indented));
             Console.WriteLine("CLASSCAN packages=" + keys.Count + " scanned=" + scan.Scanned + " assets=" + scan.Assets +
-                              " classes=" + rows.Count + " failed=" + scan.Failed +
+                              " classes=" + rows.Count + " failed=" + scan.Failed + " errors=" + scan.Errors.Count +
                               " anim_outside_anim=" + animOutside.Count + " wrote=" + outputPath);
+            foreach (var error in scan.Errors.Take(5)) Console.WriteLine("CLASSCAN_ERROR " + error.Describe());
             foreach (var row in rows.Take(40)) Console.WriteLine("CLASSCAN_CLASS " + row.Class + " " + row.Count + " | " + row.Example);
             foreach (var item in animOutside.Take(20)) Console.WriteLine("CLASSCAN_ANIM_OUTSIDE " + item.Package + " | " + item.Asset);
             return scan.Failed == 0 ? 0 : 1;
@@ -3300,6 +3302,11 @@ internal static class Program
             return result.Total.NonEmpty == result.Total.Resolved ? 0 : 1;
         }
 
+        if (args.Contains("negcorpus"))
+        {
+            return RunNegativeCorpus(vm.Provider);
+        }
+
         if (args.Contains("abilityslotaudit"))
         {
             var primaryPaths = vm.Provider.Files.Keys
@@ -3445,9 +3452,11 @@ internal static class Program
             Console.WriteLine($"METAINDEX packages={result.Index.Packages} assets={result.Index.Assets} " +
                               $"providerBytes={result.Index.ProviderBytes} " +
                               $"classes={result.Index.Classes} animations={result.Index.Animations.Count} " +
-                              $"scanned={result.Scanned} failed={result.Failed} fromCache={result.FromCache} " +
+                              $"scanned={result.Scanned} failed={result.Failed} errors={result.Errors.Count} " +
+                              $"stopped={result.Stopped} fromCache={result.FromCache} " +
                               $"added={result.Added} changed={result.Changed} deleted={result.Deleted} " +
                               $"elapsedMs={result.ElapsedMilliseconds} cache={result.CachePath}");
+            foreach (var error in result.Errors.Take(5)) Console.WriteLine("METAINDEX_ERROR " + error.Describe());
             Console.WriteLine($"METAINDEX_DEPS importRefs={result.Index.ImportRefs} softPathRefs={result.Index.SoftPathRefs} " +
                               $"dependsRefs={result.Index.DependsRefs} packagesWithImports={result.Index.PackagesWithImports} " +
                               $"fingerprints={(result.FromCache ? "cached" : result.FingerprintCount.ToString())} " +
@@ -3810,6 +3819,133 @@ internal static class Program
         return 0;
     }
 
+    private static int RunNegativeCorpus(CUE4Parse.FileProvider.IFileProvider provider)
+    {
+        var passed = 0;
+        var failed = 0;
+        void Check(string label, bool condition)
+        {
+            if (condition) { passed++; return; }
+            failed++;
+            Console.WriteLine("NEGCORPUS_FAIL " + label);
+        }
+
+        var realKey = provider.Files.Keys
+            .Where(item => item.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase))
+            .Where(item => provider.Files[item] is { Size: > 512 and < 2_000_000 })
+            .OrderBy(item => provider.Files[item]!.Size)
+            .FirstOrDefault();
+        if (realKey != null && provider.TryLoadPackage(realKey, out var realPackage))
+        {
+            var realDefects = AssetDiagnostics.CheckPackage(realPackage,
+                AssetIndex.NormalizePackagePath(realKey), provider.Files[realKey]?.Size ?? 0);
+            Console.WriteLine($"NEGCORPUS_REAL package={realKey} defects={realDefects.Count}");
+            foreach (var defect in realDefects.Take(5)) Console.WriteLine("NEGCORPUS_DEFECT " + defect.Describe());
+            Check("valid package has no defects", realDefects.Count == 0);
+        }
+        else
+        {
+            Console.WriteLine("NEGCORPUS_REAL skipped");
+        }
+
+        var truncatedSummary = new FPackageFileSummary
+        {
+            TotalHeaderSize = 101,
+            NameCount = 1,
+            NameOffset = 50,
+            ImportCount = 0,
+            ExportCount = 0,
+            BulkDataStartOffset = 0,
+        };
+        var truncatedDefects = AssetDiagnostics.CheckSummary("synthetic", truncatedSummary, 100);
+        Check("truncated package classified",
+            truncatedDefects.Any(defect => defect.Kind == AssetErrorKind.Truncated));
+        Console.WriteLine("NEGCORPUS_CASE truncated kind=" +
+                          (truncatedDefects.FirstOrDefault()?.Kind.ToString() ?? "none"));
+
+        var badNameSummary = new FPackageFileSummary
+        {
+            TotalHeaderSize = 100,
+            NameCount = 2,
+            NameOffset = 95,
+            ImportCount = 0,
+            ExportCount = 0,
+            BulkDataStartOffset = 0,
+        };
+        var badNameDefects = AssetDiagnostics.CheckSummary("synthetic", badNameSummary, 100);
+        Check("bad name map classified",
+            badNameDefects.Any(defect => defect.Kind == AssetErrorKind.BadNameMap));
+        Console.WriteLine("NEGCORPUS_CASE bad_name_map kind=" +
+                          (badNameDefects.FirstOrDefault()?.Kind.ToString() ?? "none"));
+
+        var summary = new FPackageFileSummary
+        {
+            TotalHeaderSize = 100,
+            NameCount = 2,
+            NameOffset = 95,
+            ImportCount = 0,
+            ExportCount = 0,
+            BulkDataStartOffset = 101,
+        };
+        var bulkDefects = AssetDiagnostics.CheckSummary("synthetic", summary, 100);
+        Check("missing bulk classified",
+            bulkDefects.Any(defect => defect.Kind == AssetErrorKind.MissingBulkData));
+        Console.WriteLine("NEGCORPUS_CASE missing_bulk kind=" +
+                          (bulkDefects.FirstOrDefault(defect => defect.Kind == AssetErrorKind.MissingBulkData)
+                               ?.Kind.ToString() ?? "none"));
+
+        var mismatch = AssetDiagnostics.CheckMaps("synthetic", new PackageMapView
+        {
+            ImportCount = 1,
+            ExportCount = 1,
+            ExportClassIndices = { 2 },
+            ExportOuterIndices = { 0 },
+            ImportOuterIndices = { 0 },
+        });
+        Check("class mismatch classified",
+            mismatch.Any(defect => defect.Kind == AssetErrorKind.ClassMismatch));
+        Console.WriteLine("NEGCORPUS_CASE class_mismatch kind=" +
+                          (mismatch.FirstOrDefault()?.Kind.ToString() ?? "none"));
+
+        var cycle = AssetDiagnostics.CheckMaps("synthetic", new PackageMapView
+        {
+            ImportCount = 2,
+            ExportCount = 0,
+            ImportOuterIndices = { -2, -1 },
+        });
+        Check("cyclic import classified",
+            cycle.Any(defect => defect.Kind == AssetErrorKind.CyclicReference));
+        Console.WriteLine("NEGCORPUS_CASE cycle kind=" +
+                          (cycle.FirstOrDefault()?.Kind.ToString() ?? "none"));
+
+        var batch = AssetScanBatch.Run(new[] { "good", "truncated", "good2" },
+            item => item == "truncated" ? null : item, AssetLoadMode.BestEffort);
+        Check("best effort continues", batch is { Succeeded: 2, Failed: 1, Stopped: false });
+        Console.WriteLine($"NEGCORPUS_CONTINUE scanned={batch.Scanned} succeeded={batch.Succeeded} " +
+                          $"failed={batch.Failed} stopped={batch.Stopped}");
+        var strict = AssetScanBatch.Run(new[] { "good", "truncated", "good2" },
+            item => item == "truncated" ? throw new EndOfStreamException() : item, AssetLoadMode.Strict);
+        Check("strict stops", strict is { Succeeded: 1, Failed: 1, Stopped: true });
+        Console.WriteLine($"NEGCORPUS_STRICT scanned={strict.Scanned} succeeded={strict.Succeeded} " +
+                          $"failed={strict.Failed} stopped={strict.Stopped}");
+
+        if (realKey != null)
+        {
+            var keys = new[] { realKey, "ShooterGame/Content/__negative_corpus_missing__.uasset" };
+            var scan = MetadataIndex.Scan(provider, keys, false, null, AssetLoadMode.BestEffort);
+            Check("catalog scan continues after one failed package",
+                scan.Failed == 1 && scan.Errors.Count > 0 && !scan.Stopped);
+            Console.WriteLine($"NEGCORPUS_SCAN scanned={scan.Scanned} failed={scan.Failed} " +
+                              $"stopped={scan.Stopped} errors={scan.Errors.Count}");
+            var strictScan = MetadataIndex.Scan(provider, keys, false, null, AssetLoadMode.Strict);
+            Check("catalog strict scan stops", strictScan.Stopped && strictScan.Failed == 1);
+            Console.WriteLine($"NEGCORPUS_SCAN_STRICT scanned={strictScan.Scanned} failed={strictScan.Failed} " +
+                              $"stopped={strictScan.Stopped} errors={strictScan.Errors.Count}");
+        }
+        Console.WriteLine($"NEGCORPUS_OK passed={passed} failed={failed}");
+        return failed == 0 ? 0 : 1;
+    }
+
     private static int RunSelfTest()
     {
         var passed = 0;
@@ -3924,6 +4060,38 @@ internal static class Program
         var weaponManifest = ExportManifest.From(weaponData, "blender", "/Game/Skin");
         Check("weapon level traceable", weaponManifest.SelectedWeaponLevel == 2);
         Check("weapon chroma traceable", weaponManifest.SelectedWeaponChroma == "/Game/Chroma.Chroma_C");
+        var provenanceData = new ExportData
+        {
+            Name = "Provenance",
+            Type = "Weapon",
+            Parts =
+            {
+                new ExportPart
+                {
+                    MeshName = "Mesh",
+                    MeshPath = "/Game/Mesh.Mesh",
+                    Materials =
+                    {
+                        new ExportMaterial
+                        {
+                            MaterialName = "Mat",
+                            MaterialPath = "/Game/Mat.Mat",
+                            Textures = { new TextureParameter("Albedo", "/Game/Tex.Tex") },
+                        },
+                    },
+                },
+            },
+        };
+        var provenance = ExportManifest.From(provenanceData, "unreal", "/Game/Source.Source");
+        Check("manifest provenance source", provenance.SourceAsset == "/Game/Source.Source");
+        Check("manifest provenance mesh",
+            provenance.Parts.Count == 1 && provenance.Parts[0].SourceMeshPath == "/Game/Mesh.Mesh");
+        Check("manifest provenance material",
+            provenance.Parts[0].Materials.Count == 1 &&
+            provenance.Parts[0].Materials[0].SourceMaterialPath == "/Game/Mat.Mat");
+        Check("manifest provenance texture",
+            provenance.Parts[0].Materials[0].Textures.Count == 1 &&
+            provenance.Parts[0].Materials[0].Textures[0].SourcePath == "/Game/Tex.Tex");
         var detailText = WeaponDetailCatalog.Describe(
             new WeaponDetailCatalog.LevelDetail
             {
@@ -4050,6 +4218,94 @@ internal static class Program
                 Gun = "AK",
                 Animations = 2,
             }).Contains("Reflex · AK · 2 anim", StringComparison.Ordinal));
+
+        // SEC-06 negative corpus: every defect is classified with package/stage/kind, and best-effort keeps scanning.
+        var validSummary = new FPackageFileSummary
+        {
+            TotalHeaderSize = 100,
+            NameCount = 1,
+            NameOffset = 50,
+            ImportCount = 1,
+            ImportOffset = 80,
+            ExportCount = 1,
+            ExportOffset = 90,
+            BulkDataStartOffset = 100,
+        };
+        Check("diagnostics valid summary", AssetDiagnostics.CheckSummary("pkg", validSummary, 200).Count == 0);
+        var truncatedSummary = new FPackageFileSummary
+        {
+            TotalHeaderSize = 201, NameCount = 1, NameOffset = 50,
+            ImportCount = 0, ExportCount = 0, BulkDataStartOffset = 0,
+        };
+        Check("diagnostics truncated",
+            AssetDiagnostics.CheckSummary("pkg", truncatedSummary, 200)
+                .Any(error => error.Kind == AssetErrorKind.Truncated));
+        var badNameSummary = new FPackageFileSummary
+        {
+            TotalHeaderSize = 100, NameCount = 2, NameOffset = 195,
+            ImportCount = 0, ExportCount = 0, BulkDataStartOffset = 100,
+        };
+        Check("diagnostics bad name map",
+            AssetDiagnostics.CheckSummary("pkg", badNameSummary, 200)
+                .Any(error => error.Kind == AssetErrorKind.BadNameMap));
+        var bulkSummary = new FPackageFileSummary
+        {
+            TotalHeaderSize = 100, NameCount = 1, NameOffset = 50,
+            ImportCount = 0, ExportCount = 0, BulkDataStartOffset = 201,
+        };
+        Check("diagnostics missing bulk",
+            AssetDiagnostics.CheckSummary("pkg", bulkSummary, 200)
+                .Any(error => error.Kind == AssetErrorKind.MissingBulkData));
+        var mismatchView = new PackageMapView
+        {
+            ImportCount = 1,
+            ExportCount = 1,
+            ExportClassIndices = { 2 },
+            ExportOuterIndices = { 0 },
+            ImportOuterIndices = { 0 },
+        };
+        Check("diagnostics class mismatch",
+            AssetDiagnostics.CheckMaps("pkg", mismatchView)
+                .Any(error => error.Kind == AssetErrorKind.ClassMismatch));
+        var cycleView = new PackageMapView
+        {
+            ImportCount = 2,
+            ExportCount = 0,
+            ImportOuterIndices = { -2, -1 },
+        };
+        Check("diagnostics cyclic imports",
+            AssetDiagnostics.CheckMaps("pkg", cycleView)
+                .Any(error => error.Kind == AssetErrorKind.CyclicReference));
+        Check("diagnostics classify name stage",
+            AssetDiagnostics.Classify("pkg", "Obj", "Cls", AssetErrorStage.NameMap,
+                new EndOfStreamException()).Kind == AssetErrorKind.BadNameMap);
+        Check("diagnostics classify object",
+            AssetDiagnostics.Classify("pkg", "", "", AssetErrorStage.PackageHeader,
+                new AssetObjectException("Mesh", "SkeletalMesh", AssetErrorStage.ExportMap,
+                    new InvalidCastException("class mismatch"))) is { Object: "Mesh", ClassName: "SkeletalMesh",
+                Stage: AssetErrorStage.ExportMap, Kind: AssetErrorKind.ClassMismatch });
+        var batch = AssetScanBatch.Run(new[] { "good", "truncated", "good2" },
+            key => key == "truncated" ? null : key, AssetLoadMode.BestEffort);
+        Check("negative corpus continues", batch is { Scanned: 3, Succeeded: 2, Failed: 1, Stopped: false } &&
+                                            batch.Errors.Count == 1);
+        var strictBatch = AssetScanBatch.Run(new[] { "good", "truncated", "good2" },
+            key => key == "truncated" ? throw new EndOfStreamException() : key, AssetLoadMode.Strict);
+        Check("negative corpus strict stops", strictBatch is { Scanned: 1, Succeeded: 1, Failed: 1, Stopped: true } &&
+                                               strictBatch.Errors[0].Kind == AssetErrorKind.Truncated);
+
+        // SEC-01: the vendored conversion writes the landscape heightmap PNG itself (no ImageSharp).
+        var heightmap = new CUE4Parse_Conversion.Dto.LandscapeHeightmap(2, 2);
+        heightmap.Data[0] = 0;
+        heightmap.Data[1] = 0x1234;
+        heightmap.Data[2] = 0xFFFF;
+        heightmap.Data[3] = 0x8000;
+        var png = CUE4Parse_Conversion.Formats.Png.Gray16Png.Encode(heightmap);
+        Check("gray16 png signature", png.Length > 33 && png[0] == 0x89 && png[1] == 0x50 &&
+                                     png[2] == 0x4E && png[3] == 0x47);
+        Check("gray16 png dimensions", png.Length > 24 &&
+                                      System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4)) == 2 &&
+                                      System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4)) == 2 &&
+                                      png[24] == 16 && png[25] == 0);
 
         Console.WriteLine("SELFTEST passed=" + passed + " failed=" + failed);
         return failed == 0 ? 0 : 1;

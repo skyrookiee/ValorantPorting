@@ -36,8 +36,10 @@ public static class AnimationIndex
         public int Scanned;
         public int Failed;
         public bool FromCache;
+        public bool Stopped;
         public DateTime BuiltAtUtc;
         public List<string> Failures = new();
+        public List<AssetError> Errors = new();
     }
 
     private const string MetadataMarker = "valorantporting.metadata-index/";
@@ -89,9 +91,9 @@ public static class AnimationIndex
     }
 
     public static BuildResult LoadOrBuild(IFileProvider provider, string cachePath, DateTime? gameUpdate,
-        Action<int, int>? progress = null)
+        Action<int, int>? progress = null, AssetLoadMode mode = AssetLoadMode.BestEffort)
     {
-        var metadata = MetadataIndex.LoadOrBuild(provider, cachePath, gameUpdate, progress);
+        var metadata = MetadataIndex.LoadOrBuild(provider, cachePath, gameUpdate, progress, mode);
         return new BuildResult
         {
             Index = FromMetadata(metadata.Index) ?? new Index(),
@@ -99,8 +101,10 @@ public static class AnimationIndex
             Scanned = metadata.Scanned,
             Failed = metadata.Failed,
             FromCache = metadata.FromCache,
+            Stopped = metadata.Stopped,
             BuiltAtUtc = metadata.Index.BuiltAtUtc,
             Failures = metadata.Failures,
+            Errors = metadata.Errors,
         };
     }
 

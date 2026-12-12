@@ -30,7 +30,11 @@ public partial class AppSettings : ObservableObject
 
     [ObservableProperty] private bool skipAnimationSounds; // don't send the game's sounds with animations (on by default)
 
-    [ObservableProperty] private bool skipAnimationVoiceLines; // nor the voice lines said with them (on by default)
+    [ObservableProperty] private bool skipAnimationVoiceLines; // nor the voice lines said with them (on by default)
+
+    // Catalog/export validation: best-effort records a malformed package and keeps going; strict refuses the export
+    // when a requested package cannot be read or fails header/map validation.
+    [ObservableProperty] private bool strictAssetValidation;
 
     // on a model that's already animated, a new animation: "Replace"s it, goes on top ("Layer": only the bones it
     // moves) or plays after it ("Chain")

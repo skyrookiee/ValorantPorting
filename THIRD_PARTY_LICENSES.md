@@ -39,6 +39,17 @@ SOFTWARE.
 
 - Project: https://github.com/FabianFG/CUE4Parse (fork: https://github.com/skyrvkh/CUE4Parse)
 - License: Apache-2.0. CUE4Parse's `LICENSE` and `NOTICE` must accompany binary distributions.
+- The conversion assembly is vendored under `third_party/CUE4Parse-Conversion` (Apache-2.0; `LICENSE` and `NOTICE`
+  included). Fork-only change: the `SixLabors.ImageSharp` dependency was removed and the single landscape-heightmap
+  PNG path is written directly (`Formats/Png/Gray16Png.cs`). No ImageSharp binary or package is shipped or restored.
+
+## SixLabors.ImageSharp
+
+- Not linked as of 2026-12-13. The upstream CUE4Parse-Conversion package pinned `SixLabors.ImageSharp 3.1.12`
+  (`GHSA-gwg2-r3hj-4w44`, `GHSA-j3p4-wp97-rph4`, `GHSA-j9gm-c75j-xc9q` and related advisories). The vendored
+  conversion removes every use (16-bit landscape heightmap PNG, TGA, and the unused Paper2D flipbook encoder), so
+  neither the package nor its license key/build requirement is part of the build. Verify with
+  `dotnet list ValorantPorting/ValorantPorting.csproj package --vulnerable --include-transitive`.
 
 ## PSK/PSA importer
 

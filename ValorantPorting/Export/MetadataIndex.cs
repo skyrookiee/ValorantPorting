@@ -23,7 +23,7 @@ namespace ValorantPorting.Export;
 // the edge view stays a bounded, on-demand view rather than a 378 MB full-graph dump.
 public static class MetadataIndex
 {
-    public const string Schema = "valorantporting.metadata-index/5";
+    public const string Schema = "valorantporting.metadata-index/6";
 
     public sealed class Entry
     {
@@ -59,6 +59,10 @@ public static class MetadataIndex
         public long SoftPathRefs;
         public long DependsRefs;
         public int PackagesWithImports;
+        // Last build's structured failures. Kept in the cache so a warm start still shows the failure count/reason.
+        public int Failed;
+        public bool Stopped;
+        public List<AssetError> Errors = new();
     }
 
     public sealed class ScanResult
@@ -77,7 +81,9 @@ public static class MetadataIndex
         public long SoftPathRefs;
         public long DependsRefs;
         public int PackagesWithImports;
+        public bool Stopped;
         public List<string> Failures = new();
+        public List<AssetError> Errors = new();
     }
 
     public sealed class BuildResult
@@ -86,12 +92,14 @@ public static class MetadataIndex
         public bool FromCache;
         public int Scanned;
         public int Failed;
+        public bool Stopped;
         public int Added;
         public int Changed;
         public int Deleted;
         public int FingerprintCount;
         public long ElapsedMilliseconds;
         public List<string> Failures = new();
+        public List<AssetError> Errors = new();
         public string CachePath = "";
         public string FingerprintPath = "";
     }
@@ -159,7 +167,7 @@ public static class MetadataIndex
     }
 
     public static BuildResult LoadOrBuild(IFileProvider provider, string cachePath, DateTime? gameUpdate,
-        Action<int, int>? progress = null)
+        Action<int, int>? progress = null, AssetLoadMode mode = AssetLoadMode.BestEffort)
     {
         var started = Environment.TickCount64;
         var stamp = BuildStamp(provider, gameUpdate);
@@ -170,6 +178,9 @@ public static class MetadataIndex
             {
                 Index = existing,
                 FromCache = true,
+                Failed = existing.Failed,
+                Stopped = existing.Stopped,
+                Errors = existing.Errors,
                 CachePath = cachePath,
                 FingerprintPath = FingerprintPathFor(cachePath),
                 ElapsedMilliseconds = Environment.TickCount64 - started,
@@ -179,7 +190,7 @@ public static class MetadataIndex
         var keys = PackageKeys(provider, null);
         var fingerprintPath = FingerprintPathFor(cachePath);
         var previous = TryLoadFingerprints(fingerprintPath);
-        var scan = Scan(provider, keys, true, progress);
+        var scan = Scan(provider, keys, true, progress, mode);
         var (added, changed, deleted) = CompareFingerprints(previous,
             QuickFingerprints(provider, keys), false);
         var index = new Index
@@ -198,6 +209,9 @@ public static class MetadataIndex
             SoftPathRefs = scan.SoftPathRefs,
             DependsRefs = scan.DependsRefs,
             PackagesWithImports = scan.PackagesWithImports,
+            Failed = scan.Failed,
+            Stopped = scan.Stopped,
+            Errors = scan.Errors,
         };
         WriteAtomic(cachePath, index);
         WriteFingerprints(fingerprintPath, scan.Fingerprints);
@@ -208,11 +222,13 @@ public static class MetadataIndex
             FromCache = false,
             Scanned = scan.Scanned,
             Failed = scan.Failed,
+            Stopped = scan.Stopped,
             Added = added,
             Changed = changed,
             Deleted = deleted,
             FingerprintCount = scan.Fingerprints.Count,
             Failures = scan.Failures,
+            Errors = scan.Errors,
             CachePath = cachePath,
             FingerprintPath = fingerprintPath,
             ElapsedMilliseconds = Environment.TickCount64 - started,
@@ -269,7 +285,7 @@ public static class MetadataIndex
     // The single implementation of the header pass. classscan calls it for a filtered key set; the catalog build calls
     // it for all packages. Both aggregate the same AssetIndex header records, so there is no second scanner to drift.
     public static ScanResult Scan(IFileProvider provider, IReadOnlyList<string> keys, bool fingerprints,
-        Action<int, int>? progress = null)
+        Action<int, int>? progress = null, AssetLoadMode mode = AssetLoadMode.BestEffort)
     {
         var classCounts = new ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var classExamples = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -279,6 +295,8 @@ public static class MetadataIndex
             ? new ConcurrentDictionary<string, PackageFingerprint>(StringComparer.OrdinalIgnoreCase)
             : null;
         var failures = new ConcurrentBag<string>();
+        var errors = new ConcurrentBag<AssetError>();
+        var stopped = 0;
         var scanned = 0;
         long assets = 0;
         long importRefs = 0;
@@ -289,17 +307,43 @@ public static class MetadataIndex
         Parallel.ForEach(keys, new ParallelOptions
         {
             MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount / 2),
-        }, key =>
+        }, (key, state) =>
         {
+            var done = Interlocked.Increment(ref scanned);
             try
             {
                 if (!provider.TryLoadPackage(key, out var loaded) || loaded == null)
                 {
                     failures.Add(key);
+                    errors.Add(new AssetError
+                    {
+                        Package = AssetIndex.NormalizePackagePath(key),
+                        Stage = AssetErrorStage.PackageHeader,
+                        Kind = AssetErrorKind.MissingDependency,
+                        Message = "provider could not load package",
+                    });
+                    if (mode == AssetLoadMode.Strict)
+                    {
+                        Interlocked.Exchange(ref stopped, 1);
+                        state.Stop();
+                    }
                     return;
                 }
                 var packagePath = AssetIndex.NormalizePackagePath(key);
                 var size = provider.Files[key]?.Size ?? 0;
+                var defects = AssetDiagnostics.CheckPackage(loaded, packagePath, size)
+                    .Where(item => item.Kind != AssetErrorKind.Unknown)
+                    .ToList();
+                if (defects.Count > 0)
+                {
+                    foreach (var defect in defects) errors.Add(defect);
+                    if (mode == AssetLoadMode.Strict)
+                    {
+                        Interlocked.Exchange(ref stopped, 1);
+                        state.Stop();
+                        return;
+                    }
+                }
                 var record = loaded switch
                 {
                     Package package => AssetIndex.ScanPak(package, packagePath, size, false),
@@ -309,6 +353,18 @@ public static class MetadataIndex
                 if (record == null)
                 {
                     failures.Add(key);
+                    errors.Add(new AssetError
+                    {
+                        Package = packagePath,
+                        Stage = AssetErrorStage.PackageHeader,
+                        Kind = AssetErrorKind.UnsupportedClass,
+                        Message = "provider returned an unsupported package type",
+                    });
+                    if (mode == AssetLoadMode.Strict)
+                    {
+                        Interlocked.Exchange(ref stopped, 1);
+                        state.Stop();
+                    }
                     return;
                 }
 
@@ -350,12 +406,18 @@ public static class MetadataIndex
                     HeaderHash = HeaderHash(record),
                 });
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 failures.Add(key);
+                errors.Add(AssetDiagnostics.Classify(AssetIndex.NormalizePackagePath(key), null, null,
+                    AssetErrorStage.PackageHeader, ex));
+                if (mode == AssetLoadMode.Strict)
+                {
+                    Interlocked.Exchange(ref stopped, 1);
+                    state.Stop();
+                }
             }
 
-            var done = Interlocked.Increment(ref scanned);
             if (progress != null && (done % 10000 == 0 || done == keys.Count)) progress(done, keys.Count);
         });
 
@@ -383,7 +445,9 @@ public static class MetadataIndex
             SoftPathRefs = softPathRefs,
             DependsRefs = dependsRefs,
             PackagesWithImports = packagesWithImports,
+            Stopped = stopped != 0,
             Failures = failures.Take(40).ToList(),
+            Errors = errors.Take(200).ToList(),
         };
     }
 

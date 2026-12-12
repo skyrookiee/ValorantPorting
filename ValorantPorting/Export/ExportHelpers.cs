@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.Eventing.Reader;
 using System.IO;
@@ -1080,13 +1080,13 @@ public static class ExportHelpers
                 AppLog.Warning($"Texture {texture.GetPathName()} mip {mip} has no valid bulk data; skipped.");
                 continue;
             }
-            var decoded = texture.DecodeMip(mip, ExportOptions);
+            var decoded = texture.DecodeMip(mip, ExportOptions.TexturePlatform);
             if (decoded is null)
             {
                 AppLog.Warning($"Texture {texture.GetPathName()} mip {mip} could not be decoded; skipped.");
                 continue;
             }
-            File.WriteAllBytes(path, TextureEncoder.Encode(decoded, ExportOptions, out _, default));
+            File.WriteAllBytes(path, decoded.Encode(ExportOptions, out _));
             written.Add(path);
         }
         return written;
@@ -1096,9 +1096,9 @@ public static class ExportHelpers
     {
         if (File.Exists(path)) return;
         Directory.CreateDirectory(path.Replace('\\', '/').SubstringBeforeLast('/'));
-        var decoded = TextureDecoder.Decode(texture, ExportOptions, default);
+        var decoded = texture.Decode(ExportOptions.TexturePlatform);
         if (decoded is null) return;
-        File.WriteAllBytes(path, TextureEncoder.Encode(decoded, ExportOptions, out _, default));
+        File.WriteAllBytes(path, decoded.Encode(ExportOptions, out _));
         written.Add(path);
     }
 
