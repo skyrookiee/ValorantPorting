@@ -2734,6 +2734,19 @@ internal static class Program
             return rows.Count > 0 ? 0 : 1;
         }
 
+        if (args.Contains("abilityrelations"))
+        {
+            var terms = args.SkipWhile(a => a != "abilityrelations").Skip(1).ToList();
+            var abilityPath = terms.FirstOrDefault() ??
+                       "/Game/Characters/Wushu/S0/Ability_E/AbilityPrimaryAsset_Wushu_E";
+            var result = AnimationRelationships.ForAbility(vm.Provider, abilityPath);
+            Console.WriteLine($"ABILITYRELATIONS owner={abilityPath} slots={result?.Entries.Count ?? 0} " +
+                              $"summary={result?.Summary ?? "none"}");
+            foreach (var entry in result?.Entries.Take(8) ?? Enumerable.Empty<AnimationRelationships.Entry>())
+                Console.WriteLine($"  ABILITY_SLOT {entry.Map}/{entry.Slot} -> {entry.ObjectPath}");
+            return result != null ? 0 : 1;
+        }
+
         if (args.Contains("abilitycatalog"))
         {
             var catalog = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers);

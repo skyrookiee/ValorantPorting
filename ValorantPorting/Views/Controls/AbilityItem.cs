@@ -76,6 +76,7 @@ public partial class AbilityItem : ObservableObject, ILibraryItem
         ModelItems.Clear();
         ModelItems.AddRange(models);
         RootPath = root.Root;
+        AbilitySourcePath = root.Path;
         RootDescription = root.Description;
         RootPrimaryObjects = root.PrimaryObjects;
         RootSlots = root.MapSlots;
@@ -270,6 +271,7 @@ public partial class AbilityItem : ObservableObject, ILibraryItem
     public List<AbilityItem> ModelItems { get; } = new();
     public bool IsMetadataOnly => ModelPaths.Count == 0 && ModelItems.Count == 0;
     public string RootPath { get; private set; } = "";
+    public string AbilitySourcePath { get; private set; } = "";
     public string RootDescription { get; private set; } = "";
     public int RootPrimaryObjects { get; private set; }
     public int RootSlots { get; private set; }

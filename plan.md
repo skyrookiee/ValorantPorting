@@ -220,10 +220,10 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-23 / CAT-09 | todo | 1 |
 | R-09 | todo | 1 |
 | CAT-08 | todo | 1 |
-| R-03 / REL-01 | todo | 2 |
+| R-03 / REL-01 | active | 2 |
 | R-20 / REL-02 | done | 2 |
 | REL-03 | todo | 2 |
-| REL-04 | todo | 2 |
+| REL-04 | active | 2 |
 | REL-05 / R-15 | todo | 2 |
 | REL-06 | todo | 2 |
 | R-04 / UI-01 | todo | 3 |
@@ -450,6 +450,10 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 - **Goal:** read 109 roots / 2,098 slots; validate target paths against catalog; show missing/placeholder.
 - **Evidence:** docs 22, 30.
 - **Acceptance:** 2,098 slots; 0 unexplained missing.
+- **Evidence 2026-12-12:** `AnimationRelationships.ForAbility` and `ForTotem` added; ability primary assets resolve
+  through `Equippable` and totems through `Totem` to `CharacterAnims*` maps. Wushu E resolves one explicit slot
+  (`CharacterAnimsUpperBody3P/IdleAimUpperBody3P`). The selected-clip panel now includes the scene ability. Full
+  slot-by-slot missing/placeholder audit remains open (REL-04 active).
 
 #### REL-05 / R-15 — Montage segments
 

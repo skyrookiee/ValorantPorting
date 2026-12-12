@@ -80,6 +80,21 @@ public static class AnimationRelationships
         return Cache.GetOrAdd("weapon|" + skinPath, _ => LoadWeapon(provider, skinPath));
     }
 
+    // Ability primary asset -> Equippable -> CharacterAnims* maps. The source path is the AbilityPrimaryAsset object,
+    // not a model folder; the catalog keeps it so the UI can show explicit slot evidence for an ability row.
+    public static Result? ForAbility(IFileProvider provider, string abilityPath)
+    {
+        if (string.IsNullOrWhiteSpace(abilityPath)) return null;
+        return Cache.GetOrAdd("ability|" + abilityPath, _ => LoadAbility(provider, abilityPath));
+    }
+
+    // Totem primary asset -> Totem equippable -> CharacterAnims* maps.
+    public static Result? ForTotem(IFileProvider provider, string totemPath)
+    {
+        if (string.IsNullOrWhiteSpace(totemPath)) return null;
+        return Cache.GetOrAdd("totem|" + totemPath, _ => LoadTotem(provider, totemPath));
+    }
+
     private static Result? LoadAgent(IFileProvider provider, string agentPath)
     {
         try
@@ -163,6 +178,83 @@ public static class AnimationRelationships
         {
             return null;
         }
+    }
+
+    private static Result? LoadAbility(IFileProvider provider, string abilityPath)
+    {
+        try
+        {
+            var cdo = LoadCdo(provider, abilityPath);
+            if (cdo == null) return null;
+            var equippable = SoftClass(provider, cdo, "Equippable");
+            var eqCdo = equippable?.ClassDefaultObject.Load();
+            if (eqCdo == null) return null;
+            var result = new Result
+            {
+                Owner = abilityPath,
+                OwnerType = "ability",
+                Source = equippable.GetPathName(),
+            };
+            ReadMaps(eqCdo, "CharacterAnims", result);
+            return result.Entries.Count > 0 ? result : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static Result? LoadTotem(IFileProvider provider, string totemPath)
+    {
+        try
+        {
+            var cdo = LoadCdo(provider, totemPath);
+            if (cdo == null) return null;
+            var totem = SoftClass(provider, cdo, "Totem");
+            var totemCdo = totem?.ClassDefaultObject.Load();
+            if (totemCdo == null) return null;
+            var result = new Result
+            {
+                Owner = totemPath,
+                OwnerType = "totem",
+                Source = totem.GetPathName(),
+            };
+            ReadMaps(totemCdo, "CharacterAnims", result);
+            return result.Entries.Count > 0 ? result : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static UObject? LoadCdo(IFileProvider provider, string path)
+    {
+        try
+        {
+            var slash = path.LastIndexOf('/');
+            var dot = path.LastIndexOf('.');
+            var objectPath = dot > slash ? path : path + "." + path[(slash + 1)..];
+            if (provider.LoadPackageObject<UBlueprintGeneratedClass>(objectPath + "_C") is { } cls)
+                return cls.ClassDefaultObject.Load();
+            return provider.LoadPackageObject(objectPath);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static UBlueprintGeneratedClass? SoftClass(IFileProvider provider, UObject asset, string property)
+    {
+        try
+        {
+            if (asset.TryGetValue(out UBlueprintGeneratedClass hard, property)) return hard;
+            if (asset.TryGetValue(out FSoftObjectPath soft, property) &&
+                soft.TryLoad(provider, out UBlueprintGeneratedClass cls)) return cls;
+        }
+        catch (Exception) { }
+        return null;
     }
 
     private static void ReadMaps(UObject owner, string prefix, Result result)

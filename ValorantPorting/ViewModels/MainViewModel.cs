@@ -186,7 +186,8 @@ public partial class MainViewModel : ObservableObject
         if (provider == null) return;
         var agent = SceneAgent?.Item as AssetSelectorItem;
         var gun = SceneGun?.Item as AssetSelectorItem;
-        if (agent == null && gun == null) return;
+        var ability = SceneAbility;
+        if (agent == null && gun == null && ability == null) return;
 
         _ = Task.Run(() =>
         {
@@ -201,8 +202,10 @@ public partial class MainViewModel : ObservableObject
             }
             if (agent != null) Add("agent", AnimationRelationships.ForAgent(provider, agent.PackagePath));
             if (gun != null) Add("gun", AnimationRelationships.ForWeapon(provider, gun.PackagePath));
+            if (ability != null && !string.IsNullOrEmpty(ability.AbilitySourcePath))
+                Add("ability", AnimationRelationships.ForAbility(provider, ability.AbilitySourcePath));
             var text = found.Count == 0
-                ? "Not referenced by the scene agent/gun explicit slot maps."
+                ? "Not referenced by the scene agent/gun/ability explicit slot maps."
                 : "Explicit slot: " + string.Join("  |  ", found.Distinct(StringComparer.OrdinalIgnoreCase).Take(6));
             Application.Current.Dispatcher.Invoke(() =>
             {

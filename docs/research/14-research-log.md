@@ -492,3 +492,19 @@ description. `ExportAbilityData` merges all `ModelItems`; metadata-only rows war
 `AnimationFilterOption.Parse("ability|...")` now accepts `FP_`, `TP_`, `AB_`, `ABTP_`, `ABCS_`, `CS_`, `EQ_`. Melee
 accepts `FP_`, `TP_`, `EQ_`, `EQTP_`, `GN_`. This removes the largest hidden-clip filter: ability folders were
 dominated by FP/TP clips but the filter only selected AB prefixes. `selftest` **17/17** includes both assertions.
+
+### Ability/totem explicit relationships (REL-01/REL-04)
+
+- `AnimationRelationships.ForAbility(provider, primaryAssetPath)` loads `Equippable` and reads `CharacterAnims*`.
+- `AnimationRelationships.ForTotem(provider, totemPath)` loads `Totem` and reads `CharacterAnims*`.
+- `AbilityItem.AbilitySourcePath` carries the primary asset path from `AbilityCatalog`.
+- The selected-animation panel now includes the scene ability in its explicit-slot lookup and fallback text.
+
+Harness evidence:
+
+```text
+ABILITYRELATIONS owner=/Game/Characters/Wushu/S0/Ability_E/AbilityPrimaryAsset_Wushu_E slots=1
+  ABILITY_SLOT CharacterAnimsUpperBody3P/IdleAimUpperBody3P -> .../TP_Null_AimOffset
+```
+
+`selftest` **17/17**.
