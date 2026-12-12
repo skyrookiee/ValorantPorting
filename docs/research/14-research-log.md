@@ -765,3 +765,17 @@ ABILITYSLOTAUDIT owners=178 ownersWithSlots=109 entries=2119 distinctTargets=163
 Every non-placeholder target resolves to a package file; the 29 placeholders are source `None`/`FP_NullAdd` entries
 and are labeled. This matches doc 30's 2,119 per-primary-asset rows and 1,622-ish distinct targets; the 2,098
 root-dedup figure is 29 entries below the raw row count on the live build.
+
+## Phase 2 — Explicit resolver authority (R-03/REL-01)
+
+`weaponslotaudit` resolves every explicit weapon/melee slot:
+
+```text
+WEAPONSLOTAUDIT skins=1443 skinsWithSlots=1443 entries=38769
+                meleeSkins=180 meleeEntries=5220
+                distinctTargets=317 missing=0 placeholders=1360 unresolvedNames=0
+```
+
+This is the exact 38,769 / 5,220 baseline. `abilityslotaudit` adds 2,119 ability entries with 0 missing. Pairing
+labels are no longer silent: arm/gun pairs say `gun pair: exact name` or `gun pair: base S0 name`; full-body pairs say
+`explicit _UB + _LB files`; montage wrappers say `montage anim track`. `selftest` **45/45**.

@@ -1702,12 +1702,17 @@ public partial class MainViewModel : ObservableObject
             {
                 if (generation != animationListGeneration) return;
                 foreach (var (montage, clips) in result.Sequences) montage.MakeSequence(clips);
-                foreach (var (clip, montage) in result.Wrappers) clip.Wrapper = montage;
+                foreach (var (clip, montage) in result.Wrappers)
+                {
+                    clip.Wrapper = montage;
+                    clip.SetPairingEvidence("montage anim track");
+                }
                 foreach (var additive in result.Additive) additive.IsAdditive = true;
                 // (a "full body" pair of two hidden halves, e.g. two blend spaces, goes too)
                 var visible = items.Where(i => !result.Hidden.Contains(i) &&
                     !(i.Kind == EAnimationKind.FullBody && (result.Hidden.Contains(i.UpperHalf!) || result.Hidden.Contains(i.LowerHalf!))))
                     .ToList();
+                AnimationPairs.LabelPairs(visible);
                 Animations = new ObservableCollection<AnimationItem>(visible);
                 AnimationCatalogCount = $"{visible.Count:N0} listed";
                 RestoreSelectedAnimation(selectedName);

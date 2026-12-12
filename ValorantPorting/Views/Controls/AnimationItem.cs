@@ -49,6 +49,7 @@ public partial class AnimationItem : ObservableObject, ILibraryItem
         item.Kind = EAnimationKind.FullBody;
         item.UpperHalf = upper;
         item.LowerHalf = lower;
+        item.SetPairingEvidence("explicit _UB + _LB files");
         // the upper half's name (a real file: its ability is the one using it), without "(upper body)"
         item.OriginalTitle = upper.OriginalTitle.Replace(" (upper body)", "");
         item.AddToTitle(" (full body)");
@@ -60,6 +61,7 @@ public partial class AnimationItem : ObservableObject, ILibraryItem
     {
         Kind = EAnimationKind.Sequence;
         Clips = clips;
+        SetPairingEvidence($"montage direct tracks, {clips.Count} clips");
         AddToTitle(" (sequence)");
     }
 
@@ -140,13 +142,29 @@ public partial class AnimationItem : ObservableObject, ILibraryItem
     public string LibraryId => "anim:" + ObjectPath;
     public int RecentRank => UserLibrary.RecentRank(LibraryId);
 
+    // How a pairing/sequence was established (explicit montage track, upper/lower body files, ...). Empty for a
+    // plain single clip, so the UI never presents a guessed pair as exact evidence.
+    public string PairingEvidence { get; private set; } = "";
+    public void SetPairingEvidence(string evidence)
+    {
+        PairingEvidence = evidence;
+        OnPropertyChanged(nameof(Details));
+    }
+
     public string Title => CustomName ?? OriginalTitle; // e.g. "Jett · Tailwind (E): Dash East", or the user's name for it
     public string OriginalTitle { get; private set; }   // the generated title
     public string View { get; }      // e.g. "3rd person"
     // second line in the list: view + original file name (+ the generated title when renamed)
-    public string Details => CustomName != null
-        ? $"{OriginalTitle}  ·  {(View.Length > 0 ? View + "  ·  " : "")}{Name}"
-        : View.Length > 0 ? $"{View}  ·  {Name}" : Name;
+    public string Details
+    {
+        get
+        {
+            var text = CustomName != null
+                ? $"{OriginalTitle}  ·  {(View.Length > 0 ? View + "  ·  " : "")}{Name}"
+                : View.Length > 0 ? $"{View}  ·  {Name}" : Name;
+            return PairingEvidence.Length > 0 ? $"{text}  ·  {PairingEvidence}" : text;
+        }
+    }
     public string Name { get; }
     public string Folder { get; }
     public string ObjectPath { get; }

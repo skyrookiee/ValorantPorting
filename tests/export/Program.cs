@@ -3088,6 +3088,61 @@ internal static class Program
             return missing.Count == 0 && unresolvedNames.Count == 0 ? 0 : 1;
         }
 
+        if (args.Contains("weaponslotaudit"))
+        {
+            var skins = AssetCatalog.WeaponSkins(vm.AssetDataBuffers);
+            var entries = 0;
+            var missing = new List<string>();
+            var placeholders = new List<string>();
+            var unresolvedNames = new List<string>();
+            var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var skinsWithSlots = 0;
+            var meleeSkins = 0;
+            var meleeEntries = 0;
+            foreach (var skin in skins)
+            {
+                var isMelee = skin.Contains("/Equippables/Melee/", StringComparison.OrdinalIgnoreCase);
+                if (isMelee) meleeSkins++;
+                var result = AnimationRelationships.ForWeapon(vm.Provider, skin);
+                if (result == null || result.Entries.Count == 0) continue;
+                skinsWithSlots++;
+                foreach (var entry in result.Entries)
+                {
+                    entries++;
+                    if (isMelee) meleeEntries++;
+                    var target = entry.ObjectPath;
+                    targets.Add(target);
+                    if (target.Contains("FP_NullAdd", StringComparison.OrdinalIgnoreCase) ||
+                        target.Equals("None", StringComparison.OrdinalIgnoreCase))
+                    {
+                        placeholders.Add(skin + " " + entry.Map + "/" + entry.Slot);
+                        continue;
+                    }
+                    if (!target.StartsWith("/Game/", StringComparison.OrdinalIgnoreCase) &&
+                        !target.StartsWith("ShooterGame/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        unresolvedNames.Add(skin + " " + entry.Map + "/" + entry.Slot + " -> " + target);
+                        continue;
+                    }
+                    var key = target.StartsWith("/Game/", StringComparison.OrdinalIgnoreCase)
+                        ? "ShooterGame/Content/" + target["/Game/".Length..]
+                        : target;
+                    var dot = key.LastIndexOf('.');
+                    var slash = key.LastIndexOf('/');
+                    if (dot > slash) key = key[..dot];
+                    if (!vm.Provider.Files.ContainsKey(key + ".uasset"))
+                        missing.Add(skin + " " + entry.Map + "/" + entry.Slot + " -> " + target);
+                }
+            }
+            Console.WriteLine($"WEAPONSLOTAUDIT skins={skins.Count} skinsWithSlots={skinsWithSlots} entries={entries} " +
+                              $"meleeSkins={meleeSkins} meleeEntries={meleeEntries} " +
+                              $"distinctTargets={targets.Count} missing={missing.Count} placeholders={placeholders.Count} " +
+                              $"unresolvedNames={unresolvedNames.Count}");
+            foreach (var item in missing.Take(12)) Console.WriteLine("WEAPONSLOT_MISSING " + item);
+            foreach (var item in unresolvedNames.Take(12)) Console.WriteLine("WEAPONSLOT_UNRESOLVED " + item);
+            return missing.Count == 0 && unresolvedNames.Count == 0 ? 0 : 1;
+        }
+
         if (args.Contains("metaindex"))
         {
             var indexPath = Path.Combine(outDir, "metadata-index.json");
@@ -3634,6 +3689,17 @@ internal static class Program
         });
         Check("map describe sublevels", mapText.Contains("43 sublevels", StringComparison.Ordinal));
         Check("map describe built data", mapText.Contains("40 BuiltData", StringComparison.Ordinal));
+        var evidenceItem = new AnimationItem("ShooterGame/Content/Test/Anims/Clip", "Clip");
+        evidenceItem.SetPairingEvidence("montage anim track");
+        Check("animation pairing evidence", evidenceItem.Details.Contains("montage anim track", StringComparison.Ordinal));
+        var pairNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "GN_Core_AK_S0_Reload",
+            "GNTP_Core_AK_S0_Reload",
+        };
+        Check("gun pair exact", AnimationPairs.ResolveGunClip("FP_Core_AK_S0_Reload", pairNames) == "GN_Core_AK_S0_Reload");
+        Check("gun pair base S0",
+            AnimationPairs.ResolveGunClip("FP_Core_AK_Afterglow_Reload_Montage", pairNames) == "GN_Core_AK_S0_Reload");
         Check("attachment display name",
             AttachmentCatalog.DisplayName(
                 "/Game/Equippables/Guns/Rifles/AK/Attachments/Reflex/RedDot/Attachment_AK_ReflexPrimaryAsset.Attachment_AK_ReflexPrimaryAsset_C") ==

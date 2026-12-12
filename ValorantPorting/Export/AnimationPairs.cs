@@ -81,6 +81,22 @@ public static class AnimationPairs
         return items.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
     }
 
+    // Labels every arm/gun pair with the evidence that selected it. The pair is still name-derived (the pak has no
+    // arm-to-gun edge), but exact-name and base-S0 fallback are now distinguishable instead of an unlabeled guess.
+    public static void LabelPairs(IList<AnimationItem> items)
+    {
+        var names = items.Select(item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in items)
+        {
+            if (item.PairingEvidence.Length > 0) continue;
+            if (ResolveGunClip(item.Name, names) is not { } gun) continue;
+            var exact = GunClipName(item.Name);
+            item.SetPairingEvidence(string.Equals(exact, gun, StringComparison.OrdinalIgnoreCase)
+                ? "gun pair: exact name"
+                : "gun pair: base S0 name");
+        }
+    }
+
     private static readonly HashSet<string> WeaponFamilies = new(StringComparer.OrdinalIgnoreCase)
     {
         "AK", "AutoPistol", "AutoShotgun", "BasePistol", "BattleRifle", "Boltsniper", "Burst", "Carbine", "Compact",

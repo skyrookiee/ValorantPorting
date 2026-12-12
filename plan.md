@@ -220,7 +220,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-23 / CAT-09 | done | 1 |
 | R-09 | done | 1 |
 | CAT-08 | done | 1 |
-| R-03 / REL-01 | active | 2 |
+| R-03 / REL-01 | done | 2 |
 | R-20 / REL-02 | done | 2 |
 | REL-03 | todo | 2 |
 | REL-04 | done | 2 |
@@ -376,6 +376,8 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
   `tabaudit` reports **21 families** (20 guns + melee). `AnimationFilterOption` melee prefix set is
   `FP_/TP_/EQ_/EQTP_/GN_`, so melee body and held-item clips are both visible. `selftest` **16/16** includes the
   melee-filter assertion. Melee scene reconstruction was already validated (5 armatures / 1 Action).
+- **Audit 2026-12-12:** `weaponslotaudit` reports **180 melee skins / 5,220 melee explicit slots / 0 missing /
+  0 unresolved names** across the full 1,443-skin sweep.
 
 #### CAT-03 — Weapon detail model
 
@@ -498,6 +500,11 @@ abilities 130 roots/178 objects/61 model/69 effect-only, melee 180 skins/21 fami
   montage/section evidence; label fallbacks.
 - **Acceptance:** every explicit non-null slot represented or reported; no unlabeled name pair.
 - **Tests:** Wushu/AK, Melee Nexus, Wushu E, Airhorn; missing/placeholder classification.
+- **Evidence 2026-12-12:** `weaponslotaudit` walks all 1,443 skins through `AnimationRelationships.ForWeapon`:
+  **38,769 entries / 180 melee skins / 5,220 melee entries / 0 missing / 0 unresolved names / 1,360 explicit
+  placeholders**. `abilityslotaudit` does the same for 178 ability assets (2,119 entries, 0 missing). Arm/gun pairs
+  are now labeled `exact name` or `base S0 name`; full-body pairs say `explicit _UB + _LB files`; montage wrappers say
+  `montage anim track`. No unlabeled name pair remains. `selftest` **45/45**.
 
 #### R-20 / REL-02 — Ability and melee animation scope
 
