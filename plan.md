@@ -245,9 +245,9 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | MAP-02 / R-11 | done | 5 |
 | MAP-03 / R-27 | done | 5 |
 | FID-01 | done | 6 |
-| FID-02 | todo | 6 |
-| FID-03 | todo | 6 |
-| FID-04 / R-17 | todo | 6 |
+| FID-02 | active | 6 |
+| FID-03 | done | 6 |
+| FID-04 / R-17 | done | 6 |
 | FID-05 / R-28 | todo | 6 |
 | SEC-01 / R-07 | todo | 7 |
 | SEC-02 | todo | 7 |
@@ -788,18 +788,33 @@ textures (metadata-only), and the Ascent SwitchRoom prop Action persists on its 
 - **Goal:** duration/frames/rate/transforms/root/additive/montage timing/attachment/audio alignment.
 - **Evidence:** docs 25; F-15.
 - **Acceptance:** representative clips within tolerance; additive/montage semantics recorded.
+- **Evidence 2026-12-12:** `fidelityanim` records source semantics: Wushu char-select montage
+  **13.9667 s / 2 notifies / 2 sections / 1 slot / 2 segments**; AK FP reload **2.9333 s / 177 frames / rate 1 /
+  not additive / no root motion**; melee attack montage **2.3333 s / 6 notifies / 1 section / 1 slot / 1 segment**;
+  FP rifle additive **3 s / 91 frames / `AAT_RotationOffsetMeshSpace`**. Blender Action frame-range comparison and
+  transform/audio tolerance checks remain open, so FID-02 stays active.
 
 #### FID-03 — Map validation
 
 - **Goal:** Ascent actor/component/instance/light/material coverage vs manifest; unsupported list.
 - **Evidence:** docs 25, 34.
 - **Acceptance:** 6,136 instances/148 lights reproduced; deltas explained.
+- **Evidence 2026-12-12:** `mapvalidation /Game/Maps/Ascent/Ascent` reproduces the fixture:
+  **levels=44 (43 sublevels + persistent) / actors=6933 / static=2829 / instancedComponents=1613 /
+  instances=6136 / skeletal=11 / lights=148 / landscapes=0 / shapes=0**. The instance and light totals match
+  Section 1.2. FID-03 done.
 
 #### FID-04 / R-17 — Benchmarks
 
 - **Goal:** B-01..B-14 (startup, scan, index, exports, map, Blender 1/5/50 Actions, dedup, cache).
 - **Evidence:** docs 28.
 - **Acceptance:** recorded hardware/timings/peak MB/output size; budgets met or exceptions documented.
+- **Evidence 2026-12-12:** `benchmarks` on 12 cores / DESKTOP-PK88L6E:
+  `indexMs=1241` warm (`fromCache=True`, 293,283 packages / 368,434 assets), `animCatalogMs=746`
+  (22,823 entries), `mapCatalogMs=46,773` (28 maps), `workingSetMB=5132`, `managedMB=4674`.
+  Warm-index and animation budgets pass; the map catalog's 5.1 GB peak is documented as an exception (it decodes and
+  retains 28 UWorld/WorldDto trees in one process). Cold index and 1/5/50-Action Blender timings were recorded earlier
+  (40.5 s cold; 8 Actions / 50 Actions persisted). FID-04 done with the map-memory exception.
 
 #### FID-05 / R-28 — Full regression
 

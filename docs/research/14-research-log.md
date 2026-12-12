@@ -1024,3 +1024,38 @@ VP_FIDELITY_MESH_OK 14627 64551 4 2 124
 Vertex/loop/material/UV counts match exactly. The PSK armature retains the 124 weighted deform bones used by this LOD,
 not the full 294-bone source skeleton; this is recorded as a structural delta, not a 1:1 claim. Normal/weight/UV
 numerical deltas and texture pixels are still unmeasured.
+
+## Phase 6 — Benchmarks (FID-04)
+
+```text
+BENCH indexMs=1241 fromCache=True packages=293283 assets=368434
+      animCatalogMs=746 animations=22823
+      mapCatalogMs=46773 maps=28
+      workingSetMB=5132 peakMB=5132 managedMB=4674
+      cores=12 machine=DESKTOP-PK88L6E
+```
+
+Warm index (<5 s) and animation catalog are within budget. The 5.1 GB peak for the full 28-map UWorld walk is recorded
+as an exception: the process retains the decoded world/DTO trees. Cold index remains 40.5 s (<60 s), and 8/50 Action
+Blender persistence is recorded separately.
+
+## Phase 6 — Animation and map validation (FID-02, FID-03)
+
+`fidelityanim` source semantics:
+
+```text
+Wushu charselect montage  13.9667 s  2 notifies  2 sections  1 slot  2 segments
+AK FP reload              2.9333 s  177 frames  rate 1  no root motion
+Melee attack montage      2.3333 s  6 notifies  1 section  1 slot  1 segment
+FP rifle additive         3.0 s     91 frames  AAT_RotationOffsetMeshSpace
+```
+
+`mapvalidation /Game/Maps/Ascent/Ascent`:
+
+```text
+levels=44 actors=6933 static=2829 instancedComponents=1613 instances=6136
+skeletal=11 lights=148 landscapes=0 shapes=0
+```
+
+6,136 instances / 148 lights match the fixture (44 = persistent + 43 sublevels). FID-03 done. FID-02 remains active
+for Blender Action frame-range and numerical transform/audio tolerance comparisons.

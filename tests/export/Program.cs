@@ -199,6 +199,75 @@ internal static class Program
             return 0;
         }
 
+        if (args.Contains("fidelityanim"))
+        {
+            var clips = new[]
+            {
+                ("Wushu charselect montage", "ShooterGame/Content/Characters/Wushu/S0/CharSelect/Anims/CS_Wushu_S0_CharSelect_Montage", "CS_Wushu_S0_CharSelect_Montage"),
+                ("AK FP reload", "ShooterGame/Content/Equippables/Guns/Rifles/AK/S0/1P/Anims/FP_Core_AK_S0_Reload", "FP_Core_AK_S0_Reload"),
+                ("Melee attack montage", "ShooterGame/Content/Equippables/Melee/Afterglow2/Anims/FP_Core_Melee_AfterGlow2_Attack1_Montage", "FP_Core_Melee_AfterGlow2_Attack1_Montage"),
+                ("FP rifle additive", "ShooterGame/Content/Characters/_Core/1P/Anims/Rifle/FP_Core_Rifle_Idle_Additive", "FP_Core_Rifle_Idle_Additive"),
+            };
+            foreach (var (label, package, name) in clips)
+            {
+                var item = new AnimationItem(package, name);
+                var metadata = await AnimationMetadata.FromItemsAsync(new[] { item });
+                foreach (var source in metadata)
+                {
+                    var segments = source.Slots.Sum(slot => slot.Segments.Count);
+                    Console.WriteLine($"FIDELITYANIM {label} type={source.Type} length={source.SequenceLength:0.####} " +
+                                      $"frames={source.NumFrames} rate={source.RateScale:0.####} additive={source.AdditiveAnimType} " +
+                                      $"root={source.RootMotion} notifies={source.Notifies.Count} sections={source.Sections.Count} " +
+                                      $"slots={source.Slots.Count} segments={segments}");
+                }
+            }
+            return 0;
+        }
+
+        if (args.Contains("mapvalidation"))
+        {
+            var terms = args.SkipWhile(a => a != "mapvalidation").Skip(1).ToList();
+            var mapUrl = terms.FirstOrDefault() ?? "/Game/Maps/Ascent/Ascent";
+            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            int levels = 0, actors = 0, staticMeshes = 0, instancedComponents = 0, instances = 0, skeletal = 0,
+                lights = 0, landscapes = 0, shapes = 0, other = 0;
+            void WalkWorld(CUE4Parse.UE4.Objects.Engine.UWorld world)
+            {
+                if (!visited.Add(world.GetPathName())) return;
+                levels++;
+                using var dto = new WorldDto(world);
+                actors += dto.Actors.Count;
+                void Walk(SceneComponentDto? component)
+                {
+                    if (component is null) return;
+                    switch (component)
+                    {
+                        case InstancedStaticMeshComponentDto instanced:
+                            instancedComponents++;
+                            instances += instanced.Transforms.Length;
+                            break;
+                        case StaticMeshComponentDto: staticMeshes++; break;
+                        case SkeletalMeshComponentDto: skeletal++; break;
+                        case LandscapeMeshComponentDto: landscapes++; break;
+                        case LightComponentBaseDto: lights++; break;
+                        case ShapeComponentDto: shapes++; break;
+                        case MeshComponentDto: other++; break;
+                    }
+                    foreach (var child in component.Children) Walk(child);
+                    foreach (var actor in component.AttachedActors) Walk(actor.RootComponent);
+                }
+                foreach (var actor in dto.Actors) Walk(actor.RootComponent);
+                foreach (var level in dto.StreamingLevels) WalkWorld(level.World);
+            }
+            var world = await vm.Provider.LoadPackageObjectAsync<CUE4Parse.UE4.Objects.Engine.UWorld>(mapUrl);
+            if (world is null) { Console.WriteLine("MAPVALIDATION_MISSING " + mapUrl); return 1; }
+            WalkWorld(world);
+            Console.WriteLine($"MAPVALIDATION map={world.Name} levels={levels} actors={actors} static={staticMeshes} " +
+                              $"instancedComponents={instancedComponents} instances={instances} skeletal={skeletal} " +
+                              $"lights={lights} landscapes={landscapes} shapes={shapes} otherMesh={other}");
+            return 0;
+        }
+
         if (args.Contains("fidelity"))
         {
             var terms = args.SkipWhile(a => a != "fidelity").Skip(1).ToList();
@@ -2994,6 +3063,29 @@ internal static class Program
             foreach (var finisher in list)
                 Console.WriteLine($"FINISHER {finisher.Name}|{finisher.Folder}|chromas={finisher.Chromas.Count}|fxc={finisher.FxcPath}");
             return list.Count > 0 ? 0 : 1;
+        }
+
+        if (args.Contains("benchmarks"))
+        {
+            var indexCache = Path.Combine(outDir, "metadata-index.json");
+            var indexTimer = System.Diagnostics.Stopwatch.StartNew();
+            var index = MetadataIndex.LoadOrBuild(vm.Provider, indexCache, MapExport.LastGameUpdate());
+            indexTimer.Stop();
+            var animTimer = System.Diagnostics.Stopwatch.StartNew();
+            var animations = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers);
+            animTimer.Stop();
+            var mapTimer = System.Diagnostics.Stopwatch.StartNew();
+            var maps = MapCatalog.Build(vm.Provider, AssetCatalog.MapAssets(vm.AssetDataBuffers));
+            mapTimer.Stop();
+            var process = System.Diagnostics.Process.GetCurrentProcess();
+            Console.WriteLine($"BENCH indexMs={indexTimer.ElapsedMilliseconds} fromCache={index.FromCache} " +
+                              $"packages={index.Index.Packages} assets={index.Index.Assets} " +
+                              $"animCatalogMs={animTimer.ElapsedMilliseconds} animations={animations.Count} " +
+                              $"mapCatalogMs={mapTimer.ElapsedMilliseconds} maps={maps.Count} " +
+                              $"workingSetMB={process.WorkingSet64 / 1024 / 1024} peakMB={process.PeakWorkingSet64 / 1024 / 1024} " +
+                              $"managedMB={GC.GetTotalMemory(false) / 1024 / 1024} cores={Environment.ProcessorCount} " +
+                              $"machine={Environment.MachineName}");
+            return 0;
         }
 
         if (args.Contains("fidelityaudit"))
