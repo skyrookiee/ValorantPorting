@@ -56,6 +56,7 @@ They also separate measured results from hypotheses and blocked investigations.
 | [30-complete-catalog-measurements.md](30-complete-catalog-measurements.md) | Exhaustive per-tab counts from every primary asset (third pass) |
 | [31-final-audit-report.md](31-final-audit-report.md) | Final synthesis: 20 core questions, coverage, feasibility, roadmap |
 | [32-hardcoded-assumptions-and-source-replacements.md](32-hardcoded-assumptions-and-source-replacements.md) | Code-level hardcoded assumptions and source-derived replacements |
+| [33-per-agent-and-map-coverage.md](33-per-agent-and-map-coverage.md) | 30-agent ability coverage table and 28-map sublevel/BuiltData table |
 
 `29-references-and-reproduction.md` contains the authoritative mapping from the assignment's proposed 00–29
 structure to these consolidated files. Use it when a later task refers to a section number rather than a filename.
