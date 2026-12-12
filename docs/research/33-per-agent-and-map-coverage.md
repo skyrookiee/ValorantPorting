@@ -99,7 +99,8 @@ Range” entries. The UI's 27 named maps are the non-base unique display names.
 
 ### What the table proves
 
-- **A flat map list is not enough.** The smallest mode map has 12 sublevels; the largest has 69. Ascent has 43.
+- **A flat map list is not enough.** The smallest mode map has 12 sublevels; the largest has 69. Ascent has 43
+  (full per-sublevel tree in `34-ascent-sublevel-tree.md`).
 - **Baked lighting is real.** Every real map has `_BuiltData`; Icebox has only 4 `.ubulk` while Corrode has 36.
 - **Mode tags are source-defined.** BombMode/AROS/FortCollins/HURM/Skirmish/BTMMode/NPEv2/Vulcan are all present;
   four entries have no tags.
