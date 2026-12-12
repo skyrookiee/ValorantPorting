@@ -65,6 +65,15 @@ Action has agent UB/LB motion but no gun/magazine/sight motion. The add-on logge
 `Reload agent:TP: no gun is attached to TP_Wushu_S0_Skelmesh_LOD0.ao; its gun animation was not applied.`
 Finding F-39; the fix is per-perspective gun armatures sharing mesh/material data (R-29).
 
+Fresh melee and buddy scenes also passed:
+
+- **Melee Afterglow2 TP:** 5 armatures (melee LOD0 + TP LOD0/1/2 + FP), 1 Action persisted; melee attached to
+  `R_WeaponPoint`.
+- **Buddy 809 TP:** 8 armatures (agent FP/TP LODs, gun, magazine, RedDot, buddy charm), 1 Action persisted; gun
+  contact 0.0917 m right / 0.1406 m left. See `35-melee-and-buddy-blender-experiments.md`.
+
+The melee/buddy scenes currently apply only an idle; their attack/idle animation sets and FX are not yet included.
+
 The persistence test shows Actions survive save/reopen with fake users. The add-on uses Blender Actions per
 animation. Current limitations:
 

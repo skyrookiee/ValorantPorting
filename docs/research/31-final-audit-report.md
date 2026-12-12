@@ -265,6 +265,8 @@ material parity. (Synthetic shared-mesh/Action isolation passed.)
 | Multiple reusable Actions | Proven (8 persisted) |
 | LODs/markers/sockets | Proven (3/4/1) |
 | Shared armature reuse | Proven (5 reused) |
+| Melee scene | Proven (5 armatures, 1 Action) |
+| Buddy-on-gun scene | Proven (8 armatures, contact 0.09/0.14 m) |
 | Per-perspective gun state | Not implemented (F-39) |
 | One-click synchronized set switching | Not implemented |
 | Native Scene isolation | Synthetic passed; full Valorant rig untested |

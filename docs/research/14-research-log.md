@@ -395,3 +395,17 @@ VP_SCENE_ISOLATION {"action_a_before":"VP_Action_A","action_b_before":"VP_Action
 
 This proves shared mesh data + independent Object/AnimationData works as the ownership model. It does not yet prove
 the same with full Valorant agent/gun armatures, constraints and textures.
+
+## Melee and buddy Blender scenes (third pass)
+
+`GoldExport.exe special` + headless Blender 5.2.2:
+
+```text
+Melee_Afterglow2_tp: 5 armatures, 1 Action persisted (VP_ANIMSET_OK 1)
+Buddy_809_tp:        8 armatures, 1 Action persisted (VP_ANIMSET_OK 1)
+  VP_WEAPON_CONTACT right=0.0917 m left=0.1406 m barrel_dot=0.9949
+```
+
+The melee is attached to `R_WeaponPoint`; the buddy charm, gun, magazine and RedDot are separate armatures. Melee LODs
+and agent LODs are separate armatures. Only an idle was applied; melee attacks and buddy idle/FXC were not tested.
+See `35-melee-and-buddy-blender-experiments.md`.
