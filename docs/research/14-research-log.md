@@ -1146,3 +1146,23 @@ file (`Bytes=8`, 64-hex hash) and a deleted path (`Exists=false`).
 ```text
 SELFTEST passed=52 failed=0
 ```
+
+## Phase 6 — Full regression (FID-05); Gate 6 closed
+
+Full `exportaudit` on latest HEAD:
+
+```text
+EXPORTAUDIT_TOTAL skins=1443 skins_ok=1443 levels=2746 chromas=2997 exports=7186 failures=0
+```
+
+Duration ~33m35s (10:57:53–11:31:28). Full Ascent native export:
+
+```text
+levels=32 visual (43 source sublevels; non-visual excluded)
+actors=3987 components=3966 instances=6136 lights=148
+files=10805 bytes=1,008,298,188 (0.94 GiB) missing=0 unsupported=200
+elapsed=197.2s
+```
+
+Instances/lights/files/size/export counts reproduce; +22 actors vs the prior 3,965 run is live-build drift.
+Unsupported entries are source LOD reductions (2→1), recorded explicitly.

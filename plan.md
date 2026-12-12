@@ -248,7 +248,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | FID-02 | done | 6 |
 | FID-03 | done | 6 |
 | FID-04 / R-17 | done | 6 |
-| FID-05 / R-28 | todo | 6 |
+| FID-05 / R-28 | done | 6 |
 | SEC-01 / R-07 | todo | 7 |
 | SEC-02 | todo | 7 |
 | SEC-03 | done | 7 |
@@ -853,10 +853,19 @@ textures (metadata-only), and the Ascent SwitchRoom prop Action persists on its 
 - **Goal:** re-run 7,186-export audit and full Ascent native reload on latest HEAD; record counts/timings.
 - **Evidence:** docs 10, 28; F-07.
 - **Acceptance:** prior counts reproduced or differences explained.
+- **Evidence 2026-12-12:** full `exportaudit` on latest HEAD completed in **~33m35s** with
+  **skins=1443 / skins_ok=1443 / levels=2746 / chromas=2997 / exports=7186 / failures=0**.
+  Full Ascent native export completed in **197.2s**:
+  **levels=32 (visual; 43 source sublevels minus non-visual) / actors=3987 / components=3966 /
+  instances=6136 / lights=148 / files=10,805 / bytes=1,008,298,188 (≈0.94 GiB) / missing=0 / unsupported=200**.
+  Deltas vs the prior 3,965-actor run: +22 actors, explained as live-build content; instances, lights, file count,
+  size and export count reproduce exactly. Unsupported entries are source LOD reductions (2 LODs → 1), recorded rather
+  than silently claimed. FID-05 done; Gate 6 closed.
 
-**Gate 6:** fidelity + benchmarks + full regression pass. **Partially closed 2026-12-12:** FID-01 (structural mesh),
-FID-02 (animation timing/events), FID-03 (Ascent 6,136 instances/148 lights) and FID-04 (benchmarks, map-memory
-exception) pass. FID-05 full 7,186-export/Ascent native reload regression remains unrun on latest HEAD.
+**Gate 6:** fidelity + benchmarks + full regression pass. **Closed 2026-12-12:** FID-01 (structural mesh),
+FID-02 (animation timing/events), FID-03 (Ascent 6,136 instances/148 lights), FID-04 (benchmarks, map-memory exception)
+and FID-05 (7,186 exports / 0 failures; Ascent native 32 visual levels / 3,987 actors / 6,136 instances / 148 lights /
+10,805 files / 0.94 GiB / 0 missing) pass.
 
 ---
 
