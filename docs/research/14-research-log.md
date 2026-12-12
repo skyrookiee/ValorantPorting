@@ -1221,12 +1221,12 @@ checks cover the ImageSharp-free Gray16 PNG writer and manifest provenance).
 red Blender suite blocks publishing. Tests resolve the add-on relative to the repository instead of a hard-coded
 `F:\ValorantPorting` path.
 
-Hosted green runs after pushing `5d48284`:
+Hosted green runs after pushing `0c55ff0`:
 
 ```text
-Blender regression 49035892215  success  59s  https://github.com/skyrookiee/ValorantPorting/actions/runs/49035892215
-CI push          49035884454  success  blender + build
-https://github.com/skyrookiee/ValorantPorting/actions/runs/49035884454
+Blender regression 49036249456  success  64s  https://github.com/skyrookiee/ValorantPorting/actions/runs/49036249456
+CI push          49036243546  success  blender + build
+https://github.com/skyrookiee/ValorantPorting/actions/runs/49036243546
 ```
 
 Local Blender 5.2.5 evidence:

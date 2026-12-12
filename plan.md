@@ -769,8 +769,8 @@ labels and no false parity.
   `VP_ACTION_PERSISTENCE_OK 3`, animset `VP_ANIMSET_OK 8`, FP/TP guns `VP_FPTP_OK 2 9`, animation fidelity
   `VP_ANIM_FIDELITY_OK 3 3`, incremental `VP_INCREMENTAL_OK 1`, scene reuse `VP_SCENE_REUSE_OK 5`.
   **Green hosted runs:** Blender regression
-  [49035892215](https://github.com/skyrookiee/ValorantPorting/actions/runs/49035892215) on HEAD `5d48284` (59 s);
-  push CI [49035884454](https://github.com/skyrookiee/ValorantPorting/actions/runs/49035884454) success
+  [49036249456](https://github.com/skyrookiee/ValorantPorting/actions/runs/49036249456) on HEAD `0c55ff0` (64 s);
+  push CI [49036243546](https://github.com/skyrookiee/ValorantPorting/actions/runs/49036243546) success
   (Blender + build). R-06 done.
 - **Superseded blocker 2026-12-12:** the earlier plan required a self-hosted Windows runner. The hosted workflow
   above removes that infrastructure dependency; no runner registration is needed.
@@ -1030,7 +1030,7 @@ FUT-03 pass; no Unreal/gameplay implementation was added.
 - Blender 5.2.5: self-contained suite (`security`, `receipts`, `markers`, `sockets`, scene animation, save-copy) and
   fixture suites (`actionsets 3/8`, `persistence 3`, `animset 8`, `FPTP 2/9`, `fidelity 3/3`, `incremental 1`,
   `reuse 5`) pass; generic PSK import **20,021 vertices / 25,469 polygons / 139 bones**. Hosted run
-  [49035892215](https://github.com/skyrookiee/ValorantPorting/actions/runs/49035892215) green on `5d48284`.
+  [49036249456](https://github.com/skyrookiee/ValorantPorting/actions/runs/49036249456) green on `0c55ff0`.
 - `fidelityaudit`: **2/2 source meshes** (Wushu TP LOD0 14,627/64,551/4 sections/2 UV; AK Hellfire LOD0
   8,854/39,090/1/1).
 - Dependency advisory check: **no vulnerable packages** for the app or vendored conversion.
