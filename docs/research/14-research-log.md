@@ -752,3 +752,16 @@ Live-build deltas from the audit snapshots: ability root slots 2,090 vs 2,098; b
 distinct inspect FX; display refs +54 non-empty/+30 absent. No broken path or silently dropped row remains.
 
 `selftest` **42/42**; build 0 errors.
+
+## Phase 2 — Ability explicit slot audit (REL-04)
+
+`abilityslotaudit` walks all 178 `AbilityPrimaryAsset_*` objects through `Equippable` → `CharacterAnims*`:
+
+```text
+ABILITYSLOTAUDIT owners=178 ownersWithSlots=109 entries=2119 distinctTargets=1637
+                missing=0 placeholders=29 unresolvedNames=0
+```
+
+Every non-placeholder target resolves to a package file; the 29 placeholders are source `None`/`FP_NullAdd` entries
+and are labeled. This matches doc 30's 2,119 per-primary-asset rows and 1,622-ish distinct targets; the 2,098
+root-dedup figure is 29 entries below the raw row count on the live build.

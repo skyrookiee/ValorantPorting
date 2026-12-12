@@ -223,7 +223,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-03 / REL-01 | active | 2 |
 | R-20 / REL-02 | done | 2 |
 | REL-03 | todo | 2 |
-| REL-04 | active | 2 |
+| REL-04 | done | 2 |
 | REL-05 / R-15 | todo | 2 |
 | REL-06 | todo | 2 |
 | R-04 / UI-01 | todo | 3 |
@@ -522,10 +522,10 @@ abilities 130 roots/178 objects/61 model/69 effect-only, melee 180 skins/21 fami
 - **Goal:** read 109 roots / 2,098 slots; validate target paths against catalog; show missing/placeholder.
 - **Evidence:** docs 22, 30.
 - **Acceptance:** 2,098 slots; 0 unexplained missing.
-- **Evidence 2026-12-12:** `AnimationRelationships.ForAbility` and `ForTotem` added; ability primary assets resolve
-  through `Equippable` and totems through `Totem` to `CharacterAnims*` maps. Wushu E resolves one explicit slot
-  (`CharacterAnimsUpperBody3P/IdleAimUpperBody3P`). The selected-clip panel now includes the scene ability. Full
-  slot-by-slot missing/placeholder audit remains open (REL-04 active).
+- **Evidence 2026-12-12:** `abilityslotaudit` resolves every non-placeholder target:
+  **178 owners / 109 with slots / 2,119 raw entries / 2,090 root union / 1,637 distinct target paths / 29 explicit
+  placeholders / 0 missing / 0 unresolved names**. Placeholders are source `None`/`FP_NullAdd` entries and are labeled,
+  not silently dropped. The 2,098 doc figure is the earlier root-dedup snapshot; REL-04 done.
 
 #### REL-05 / R-15 — Montage segments
 

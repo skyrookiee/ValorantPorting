@@ -3031,6 +3031,63 @@ internal static class Program
             return result.Total.NonEmpty == result.Total.Resolved ? 0 : 1;
         }
 
+        if (args.Contains("abilityslotaudit"))
+        {
+            var primaryPaths = vm.Provider.Files.Keys
+                .Where(key => key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase) &&
+                              key[(key.LastIndexOf('/') + 1)..].StartsWith("AbilityPrimaryAsset_", StringComparison.OrdinalIgnoreCase))
+                .Select(AssetIndex.NormalizePackagePath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var entries = 0;
+            var missing = new List<string>();
+            var placeholders = new List<string>();
+            var unresolvedNames = new List<string>();
+            var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var ownersWithSlots = 0;
+            var owners = 0;
+            foreach (var primary in primaryPaths)
+            {
+                owners++;
+                var result = AnimationRelationships.ForAbility(vm.Provider, primary);
+                if (result == null || result.Entries.Count == 0) continue;
+                ownersWithSlots++;
+                foreach (var entry in result.Entries)
+                {
+                    entries++;
+                    var entryPath = entry.ObjectPath;
+                    targets.Add(entryPath);
+                    if (entryPath.Contains("FP_NullAdd", StringComparison.OrdinalIgnoreCase) ||
+                        entryPath.Equals("None", StringComparison.OrdinalIgnoreCase))
+                    {
+                        placeholders.Add(primary + " " + entry.Map + "/" + entry.Slot);
+                        continue;
+                    }
+                    if (!entryPath.StartsWith("/Game/", StringComparison.OrdinalIgnoreCase) &&
+                        !entryPath.StartsWith("ShooterGame/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        unresolvedNames.Add(primary + " " + entry.Map + "/" + entry.Slot + " -> " + entryPath);
+                        continue;
+                    }
+                    var key = entryPath.StartsWith("/Game/", StringComparison.OrdinalIgnoreCase)
+                        ? "ShooterGame/Content/" + entryPath["/Game/".Length..]
+                        : entryPath;
+                    var dot = key.LastIndexOf('.');
+                    var slash = key.LastIndexOf('/');
+                    if (dot > slash) key = key[..dot];
+                    if (!vm.Provider.Files.ContainsKey(key + ".uasset")) missing.Add(primary + " " + entry.Map + "/" + entry.Slot + " -> " + entryPath);
+                }
+            }
+            Console.WriteLine($"ABILITYSLOTAUDIT owners={owners} ownersWithSlots={ownersWithSlots} entries={entries} " +
+                              $"distinctTargets={targets.Count} missing={missing.Count} placeholders={placeholders.Count} " +
+                              $"unresolvedNames={unresolvedNames.Count}");
+            foreach (var item in missing.Take(12)) Console.WriteLine("ABILITYSLOT_MISSING " + item);
+            foreach (var item in unresolvedNames.Take(12)) Console.WriteLine("ABILITYSLOT_UNRESOLVED " + item);
+            foreach (var item in placeholders.Take(12)) Console.WriteLine("ABILITYSLOT_PLACEHOLDER " + item);
+            return missing.Count == 0 && unresolvedNames.Count == 0 ? 0 : 1;
+        }
+
         if (args.Contains("metaindex"))
         {
             var indexPath = Path.Combine(outDir, "metadata-index.json");
