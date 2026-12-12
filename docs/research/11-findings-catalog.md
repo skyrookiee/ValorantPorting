@@ -53,6 +53,7 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 | F-36 | Medium | Performance | Payload decode has no lazy-load contract; metadata is cheap, assets are not | open |
 | F-37 | Medium | Blender | Repeated import/dedup growth is unmeasured; no incremental conflict policy | open |
 | F-38 | Low | Benchmarks | Full class-scan peak memory and ability/totem CDO timing unmeasured | open |
+| F-39 | High | Blender scene | One gun armature cannot serve FP and TP; the TP reload action lacks gun/magazine/sight motion | open |
 
 ## Detailed findings
 
@@ -672,4 +673,27 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 - **Tests:** benchmark suite.
 - **Acceptance:** every budget has a measured baseline.
 - **Confidence:** high.
+- **Status:** open.
+
+### F-39 — One gun armature cannot serve FP and TP synchronized sets
+
+- **Severity:** High.
+- **Subsystem:** scene assembly, Blender add-on attachment, multi-action export.
+- **Evidence:** fresh `animset Wushu AK Hellfire 4` + headless Blender 5.2.2 produced 8 Actions on 5 armatures and
+  persisted them (`VP_ANIMSET_OK 8`), but logged:
+  `Reload agent:TP: no gun is attached to TP_Wushu_S0_Skelmesh_LOD0.ao; its gun animation was not applied.`
+  The scene's single `Weapon` step has no `SceneTarget`; the gun is attached to the FP agent.
+- **Description:** the FP and TP animations both export, but the TP reload Action has no gun/magazine/sight motion.
+- **Impact:** TP synchronized sets are incomplete; a user sees the agent reload without the weapon.
+- **Root cause:** one animated gun Object cannot be attached to two holders at once; the scene builder emits one
+  Weapon step without a per-perspective target.
+- **Recommendation:** create FP and TP gun armatures sharing mesh/material data (or attach the gun to the active
+  perspective); add a scene-level “gun per perspective” policy; test both perspectives.
+- **Alternatives:** duplicate the gun object (simple, duplicates animation data); one gun hidden/unhidden per
+  perspective (still one animation state).
+- **Complexity:** M.
+- **Dependencies:** R-26 delivery status, R-08 Action library.
+- **Tests:** fresh FP+TP scene; both `agent:FP` and `agent:TP` Actions contain gun/magazine/sight tracks; save/reopen.
+- **Acceptance:** TP reload visually moves the gun and magazine; no “no gun attached” warning.
+- **Confidence:** high (fresh headless run).
 - **Status:** open.

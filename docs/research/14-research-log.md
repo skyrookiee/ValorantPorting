@@ -202,7 +202,8 @@ VP_ANIMSET_ACTIONS_AFTER 5
 VP_ANIMSET_OK 5
 ```
 
-Actions included FP Equip/EquipFast, TP merged Equip/EquipFast and the gun Equip.
+Actions included FP Equip/EquipFast, TP merged Equip/EquipFast and the gun Equip. (This is the earlier 4-step run;
+the fresh 6-step run later in this log produced 8 Actions and exposed the TP gun warning.)
 
 ### Gun contact
 
@@ -347,3 +348,36 @@ Corrections:
 - 28 maps, 915 sublevels, 853 BuiltData, 585 ubulk; Ascent 43/40/25.
 
 The probe is at `%TEMP%\opencode\deepprobe\`; outputs are in `%TEMP%\opencode\deepprobe\out\`.
+
+## Fresh Blender multi-action run (third pass)
+
+Command:
+
+```powershell
+GoldExport.exe animset Wushu AK Hellfire 4
+blender.exe -b --factory-startup --python tests/blender/test_animset_scene.py -- \
+  --scene "%TEMP%\opencode\gold-export\animset-Wushu_AK_Hellfire_AnimSet-scene.json" \
+  --out  "%TEMP%\opencode\gold-export\animset-fresh.blend"
+```
+
+Result:
+
+```text
+VP_ANIMSET_STEPS 6
+VP_ANIMSET_ARMATURES 5
+VP_ANIMSET_ACTIONS_BEFORE 8
+VP_ANIMSET_ACTIONS_AFTER 8
+VP_ANIMSET_OK 8
+```
+
+All 8 Actions persisted. This is newer/stronger than the earlier 5-Action run.
+
+New warning:
+
+```text
+Reload agent:TP: no gun is attached to TP_Wushu_S0_Skelmesh_LOD0.ao;
+its gun animation was not applied.
+```
+
+The scene's single Weapon step has no `SceneTarget`; the gun is attached to FP. The TP reload Action therefore has
+agent UB/LB motion but no gun/magazine/sight motion. Finding F-39; roadmap R-29 (per-perspective gun armatures).

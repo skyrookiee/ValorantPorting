@@ -296,6 +296,7 @@ object/Action counts and errors, which the app reads and displays.
 | F-32 | Medium | Update checksum verification is conditional on the release providing a digest. |
 | F-33 | Medium | Temp message files are not cleaned after import. |
 | F-34 | Low | Export manifests describe output but are not validated against files on disk. |
+| F-39 | High | A single gun armature cannot serve FP and TP; the TP reload action lacks gun/magazine/sight motion. |
 
 ## 10. Acceptance for the reliability workstream
 

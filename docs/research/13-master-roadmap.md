@@ -9,7 +9,7 @@ Task IDs are stable and intended for later implementation agents.
 
 | Priority | Tasks |
 |---|---|
-| P0 | R-01 metadata index; R-02 animation index UI; R-03 resolver authority; R-04 tab inspectors; R-05 gun idle; R-06 Blender CI; R-07 ImageSharp; R-19 ability catalog; R-20 ability/melee animation scope; R-26 Blender delivery status |
+| P0 | R-01 metadata index; R-02 animation index UI; R-03 resolver authority; R-04 tab inspectors; R-05 gun idle; R-06 Blender CI; R-07 ImageSharp; R-19 ability catalog; R-20 ability/melee animation scope; R-26 Blender delivery status; R-29 per-perspective gun |
 | P1 | R-08 bulk animations/Action library; R-09 attachments/chroma/level; R-10 map inspector; R-11 map animations; R-12 VFX/effect-only; R-13 material/texture inspector; R-14 audio relationships; R-21 melee family; R-22 attachment browser; R-23 pak-native metadata; R-24 per-level overrides; R-25 buddy/flex sets |
 | P2 | R-15 per-segment montage; R-16 cache/versioning hardening; R-17 full regression/benchmarks; R-18 Unreal readiness; R-27 map baked lighting; R-28 source fallback |
 
@@ -387,3 +387,16 @@ Task IDs are stable and intended for later implementation agents.
 - **Tests:** no-network start; full export audit; Ascent reload.
 - **Acceptance:** prior counts reproduced or differences explained.
 - **Priority:** P2.
+
+### R-29 — Per-perspective gun armatures for synchronized scenes
+
+- **Problem:** a fresh FP+TP scene uses one gun armature attached to FP; the TP reload action has no gun/magazine/sight motion (F-39).
+- **Findings:** F-39.
+- **Solution:** emit one gun armature per perspective (sharing mesh/material/skeleton data), or attach the gun to the active perspective; include the gun target in the scene step/manifest.
+- **Affected:** `MainViewModel.Scene`, scene JSON, Blender add-on attachment, `test_animset_scene.py`.
+- **Benefit:** complete TP and FP synchronized sets.
+- **Complexity:** M.
+- **Dependencies:** R-26, R-08.
+- **Tests:** FP+TP Equip/Fire/Reload; both perspectives have gun tracks; save/reopen; no “no gun attached” warning.
+- **Acceptance:** TP reload moves gun/magazine/sight; 8+ Actions persist.
+- **Priority:** P0.

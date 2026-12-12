@@ -21,7 +21,7 @@ Validated behavior:
 | Event markers | 2 audio + 2 section markers (`VP_EVENT_MARKERS_OK 4`) |
 | Sockets | `SOCKET_CS_WeaponPoint` follows `R_WeaponPoint` |
 | FP scene reuse | 5 armatures reused (`VP_SCENE_REUSE_OK 5`) |
-| Multi-action scene | 4 animation steps → **5 Actions on 5 armatures**, all persisted (`VP_ANIMSET_OK 5`) |
+| Multi-action scene | fresh 6-step FP+TP scene → **8 Actions on 5 armatures**, all persisted (`VP_ANIMSET_OK 8`) |
 | Gun contact before animation | ~1.09–1.13 m from the hand |
 | Gun contact after idle/reload | ~0.03–0.20 m |
 
@@ -35,6 +35,49 @@ The add-on:
 - does not create NLA strips or mark Actions as assets.
 
 This is a solid foundation. The missing layer is a project-level organization and switching model.
+
+### Fresh latest-HEAD run (multi-action scene)
+
+A fresh `animset Wushu AK Hellfire 4` + headless Blender 5.2.2 run produced:
+
+```text
+VP_ANIMSET_STEPS 6
+VP_ANIMSET_ARMATURES 5
+  FP_Wushu_S0_Skelmesh_LOD0.ao
+  TP_Wushu_S0_Skelmesh_LOD0.ao
+  GN_AK_S0_Skelmesh_LOD0.ao
+  GN_AK_Magazine_S0_Staticmesh_LOD0.ao
+  GN_RedDot_S0_Skelmesh_LOD0.ao
+VP_ANIMSET_ACTIONS_BEFORE 8
+VP_ANIMSET_ACTIONS_AFTER 8
+VP_ANIMSET_OK 8
+```
+
+All 8 Actions persisted after save/reopen (8 fake users). The Actions are:
+
+- `EquipFast agent:TP (upper + lower)`
+- `Equip agent:TP (upper + lower)`
+- `FP_Core_AK_S0_Equip`
+- `FP_Core_AK_S0_EquipFast`
+- `FP_Core_AK_S0_Reload`
+- `GN_Core_AK_S0_Equip`
+- `GN_Core_AK_S0_Reload`
+- `Reload agent:TP (upper + lower)`
+
+**Fresh warning:** the add-on logged
+
+```text
+Reload agent:TP: no gun is attached to TP_Wushu_S0_Skelmesh_LOD0.ao;
+its gun animation was not applied.
+```
+
+The scene has one `Weapon` step with no `SceneTarget`; the gun is attached to the FP agent. The TP reload Action
+therefore contains the agent's UB/LB motion but not the gun/magazine/sight motion. This is a real scene-assembly gap,
+not a test selector issue.
+
+**Implication:** a synchronized FP+TP scene needs **two gun armatures** (FP and TP) sharing mesh/material data, or a
+scene policy that attaches the gun to the active perspective. One animated gun object cannot serve both perspectives
+simultaneously. This is the strongest argument for the shared-data/per-perspective-object model in section 4.
 
 ## 2. Blender data model relevant to the design
 
@@ -250,7 +293,7 @@ They do not cover native Scene isolation, NLA, 50+ Actions, incremental import o
 | Evidence | Artifact |
 |---|---|
 | Action persistence | `tests/blender/test_action_persistence.py` |
-| Multi-action scene | `tests/blender/test_animset_scene.py`, `VP_ANIMSET_OK 5` |
+| Multi-action scene | `tests/blender/test_animset_scene.py`, fresh `VP_ANIMSET_OK 8` |
 | Scene reuse | `tests/blender/test_scene_reuse.py`, `VP_SCENE_REUSE_OK 5` |
 | LODs/sockets/markers | `tests/blender/test_lods.py`, `test_sockets.py`, `test_event_markers.py` |
 | Add-on Action code | `ValorantPortingBlender/__init__.py:1685-2355` |

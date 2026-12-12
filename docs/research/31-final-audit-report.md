@@ -118,7 +118,9 @@ state maps + montage/skeleton evidence + labeled name fallback.
 
 ### Q9 — Can multiple synchronized sets go into one Blender file?
 
-Yes, at the Action level: a 4-step scene produced **5 Actions on 5 armatures**, all persisted after save/reopen.
+Yes, at the Action level: a fresh 6-step scene produced **8 Actions on 5 armatures**, all persisted after
+save/reopen (`VP_ANIMSET_OK 8`). One caveat: the single gun armature was attached to FP, so the TP reload Action
+had no gun/magazine/sight motion (F-39). The Action library works; per-perspective gun state is still needed.
 What is missing is the UI and a set manifest that switches agent/gun/magazine/attachment/camera Actions together.
 
 ### Q10 — Can Blender reuse models/materials/textures/skeletons/animations?
@@ -190,15 +192,15 @@ choices out of the source contract. Do not build a multi-destination framework n
 | Per-level inspector | High | 1,599 effect overrides etc. counted |
 | Buddy/flex animation sets | High | 238 buddy refs / 39 flex slots |
 | Map inspector | High | 28/915/853 counted |
-| Action library | High | 5 Actions persisted |
+| Action library | High | 8 Actions persisted |
 | Native Scene isolation | Medium | Not tested |
 | 1:1 material/shader parity | Low | Cooked graph unavailable |
 | Native baked lighting | Medium/low | Data present, no decoder/validation |
 
 ### Q20 — What should be first?
 
-P0: ability catalog (R-19), ability/melee filter scope (R-20), delivery status (R-26), resolver authority (R-03),
-tab inspectors (R-04), Blender CI (R-06). Then melee/attachments/pak metadata (R-21–R-25), maps/VFX/materials
+P0: ability catalog (R-19), ability/melee filter scope (R-20), delivery status (R-26), per-perspective gun (R-29),
+resolver authority (R-03), tab inspectors (R-04), Blender CI (R-06). Then melee/attachments/pak metadata (R-21–R-25), maps/VFX/materials
 (R-10–R-14/R-27), and regression/benchmarks (R-17/R-28).
 
 ## 4. Exact coverage matrix
@@ -259,9 +261,10 @@ Not yet proven: exact one-shot montage pairing without a source reference, nativ
 
 | Requirement | Status |
 |---|---|
-| Multiple reusable Actions | Proven (5 persisted) |
+| Multiple reusable Actions | Proven (8 persisted) |
 | LODs/markers/sockets | Proven (3/4/1) |
 | Shared armature reuse | Proven (5 reused) |
+| Per-perspective gun state | Not implemented (F-39) |
 | One-click synchronized set switching | Not implemented |
 | Native Scene isolation | Not tested |
 | NLA/asset-browser library | Not implemented |
@@ -307,7 +310,7 @@ Do not rewrite the working manifest/PSK/material pipeline. Add services around i
 
 | Priority | Tasks |
 |---|---|
-| P0 | R-19 ability catalog; R-20 ability/melee animation scope; R-26 delivery status; R-03 resolver authority; R-04 inspectors; R-06 Blender CI; R-07 ImageSharp |
+| P0 | R-19 ability catalog; R-20 ability/melee animation scope; R-26 delivery status; R-29 per-perspective gun; R-03 resolver authority; R-04 inspectors; R-06 Blender CI; R-07 ImageSharp |
 | P1 | R-21 melee family; R-22 attachment browser; R-23 pak-native metadata; R-24 per-level overrides; R-25 buddy/flex sets; R-08 bulk Action library |
 | P2 | R-10 map inspector; R-11 map animations; R-12 VFX/effect-only; R-13 material/texture inspector; R-14 audio relationships; R-27 baked lighting; R-17/R-28 regression |
 
