@@ -77,6 +77,28 @@ Source inventory:
 - Manifest `Sounds` preserves name/path/time/loop/voice/attenuation/duration/infinite.
 - Unreal path creates SoundAttenuation assets; native SoundCue/MetaSound graphs are not rebuilt.
 
+### AK reload timing (measured)
+
+`FP_Core_AK_S0_Reload_Montage` has **8 sound cues** (2.933 s montage):
+
+| Time (s) | Event |
+|---:|---|
+| 0.033 | `Play_Wp_AK47_Reload_Mvt_A_FP` |
+| 0.353 | `Play_Wp_AK47_MagOut_FP` |
+| 1.178 | `Play_Wp_AK47_MagIn_Start_FP` |
+| 1.335 | `Play_Wp_AK47_MagIn_End_FP` |
+| 1.673 | `Play_Wp_AK47_Chg_Hndl_Grab_FP` |
+| 1.755 | `Play_Wp_AK47_Chg_Hndl_Back_FP` |
+| 2.023 | `Play_Wp_AK47_Chg_Hndl_Fwd_FP` |
+| 2.487 | `Play_Wp_AK47_Grab_FP` |
+
+Each event resolves to 1–3 variants. The research probe could not produce WAVs because it references the app DLL
+from a separate assembly and the embedded `vgmstream.zip` resource lives in the app assembly; this is a probe
+limitation, not an app bug. The app's own `GameSounds.Wav` path should be used for a conversion test.
+
+The cues are precise animation-timing evidence: the UI can show the reload’s magazine-out, magazine-in, charging
+handle and grab sounds at these times, and an export can place them on the Blender timeline.
+
 Gaps:
 
 - No complete event → animation/ability/weapon relationship view.
