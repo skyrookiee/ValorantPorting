@@ -132,9 +132,10 @@ The second pass measured the families behind the tabs rather than only the catal
   animations. `Melee_Nexus` exposes **29** explicit slots with 0 missing. `WeaponFamilies` and `weaponaudit` skip
   melee because the path has no `Guns` segment; the melee animation filter accepts only `EQ_`/`GN_` while the
   folders contain 2,068 `FP_Core_Melee_*` files.
-- **Skin CDOs are richer than the UI:** 1,443 skins load in **5.31 s** with 0 errors, exposing 2,754 levels and
-  3,000 chromas, plus per-level weapon/magazine/bullet/shell/buddy-mount/effect overrides, wallpaper, streamed video
-  and UUID. Several of those properties are not read by the exporter.
+- **Skin CDOs are richer than the UI:** 1,443 skins load in **5.31 s** with 0 errors, exposing 2,754 level-array
+  entries and 3,000 chroma-array entries (array lengths; null holes exist on a few skins), plus per-level
+  weapon/magazine/bullet/shell/buddy-mount/effect overrides, wallpaper, streamed video and UUID. Several of those
+  properties are not read by the exporter.
 - **Finishers/buddies/flexes:** 61 finisher folders (7,562 packages, 718 particles, 284 animations); 929 buddies
   (13,147 packages, 40 animations); 24 flexes (1,270 packages, 302 animations, explicit `CharacterAnims*` maps).
 - **Pak-native UI metadata exists:** agent/skin/chroma/ability/map `UIData` contains display names, descriptions,

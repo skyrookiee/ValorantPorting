@@ -221,9 +221,9 @@ attachment.
 | Melee `AnimBlueprintGeneratedClass` | 81 |
 | Melee `Skeleton` | 70 |
 
-The 180 melee skins are **12.5% of all weapon skins** (180 / 1,443), **10.9% of all skin levels** (299 / 2,754)
-and **14.7% of all chromas** (442 / 3,000). They are part of `WeaponSkins`, but `WeaponFamilies` skips them because
-the path has no `Guns` segment. Consequently:
+The 180 melee skins are **12.5% of all weapon skins** (180 / 1,443), **10.9% of all level-array entries**
+(299 / 2,754) and **14.7% of all chroma-array entries** (442 / 3,000). They are part of `WeaponSkins`, but
+`WeaponFamilies` skips them because the path has no `Guns` segment. Consequently:
 
 - `tabaudit` reports 20 families and 1,443 skins, but the families only account for 1,263 skins.
 - `weaponaudit` measures 561 explicit slots across 20 gun families and **omits all melee slots**.
@@ -421,7 +421,7 @@ Legend: **Y** = present/measured, **P** = partial, **N** = not exposed, **?** = 
 | Ability VFX | 678 | Y | N | N | N | N | ? |
 | Ability DataTables | 174 | Y | N | N | N | N | ? |
 | Skins | 1,443 | Y | Y | Y | Y | Y | 7,186 exports (prior) |
-| Skin levels/chromas (CDO) | 2,754 / 3,000 | Y | Y | Y (selectors) | Y | Y | 0 CDO errors |
+| Skin levels/chromas (CDO array entries) | 2,754 / 3,000 | Y | Y | Y (selectors) | Y | Y | 0 CDO errors; null holes possible |
 | Melee skins | 180 | Y | P (not in families) | P (tiles) | P | P | No dedicated audit |
 | Melee explicit slots | 29 per representative skin | Y | P (Nexus only) | N | P | P | 0 missing for Nexus |
 | Attachments | 15 data assets / 11,929 packages | Y | P | N | Y (applied) | Y | No dedicated audit |

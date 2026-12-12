@@ -13,8 +13,8 @@ Documentation-only. No source code was changed.
 |---|---:|
 | Normalized skins | **1,443** |
 | Skin CDO load errors | **0** |
-| Levels (CDO) | **2,754** |
-| Chromas (CDO) | **3,000** |
+| Levels (CDO array length) | **2,754** |
+| Chromas (CDO array length) | **3,000** |
 | Registry levels (normalized) | 2,746 |
 | Registry chromas (normalized) | 2,997 |
 | Load time for all 1,443 CDOs | **5.31 s** |
@@ -22,6 +22,11 @@ Documentation-only. No source code was changed.
 The small +8 level / +3 chroma difference between the registry and the CDOs is a provenance discrepancy worth
 keeping: the CDO arrays are the asset's own truth, while the registry is an index that can lag or double-count. A
 catalog should read the CDO array when an asset is opened and use the registry for discovery, not assume both agree.
+
+> **Null-hole caveat:** the 2,754/3,000 figures are array lengths, not guaranteed non-null entries. The exporter
+> already handles null level holes on some skins (Carbine Lore, Raygun, SOL; see `ExportHelpers.cs:490-493`). A
+> definitive count should filter nulls; the registry's 2,746/2,997 may be that filtered count. Do not use 2,754/3,000
+> as a “number of exportable variants” without a null-filtered recount.
 
 ### Level/chroma distribution
 
