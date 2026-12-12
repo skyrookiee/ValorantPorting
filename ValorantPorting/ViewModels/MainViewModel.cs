@@ -1373,31 +1373,47 @@ public partial class MainViewModel : ObservableObject
         mapsLoaded = true;
         ValorantNames.WaitUntilLoaded(TimeSpan.FromSeconds(10));
 
-        var files = AppVM.CUE4ParseVM.Provider.Files;
-        var external = ValorantNames.Maps
+        var provider = AppVM.CUE4ParseVM.Provider;
+        var registry = AppVM.CUE4ParseVM.AssetDataBuffers;
+        var files = provider.Files;
+        var catalog = MapCatalog.Build(provider, AssetCatalog.MapAssets(registry));
+        var externalByUrl = ValorantNames.Maps
             .Where(m => files.ContainsKey("ShooterGame/Content/" + m.MapUrl["/Game/".Length..] + ".umap"))
-            .GroupBy(m => m.MapUrl).Select(g => g.First())
-            .Select(m => new MapItem(m.Name, m.MapUrl, m.Description))
-            .ToList();
+            .GroupBy(m => m.MapUrl, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
-        // The name list comes from valorant-api.com and can lag a game patch (or be unavailable offline). The pak's
-        // MapDataAsset entries are the source-side fallback: "<folder>/<Name>_PrimaryAsset" names the world at
-        // "<folder>/<Name>". Only keep worlds that actually have a .umap, so sub-level/test data does not leak in.
-        var known = new HashSet<string>(external.Select(m => m.MapUrl), StringComparer.OrdinalIgnoreCase);
-        var fallback = AssetCatalog.MapWorlds(AppVM.CUE4ParseVM.AssetDataBuffers)
-            .Where(world => !known.Contains(world) &&
-                            files.ContainsKey("ShooterGame/Content/" + world["/Game/".Length..] + ".umap"))
-            .Select(world => new MapItem(world[(world.LastIndexOf('/') + 1)..], world, "Other mode"))
-            .ToList();
+        var items = new List<MapItem>();
+        var catalogUrls = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var map in catalog)
+        {
+            if (map.MapUrl.Length == 0) continue;
+            catalogUrls.Add(map.MapUrl);
+            externalByUrl.TryGetValue(map.MapUrl, out var external);
+            var name = map.Name.Length > 0 ? map.Name : external?.Name ?? map.MapUrl[(map.MapUrl.LastIndexOf('/') + 1)..];
+            var description = map.Description.Length > 0 ? map.Description :
+                external?.Description ?? (map.Narrative.Length > 0 ? map.Narrative : "Other mode");
+            var extraParts = new List<string>();
+            if (map.Coordinates.Length > 0) extraParts.Add(map.Coordinates);
+            if (map.ModeTags.Count > 0) extraParts.Add(string.Join(", ", map.ModeTags));
+            extraParts.Add($"{map.Sublevels} sublevels");
+            items.Add(new MapItem(name, map.MapUrl, description, string.Join("  ·  ", extraParts)));
+        }
 
-        var items = external.Concat(fallback)
-            .GroupBy(m => m.MapUrl, StringComparer.OrdinalIgnoreCase).Select(g => g.First())
-            .OrderBy(m => m.Details.StartsWith("Other") ? 1 : 0)
+        // A map that exists in the external list but not in the pak registry (new patch) is still shown; the pak
+        // worlds remain the source of truth, so an item without a .umap is never added.
+        foreach (var external in externalByUrl.Values)
+        {
+            if (catalogUrls.Contains(external.MapUrl)) continue;
+            items.Add(new MapItem(external.Name, external.MapUrl, external.Description));
+        }
+
+        items = items.OrderBy(m => m.Details.StartsWith("Other") ? 1 : 0)
             .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         Maps = new ObservableCollection<MapItem>(items);
-        AppLog.Information($"Map list loaded: {items.Count} maps ({fallback.Count} from pak MapDataAsset fallback).");
+        AppLog.Information($"Map list loaded: {items.Count} maps " +
+                           $"({catalog.Count} from pak MapDataAsset/{catalog.Sum(map => map.Sublevels)} sublevels).");
     }
 
     // Lists the finishers that have models (the ones made only of particles, like Ruination's, come with effects later)

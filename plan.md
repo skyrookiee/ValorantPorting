@@ -218,8 +218,8 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-25 / CAT-06 | done | 1 |
 | CAT-07 / R-12 | done | 1 |
 | R-23 / CAT-09 | todo | 1 |
-| R-09 | todo | 1 |
-| CAT-08 | todo | 1 |
+| R-09 | done | 1 |
+| CAT-08 | done | 1 |
 | R-03 / REL-01 | active | 2 |
 | R-20 / REL-02 | done | 2 |
 | REL-03 | todo | 2 |
@@ -456,12 +456,20 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
 - **Goal:** first-class level/chroma views; variant-specific models/FX/videos; attachments.
 - **Evidence:** docs 23, 24; F-04/F-26.
 - **Acceptance:** 2,746/2,997 reachable; every variant export records its identity.
+- **Evidence 2026-12-12:** `weaponoverridecensus` reaches **2,746 levels / 2,997 chromas** across 1,443 skins; the
+  level selector and StyleSelector expose each variant, `WeaponOverrides` shows variant video/viewer FX and
+  attachment overrides, and `ExportManifest.SelectedWeaponLevel/SelectedWeaponChroma` records the choice for every
+  export (`weaponmanifest` verified). R-09 done.
 
 #### CAT-08 — Map catalog
 
 - **Goal:** 28 map assets, 915 sublevels, 853 BuiltData, 585 ubulk; UIData names/coords/minimap; mode tags.
 - **Evidence:** docs 17, 21, 33, 34; F-29.
 - **Acceptance:** 28 rows; base/duplicate labels; Ascent 43/40/25.
+- **Evidence 2026-12-12:** new `MapCatalog` reads MapDataAsset → UIData. `mapcatalog` reports **28 rows / 27 named
+  / 13 described / 15 with coordinates / 24 with mode tags / 28 UUIDs / 915 sublevels / 853 BuiltData / 585 ubulk
+  / Ascent 43/40/25** — exact doc-30 counts. The Maps tab now builds rows from the pak catalog (UIData-first) and
+  only adds external names as optional localization/fallback, so offline start still lists all 28. `selftest` **42/42**.
 
 **Gate 1:** all exact counts load and are visible; no silent omissions.
 

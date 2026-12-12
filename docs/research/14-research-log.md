@@ -693,3 +693,19 @@ FINISHERCATALOG folders=61 modelRows=34 effectOnly=27 modelInstances=65 chromas=
 ```
 
 This matches doc 30 exactly. `selftest` **40/40**.
+
+## Phase 1 — Map catalog and variant reachability (CAT-08/R-09)
+
+Added `ValorantPorting/Export/MapCatalog.cs` (MapDataAsset → UIData → map world folder):
+
+```text
+MAPCATALOG assets=28 rows=28 named=27 described=13 coords=15 modeTags=24 uuids=28
+           sublevels=915 builtData=853 ubulk=585 ascent=43/40/25
+```
+
+Matches doc 30 exactly. `LoadMaps` now builds the list from the pak catalog and uses the external API names only as
+optional localization/fallback; offline start still lists all 28 maps. Descriptions/coordinates/tags/sublevel counts
+are shown in the row Details.
+
+`weaponoverridecensus` reaches 2,746 levels / 2,997 chromas, and `weaponmanifest` records the selected level/chroma.
+`selftest` **42/42**.

@@ -7,14 +7,15 @@ namespace ValorantPorting.Views.Controls;
 // One map in the Maps tab, e.g. Ascent -> /Game/Maps/Ascent/Ascent.
 public partial class MapItem : ObservableObject, ILibraryItem
 {
-    public MapItem(string name, string mapUrl, string? description)
+    public MapItem(string name, string mapUrl, string? description, string? extra = null)
     {
         Name = name;
         MapUrl = mapUrl;
         var assetName = mapUrl[(mapUrl.LastIndexOf('/') + 1)..];
         ObjectPath = $"{mapUrl}.{assetName}";
         Codename = assetName;
-        Details = $"{(string.IsNullOrEmpty(description) ? "Other mode" : description)}  ·  {mapUrl}";
+        var mode = string.IsNullOrEmpty(description) ? "Other mode" : description;
+        Details = $"{mode}{(string.IsNullOrEmpty(extra) ? "" : "  ·  " + extra)}  ·  {mapUrl}";
         IsFavorite = UserLibrary.IsFavorite(LibraryId);
     }
 

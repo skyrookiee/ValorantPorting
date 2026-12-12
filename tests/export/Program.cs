@@ -2996,6 +2996,27 @@ internal static class Program
             return list.Count > 0 ? 0 : 1;
         }
 
+        if (args.Contains("mapcatalog"))
+        {
+            var mapAssets = AssetCatalog.MapAssets(vm.AssetDataBuffers);
+            var maps = MapCatalog.Build(vm.Provider, mapAssets);
+            var ascent = maps.FirstOrDefault(map => map.MapUrl.EndsWith("/Ascent/Ascent", StringComparison.OrdinalIgnoreCase));
+            Console.WriteLine($"MAPCATALOG assets={mapAssets.Count} rows={maps.Count} " +
+                              $"named={maps.Count(map => map.Name.Length > 0)} " +
+                              $"described={maps.Count(map => map.Description.Length > 0 || map.Narrative.Length > 0)} " +
+                              $"coords={maps.Count(map => map.Coordinates.Length > 0)} " +
+                              $"modeTags={maps.Count(map => map.ModeTags.Count > 0)} " +
+                              $"uuids={maps.Count(map => map.Uuid.Length > 0)} " +
+                              $"sublevels={maps.Sum(map => map.Sublevels)} " +
+                              $"builtData={maps.Sum(map => map.BuiltData)} " +
+                              $"ubulk={maps.Sum(map => map.Ubulk)} " +
+                              $"ascent={(ascent == null ? "none" : $"{ascent.Sublevels}/{ascent.BuiltData}/{ascent.Ubulk}")}");
+            foreach (var map in maps)
+                Console.WriteLine($"MAP {map.Name}|{map.MapUrl}|sublevels={map.Sublevels}|built={map.BuiltData}|ubulk={map.Ubulk}|" +
+                                  $"coords={map.Coordinates}|tags={string.Join(",", map.ModeTags)}|uuid={map.Uuid}");
+            return maps.Count > 0 ? 0 : 1;
+        }
+
         if (args.Contains("metaindex"))
         {
             var indexPath = Path.Combine(outDir, "metadata-index.json");
@@ -3532,6 +3553,16 @@ internal static class Program
                 FolderAnimations = 18,
                 InspectFx = "/Game/FXC.FXC",
             }).Contains("maps 1 (2 slots)", StringComparison.Ordinal));
+        var mapText = MapCatalog.Describe(new MapCatalog.MapEntry
+        {
+            Description = "A/B Sites",
+            Coordinates = "45N",
+            Sublevels = 43,
+            BuiltData = 40,
+            Ubulk = 25,
+        });
+        Check("map describe sublevels", mapText.Contains("43 sublevels", StringComparison.Ordinal));
+        Check("map describe built data", mapText.Contains("40 BuiltData", StringComparison.Ordinal));
         Check("attachment display name",
             AttachmentCatalog.DisplayName(
                 "/Game/Equippables/Guns/Rifles/AK/Attachments/Reflex/RedDot/Attachment_AK_ReflexPrimaryAsset.Attachment_AK_ReflexPrimaryAsset_C") ==
