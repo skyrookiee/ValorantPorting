@@ -3143,6 +3143,27 @@ internal static class Program
             return missing.Count == 0 && unresolvedNames.Count == 0 ? 0 : 1;
         }
 
+        if (args.Contains("oneshotaudit"))
+        {
+            var items = AnimationCatalog.Build(vm.Provider, vm.AssetDataBuffers);
+            var names = items.Select(item => item.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            int arm = 0, exact = 0, bsae = 0, unknown = 0;
+            foreach (var item in items.Where(item =>
+                         (item.Name.StartsWith("FP_", StringComparison.OrdinalIgnoreCase) ||
+                          item.Name.StartsWith("TP_", StringComparison.OrdinalIgnoreCase)) &&
+                         AnimationPairs.IsOneShot(item.Name)))
+            {
+                arm++;
+                var gun = AnimationPairs.ResolveGunClip(item.Name, names);
+                if (gun == null) unknown++;
+                else if (string.Equals(AnimationPairs.GunClipName(item.Name), gun, StringComparison.OrdinalIgnoreCase)) exact++;
+                else bsae++;
+            }
+            Console.WriteLine($"ONESHOTAUDIT armOneShots={arm} exact={exact} baseS0={bsae} unresolved={unknown} " +
+                              $"classified={exact + bsae + unknown}");
+            return 0;
+        }
+
         if (args.Contains("metaindex"))
         {
             var indexPath = Path.Combine(outDir, "metadata-index.json");
@@ -3700,6 +3721,11 @@ internal static class Program
         Check("gun pair exact", AnimationPairs.ResolveGunClip("FP_Core_AK_S0_Reload", pairNames) == "GN_Core_AK_S0_Reload");
         Check("gun pair base S0",
             AnimationPairs.ResolveGunClip("FP_Core_AK_Afterglow_Reload_Montage", pairNames) == "GN_Core_AK_S0_Reload");
+        Check("one-shot detection", AnimationPairs.IsOneShot("FP_Core_AK_S0_Reload"));
+        var oneShotItem = new AnimationItem("ShooterGame/Content/Test/Anims/FP_Core_AK_S0_Reload", "FP_Core_AK_S0_Reload");
+        AnimationPairs.LabelPairs(new List<AnimationItem> { oneShotItem });
+        Check("one-shot unresolved labeled",
+            oneShotItem.Details.Contains("gun pair: none (name)", StringComparison.Ordinal));
         Check("attachment display name",
             AttachmentCatalog.DisplayName(
                 "/Game/Equippables/Guns/Rifles/AK/Attachments/Reflex/RedDot/Attachment_AK_ReflexPrimaryAsset.Attachment_AK_ReflexPrimaryAsset_C") ==

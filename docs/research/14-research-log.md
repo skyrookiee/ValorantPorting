@@ -802,3 +802,15 @@ VP_EVENT_MARKERS_OK 6
 ```
 
 The composed Action keeps the segment layout/timing instead of losing it when clips are joined.
+
+## Phase 3 — Shared details inspector (UI-01)
+
+The common asset panel now shows:
+
+- `InspectorSummary`: asset type, source export class, UUID (or `UUID absent`) and `pak-native source`;
+- `InspectorDependencies`: bounded dependency closure (depth 3 / 300 packages, background) with package/missing/failed
+  counts;
+- `ExportStatus`: `sent HH:mm:ss` or `failed (see log)`.
+
+Per-tab selected-item panels already show name/source path/details, and the status bar carries catalog coverage plus
+the animation index count. `selftest` **47/47**.

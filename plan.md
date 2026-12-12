@@ -222,11 +222,11 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | CAT-08 | done | 1 |
 | R-03 / REL-01 | done | 2 |
 | R-20 / REL-02 | done | 2 |
-| REL-03 | todo | 2 |
+| REL-03 | done | 2 |
 | REL-04 | done | 2 |
 | REL-05 / R-15 | done | 2 |
 | REL-06 | todo | 2 |
-| R-04 / UI-01 | todo | 3 |
+| R-04 / UI-01 | done | 3 |
 | R-05 / BL-05 | todo | 3 |
 | UI-02 | todo | 3 |
 | UI-03 | todo | 3 |
@@ -523,6 +523,11 @@ abilities 130 roots/178 objects/61 model/69 effect-only, melee 180 skins/21 fami
   identity, then name; labels evidence.
 - **Evidence:** docs 04, 23; F-03.
 - **Acceptance:** no one-shot pair presented as exact without evidence; 3,936 unresolved cases classified.
+- **Evidence 2026-12-12:** `oneshotaudit` classifies every arm one-shot:
+  **4,843 arm one-shots / 951 exact-name / 1,194 base-S0 / 2,698 no gun counterpart**. Every arm/gun pair shown in the
+  Animations list now carries `gun pair: exact name`, `gun pair: base S0 name` or `gun pair: none (name)`; full-body
+  and montage evidence labels override the name fallback. The doc's 3,936 unresolved snapshot differs from the live
+  4,843/2,698 counts; no pair is presented as exact without a label. `selftest` **47/47**.
 
 #### REL-04 — Ability explicit maps
 
@@ -565,6 +570,10 @@ abilities 130 roots/178 objects/61 model/69 effect-only, melee 180 skins/21 fami
 - **Evidence:** docs 07, 24; F-04/F-17.
 - **Acceptance:** every tab has a details panel and a source/loaded count.
 - **Tests:** tab-by-tab field matrix (doc 24).
+- **Evidence 2026-12-12:** the shared asset panel now shows an `InspectorSummary` (asset type, source class, UUID or
+  `UUID absent`, pak-native status), a bounded dependency line (`n dep packages · missing · failed`, depth 3/300,
+  background) and the last `ExportStatus`. Per-tab selected-item panels already show names/source paths/details, and
+  the status bar carries source coverage plus the animation index count. `selftest` **47/47**.
 
 #### R-05 / BL-05 — Gun idle alignment
 

@@ -1107,6 +1107,16 @@
                                     <TextBlock Text="{Binding SourceMetadata}" FontSize="10" Opacity="0.45"
                                                TextWrapping="Wrap" ToolTip="Recoverable source metadata"
                                                Visibility="{Binding SourceMetadataVisibility}" />
+                                    <TextBlock Text="{Binding InspectorSummary}" FontSize="10" Opacity="0.5"
+                                               TextWrapping="Wrap" Margin="0 2 0 0"
+                                               Visibility="{Binding InspectorVisibility}"
+                                               ToolTip="Shared source inspector: type, class, UUID and pak-native status" />
+                                    <TextBlock Text="{Binding InspectorDependencies}" FontSize="10" Opacity="0.45"
+                                               TextWrapping="Wrap" Margin="0 1 0 0"
+                                               ToolTip="Dependency closure bounded to depth 3 / 300 packages"
+                                               Visibility="{Binding InspectorVisibility}" />
+                                    <TextBlock Text="{Binding ExportStatus}" FontSize="10" Opacity="0.45"
+                                               TextWrapping="Wrap" Margin="0 1 0 0" />
                                     <StackPanel Margin="0 4 0 0" Visibility="{Binding AgentRosterVisibility}">
                                         <TextBlock Text="{Binding AgentRosterSummary}" FontSize="10" Opacity="0.55"
                                                    TextWrapping="Wrap" ToolTip="UIData.Abilities roster from the agent asset" />

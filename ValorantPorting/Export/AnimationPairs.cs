@@ -89,13 +89,23 @@ public static class AnimationPairs
         foreach (var item in items)
         {
             if (item.PairingEvidence.Length > 0) continue;
-            if (ResolveGunClip(item.Name, names) is not { } gun) continue;
+            if (ResolveGunClip(item.Name, names) is not { } gun)
+            {
+                if (IsOneShot(item.Name)) item.SetPairingEvidence("gun pair: none (name)");
+                continue;
+            }
             var exact = GunClipName(item.Name);
             item.SetPairingEvidence(string.Equals(exact, gun, StringComparison.OrdinalIgnoreCase)
                 ? "gun pair: exact name"
                 : "gun pair: base S0 name");
         }
     }
+
+    // A one-shot action clip (Fire/Reload/Equip/Inspect): the class that can have an arm + gun pair.
+    public static bool IsOneShot(string name) =>
+        OneShotActions.Any(action => name.Contains("_" + action, StringComparison.OrdinalIgnoreCase));
+
+    private static readonly string[] OneShotActions = ["Fire", "Reload", "Equip", "Inspect"];
 
     private static readonly HashSet<string> WeaponFamilies = new(StringComparer.OrdinalIgnoreCase)
     {

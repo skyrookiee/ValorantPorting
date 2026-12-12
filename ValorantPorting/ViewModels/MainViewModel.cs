@@ -70,6 +70,20 @@ public partial class MainViewModel : ObservableObject
     public Visibility CollectibleSummaryVisibility =>
         string.IsNullOrEmpty(CollectibleSummary) ? Visibility.Collapsed : Visibility.Visible;
     private ExportData.CollectibleInfo? collectibleInfo;
+
+    // UI-01 shared inspector: class, UUID, dependency closure and last export result for the selected asset, shown in
+    // the common asset panel and updated without blocking selection.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InspectorVisibility))]
+    private string inspectorSummary = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InspectorVisibility))]
+    private string inspectorDependencies = "";
+    public Visibility InspectorVisibility =>
+        string.IsNullOrEmpty(InspectorSummary) && string.IsNullOrEmpty(InspectorDependencies)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    [ObservableProperty] private string exportStatus = "";
     private string selectedWeaponChroma = "";
     public string SelectedWeaponChroma
     {
@@ -109,6 +123,8 @@ public partial class MainViewModel : ObservableObject
         selectedWeaponChroma = "";
         collectibleInfo = null;
         CollectibleSummary = "";
+        InspectorSummary = "";
+        InspectorDependencies = "";
         if (value is not AssetSelectorItem tile) return;
 
         static string? ShortAssetName(CUE4Parse.UE4.Objects.UObject.FSoftObjectPath path)
@@ -187,6 +203,43 @@ public partial class MainViewModel : ObservableObject
         catch (Exception)
         {
             SourceMetadata = "";
+        }
+        var mainAsset = tile.MainAsset;
+        var className = mainAsset?.ExportType ?? tile.Asset?.ExportType ?? "";
+        var uuid = UuidOf(mainAsset);
+        InspectorSummary = $"{CurrentAssetType}  ·  {(className.Length > 0 ? className : "unknown class")}" +
+                           (uuid.Length > 0 ? $"  ·  UUID {uuid}" : "  ·  UUID absent") +
+                           "  ·  pak-native source";
+        InspectorDependencies = "";
+        if (AppVM.CUE4ParseVM?.Provider is { } inspectorProvider && tile.PackagePath.Length > 0)
+        {
+            var packagePath = tile.PackagePath;
+            var assetType = CurrentAssetType;
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    var plan = AssetIndex.Plan(inspectorProvider,
+                        Path.Combine(App.DataFolder.FullName, "asset-index.json"), packagePath,
+                        3, 300, MapExport.LastGameUpdate());
+                    var text = plan.RootFound
+                        ? $"{plan.Packages.Count} dep packages  ·  {plan.Missing.Count} missing  ·  {plan.Failed} failed"
+                        : "dependency root not in asset index";
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        if (ReferenceEquals(currentAsset, tile) && CurrentAssetType == assetType)
+                            InspectorDependencies = text;
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        if (ReferenceEquals(currentAsset, tile))
+                            InspectorDependencies = "dependency scan failed: " + ex.Message;
+                    });
+                }
+            });
         }
         if (CurrentAssetType is not (EAssetType.Character or EAssetType.Weapon)) return;
         var provider = AppVM.CUE4ParseVM?.Provider;
@@ -345,6 +398,16 @@ public partial class MainViewModel : ObservableObject
     }
 
     partial void OnSelectedLevelChanged(int value) => RefreshWeaponOverrides();
+
+    private static string UuidOf(UObject? obj)
+    {
+        try
+        {
+            var value = obj?.Properties.FirstOrDefault(prop => prop.Name.Text == "Uuid")?.Tag?.GenericValue;
+            return (value?.ToString() ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+        }
+        catch (Exception) { return ""; }
+    }
 
     public EAssetType CurrentAssetType;
 
@@ -1105,6 +1168,7 @@ public partial class MainViewModel : ObservableObject
 
         if (data is null)
         {
+            ExportStatus = "failed (see log)";
             AppLog.Warning("Export failed after multiple retries.");
             return;
         }
@@ -1128,6 +1192,7 @@ public partial class MainViewModel : ObservableObject
         });
         RegisterSentAsset(filterKey);
         if (currentAsset is ILibraryItem sentItem) UserLibrary.AddRecent(sentItem.LibraryId);
+        ExportStatus = $"sent {DateTime.Now:HH:mm:ss}";
         loadTimez.Stop();
         AppLog.Information(
             $"Finished exporting {data.Name} to BLENDER in {Math.Round(loadTimez.Elapsed.TotalSeconds, 3)}s");
