@@ -2,7 +2,7 @@
 
 Date: 2026-12-12  
 Repository: `F:\ValorantPorting`  
-Research baseline: `77e8bac` (the follow-up commit adds the research tooling described below)  
+Research baseline: `8e32932`; 136 commits ahead of upstream, 139 files changed (+22,518/-368)  
 Upstream: `barboncino2901/ValorantPorting` at `40405bc` (`1.17.0`)  
 Primary destination: Blender 5.2.2 LTS  
 Source: local VALORANT installation, 70 pak/ucas files, 32.28 GB

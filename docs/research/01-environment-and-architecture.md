@@ -4,11 +4,12 @@
 
 | Item | Value |
 |---|---|
-| Working tree at research baseline | `77e8bac` plus the research tooling commit that follows |
+| Working tree at research baseline | `8e32932` |
 | Upstream | `barboncino2901/ValorantPorting` `40405bc` (`1.17.0`) |
 | Origin | `skyrvkh/ValorantPorting` |
-| Commits ahead of upstream | 127 before the research commit |
+| Commits ahead of upstream | 136 |
 | Upstream commits missing locally | 0 |
+| Files changed vs upstream | 139 (+22,518 / -368) |
 | Local app version | 1.17.1 |
 | Target framework | `net10.0-windows`, WPF |
 | CUE4Parse packages | `1.2.2.202612` (CUE4Parse, CUE4Parse-Conversion) |

@@ -1,0 +1,267 @@
+# Research log
+
+This is the working log for the deep audit. It records what was inspected, what was measured, what was
+contradicted, and what remains unverified. It is documentation-only.
+
+## Baseline
+
+- Local HEAD at documentation time: `8e32932`.
+- Upstream: `40405bc` (`1.17.0`), 0 upstream commits missing locally, 136 local commits ahead, 139 files changed,
+  +22,518/-368.
+- Blender 5.2.2 LTS, .NET SDK 10.0.301, Python 3.14.0.
+- Paks: 70 files / 32.28 GB.
+- Build: 0 errors, 590 unique warning lines, `CUE4Parse-Natives` cmake warning.
+- `selftest`: 11/11.
+- Only transitive ImageSharp 3.1.12 advisory remains.
+
+## Phase 0 — environment
+
+Commands and observations:
+
+```text
+git rev-parse --short HEAD                 -> 8e32932
+git rev-list --count upstream/master..HEAD -> 136
+git rev-list --count HEAD..upstream/master -> 0
+dotnet --version                           -> 10.0.301
+blender.exe --version                      -> 5.2.2 LTS
+```
+
+The local game install and paks were available; Blender was available; CMake was not.
+
+## Phase 1 — repository/architecture
+
+Inspected:
+
+- `MainViewModel` and partials, `AssetHandlerViewModel`, `AssetCatalog`, `AnimationCatalog`,
+  `AnimationMontages`, `AnimationPairs`, `AbilityResolver`, `ExportData`, `ExportHelpers`, `ExportManifest`,
+  `AssetIndex`, `AnimationIndex`, `AnimationRelationships`, `MapExport`, `UnrealMapExport`.
+- Blender add-on importer/attachment/action/material code.
+- Harness commands and Blender tests.
+- Upstream diff and dependency versions.
+
+Key result: the shared manifest/export contract is solid, but discovery and compatibility remain split across
+registry rules, path regexes, naming heuristics and IoStore import graphs.
+
+## Phase 2 — source inventory
+
+### Class scan
+
+`GoldExport.exe classscan 0`:
+
+```text
+packages=293283 scanned=293283 assets=368434 classes=74724 failed=0
+anim_outside_anim=126
+time=34.55s
+```
+
+The class count includes custom Blueprint-generated classes. Top classes: BlueprintGeneratedClass 71,343;
+Texture2D 61,385; MaterialInstanceConstant 47,403; StaticMesh 26,403; AkAudioEvent 22,825; ParticleSystem 18,092;
+AnimSequence 14,287; Material 10,202; AnimMontage 6,847; SkeletalMesh 2,173; World 927.
+
+### Registry
+
+`inventory`/`assetclasses`:
+
+- 40,787 registry entries, 49 classes, 101 primary types.
+- Normalized: 30 agents, 1,443 skins, 20 families, 929 buddies, 24 flexes, 28 map data assets, 927 `.umap`.
+- Raw 2x duplication confirmed (`Foo.Foo` and `Foo.Foo_C`).
+
+### Tab coverage
+
+`tabaudit`:
+
+```text
+Agents 30; Weapon Skins 1443; Families 20; Buddies 929; Flexes 24;
+Ability model files 100; Animations 22927; class index 21886;
+Maps 927; MapDataAssets 28; Sounds 22154; Finisher source folders 61
+```
+
+## Phase 3 — animation discovery
+
+### Path catalog vs class index
+
+`animindex`:
+
+```text
+indexed=21886 path_catalog=22823 indexed_catalog=22927 missing_from_path=104
+```
+
+The union count changed from 22,941 to 22,927 after canonical package paths/case-insensitive dedupe. The **104**
+missing assets are the important number. Examples:
+
+- `NPE_Hunter_S0_Idle`, `NPE_Hunter_S0_Montage`
+- `NPE_Wushu_S0_Montage`, `Wushu_S0_NPE_Idle`
+- `TP_Core_Death_Comicbook_Finisher_Victim_Montage`
+- `GN_RedDot_Burst_CyberPunk_Close_Montage`
+- `GN_Buddies_Magepunk_Charm_Anim`
+- `SwitchRoom_0_SwitchBox_Anim`
+- `TP_SpookyGhosts_Idle`
+
+### Character animation inventory
+
+`charcount`/`charload`:
+
+```text
+10,727 character animation files
+AnimSequence 8,531; AnimMontage 1,597; AimOffsetBlendSpace 319;
+BlendSpace 130; BlendSpace1D 120; PoseAsset 23; AimOffsetBlendSpace1D 2;
+load failures 3; additive 4,041
+```
+
+### Explicit agent slots
+
+`animstateaudit`:
+
+- 30 agents.
+- 211 explicit `AnimsFace3P`/`AnimsLowerBody3P` references.
+- 0 missing from the 22,927 union.
+- Face slots: idle, firing, hit, death, ADS, ADS firing, melee (6–7/agent).
+- Wushu lower body: glide, rope nav horizontal, rope idle additive.
+
+### Explicit weapon slots
+
+`weaponaudit`:
+
+- 20 families, 561 slot references, 2 literal `None`, 0 non-null missing.
+- AK: 11 1P, 10 UB 3P, 4 alt UB 3P, 1 LB 3P.
+- HMG: 42 refs including alt 1P/LB.
+- Boltsniper/Doublesniper: 38 refs.
+
+### Resolver validation
+
+`animrelations Wushu Hellfire`:
+
+```text
+Agent: 10 slots, 4 animation classes (face 7, lower body 3)
+Weapon: 26 slots (1P 11, UB 3P 10, alt UB 3P 4, LB 3P 1)
+Missing: 0
+```
+
+## Phase 4 — Blender experiments
+
+### Action persistence (FP)
+
+`test_action_persistence.py`:
+
+```text
+VP_ACTIONS_BEFORE 3
+VP_ACTIONS_AFTER 3
+VP_ACTION_PERSISTENCE_OK 3
+```
+
+Actions: `FP_Core_AK_S0_Fire`, `IdlePose`, `Reload`; all fake users.
+
+### LODs
+
+`test_lods.py`:
+
+```text
+VP_LODS_FOUND 3
+VP_LODS_OK 3
+```
+
+### Event markers
+
+`test_event_markers.py`:
+
+```text
+VP_EVENT_MARKERS [('VP Aud_C', 0), ('VP Aud_C', 48), ('VP Section: Default', 0), ('VP Section: Loop', 72)]
+VP_EVENT_MARKERS_OK 4
+```
+
+### Sockets
+
+`test_sockets.py`:
+
+```text
+VP_SOCKET_EMPTY_OK SOCKET_CS_WeaponPoint Arm R_WeaponPoint
+```
+
+### Scene reuse
+
+FP scene:
+
+```text
+VP_SCENE_REUSE_FIRST 5 [...]
+VP_SCENE_REUSE_SECOND 5 [...]
+VP_SCENE_REUSE_OK 5
+```
+
+TP scene with the same test fails because the test selects an `FP_` armature; this is a test selector issue, not a
+production attachment failure.
+
+### Multi-action animset scene
+
+`test_animset_scene.py` with 2 model steps + 4 FP/TP animation steps:
+
+```text
+VP_ANIMSET_STEPS 4
+VP_ANIMSET_ARMATURES 5
+VP_ANIMSET_ACTIONS_BEFORE 5
+VP_ANIMSET_ACTIONS_AFTER 5
+VP_ANIMSET_OK 5
+```
+
+Actions included FP Equip/EquipFast, TP merged Equip/EquipFast and the gun Equip.
+
+### Gun contact
+
+`VP_WEAPON_CONTACT`:
+
+| Moment | Right | Left | Barrel dot |
+|---|---:|---:|---:|
+| Before animation (FP) | 1.0979 m | 1.1311 m | 0.9949 |
+| After IdlePose | 0.0698 m | 0.0329 m | 0.9946 |
+| After Reload | 0.0739 m | 0.2050 m | 0.9972 |
+| Before animation (TP) | 1.0876 m | 1.1359 m | 0.9949 |
+
+This is a real preview issue: attach is correct, but the rest pose is not the authored hold.
+
+## Phase 5 — dependency graph and exports
+
+- Wushu graph: 694 packages, 849 assets, 4,955 edges, 0 missing project, 33 missing engine, 5 cycles.
+- 3P mesh plan: 38 packages, 38 assets, 85 edges, 0 missing project, 19 engine.
+- Ascent 3-actor probe: 2 roots, 1,608 packages, 2,108 assets, 14,215 edges, 0 missing project, 62 engine,
+  11,035 back edges.
+- Coverage sample: 20 manifests, 3,111 files, 0 unresolved, 1,261 parts, 1,822 materials, 4,511 textures,
+  3,987 map actors, 6,136 instances, 514 collision meshes/552 elements.
+
+## Contradictions and corrections
+
+- **22,941 vs 22,927:** the union count dropped after canonicalizing `ShooterGame/Content` vs `/Game` and
+  case-insensitive dedupe. 22,927 is the current count.
+- **“No Unreal file output”** in the earlier audit is obsolete: native Unreal map/material/animation paths now exist,
+  but Unreal is deferred in the current scope.
+- **“Gun snaps into hand”** is true after an authored idle/reload; before that the rest-pose contact is ~1.1 m.
+- **Scene reuse test failure on TP** is a test assumption, not proof of a production regression.
+- **`test_action_persistence` strips animation steps** by design; it tests its own three clips, not arbitrary scenes.
+  The new `test_animset_scene` covers the full scene.
+
+## Blockers
+
+| Blocker | Affected work | Workaround |
+|---|---|---|
+| No CMake | Native CUE4Parse build | NuGet native DLL works |
+| ImageSharp 3.2.x license | Advisory fix | Upstream update or licensed build |
+| Live manifest DNS | Live mode | Local install mode |
+| Blender not in CI | Automated regression | Self-hosted runner (proposed) |
+| Full export/Ascent not re-run | Latest validation | Run after current changes; prior evidence retained |
+
+## Open questions
+
+- Do all skins’ explicit weapon maps agree with the base family (skin-specific overrides)?
+- Which ability assets are only effects, and what is the complete effect-only inventory?
+- Which map actors are animated, and how many use LevelSequence vs AnimBlueprint vs skeletal animation?
+- How much material graph behavior can be reconstructed from cooked parent/parameters/switches?
+- What is the numerical geometry/weight/UV deviation of PSK in Blender?
+- How should multiple preview scenes share data without independent animation-state bugs?
+- What is the cheapest incremental rescan key for game updates (size/timestamp/hash)?
+
+## Next research priorities
+
+1. Re-run the full export audit and full Ascent native reload after current changes.
+2. Build the unified metadata index and make animation indexing state visible.
+3. Make the explicit resolver authoritative and add confidence labels.
+4. Run a map animation discovery pass for all named maps.
+5. Build controlled material/texture/map comparison fixtures.
+6. Add Blender multi-action and scene-isolation tests to CI.
