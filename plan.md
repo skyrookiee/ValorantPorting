@@ -253,7 +253,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | SEC-02 | todo | 7 |
 | SEC-03 | done | 7 |
 | SEC-04 | done | 7 |
-| SEC-05 | todo | 7 |
+| SEC-05 | done | 7 |
 | SEC-06 | todo | 7 |
 | FUT-01 / R-18 | todo | 8 |
 | FUT-02 | todo | 8 |
@@ -899,6 +899,9 @@ exception) pass. FID-05 full 7,186-export/Ascent native reload regression remain
 - **Goal:** validate output files exist/size/hash; manifest status matches disk.
 - **Evidence:** docs 27; F-34.
 - **Acceptance:** deleted output is reported missing.
+- **Evidence 2026-12-12:** every manifest now writes `FileChecks` (exists, bytes, SHA-256 for files ≤8 MB) and adds
+  `file:<path>` to `Missing` for deleted outputs. `selftest` checks an existing 8-byte file gets `Bytes=8` and a
+  64-hex hash, while a deleted path is reported missing (`SELFTEST passed=52`). SEC-05 done.
 
 #### SEC-06 — Parser fuzz/negative corpus
 

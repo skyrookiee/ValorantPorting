@@ -3902,6 +3902,17 @@ internal static class Program
         Check("fidelity coverage", report.Contains("## Coverage", StringComparison.Ordinal));
         Check("fidelity approximations", report.Contains("Known approximations", StringComparison.Ordinal));
         Check("fidelity source", report.Contains("/Game/Selftest", StringComparison.Ordinal));
+        var existingFile = Path.Combine(Path.GetTempPath(), "vp-manifest-" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(existingFile, "manifest");
+        var missingFile = existingFile + ".missing";
+        var checksManifest = new ExportManifest();
+        checksManifest.Files["existing"] = new List<string> { existingFile };
+        checksManifest.Files["missing"] = new List<string> { missingFile };
+        var fileChecks = checksManifest.ValidateFiles();
+        Check("manifest file check existing", fileChecks.Any(check => check.Path == existingFile && check.Exists &&
+                                                                      check.Bytes == 8 && check.Sha256.Length == 64));
+        Check("manifest file check missing", fileChecks.Any(check => check.Path == missingFile && !check.Exists));
+        try { File.Delete(existingFile); } catch { }
 
         var weaponData = new ExportData
         {

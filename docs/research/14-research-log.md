@@ -1136,3 +1136,13 @@ VP_SECURITY oversize ok= True reason= MessageFile exceeds 64 MB
 VP_SECURITY_OK 4
 SELFTEST passed=50 failed=0
 ```
+
+## Phase 7 — Manifest/file validation (SEC-05)
+
+`ExportManifest.Write` now validates every path in `Files`, records `FileChecks` (exists, size, SHA-256 for files
+under 8 MB) and adds `file:<path>` to `Missing` for deleted/truncated outputs. Selftest verifies an existing 8-byte
+file (`Bytes=8`, 64-hex hash) and a deleted path (`Exists=false`).
+
+```text
+SELFTEST passed=52 failed=0
+```

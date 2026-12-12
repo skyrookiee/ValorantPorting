@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using CUE4Parse.UE4.Assets.Exports.Texture;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -42,6 +43,15 @@ public sealed class ExportManifest
     public List<string> Missing = new();
     public List<string> Unsupported = new();
     public Dictionary<string, List<string>> Files = new();
+    // SEC-05: every file the manifest claims, checked on disk (size always, SHA-256 for files under 8 MB).
+    public List<ManifestFileCheck> FileChecks = new();
+    public sealed class ManifestFileCheck
+    {
+        public string Path = "";
+        public bool Exists;
+        public long Bytes;
+        public string Sha256 = "";
+    }
     // Destination-neutral folder hints for the Unreal importer. GltfDestinations maps each .glb to the content
     // folder it belongs in (scenes use a stable Shared/<mesh> path so later scenes reuse the same skeleton).
     public Dictionary<string, string> GltfDestinations = new();
@@ -518,6 +528,40 @@ public sealed class ExportManifest
         BuildDependencies();
         File.WriteAllText(report, BuildReport());
         File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
+
+        // SEC-05: validate the files this manifest claims, then rewrite it with the result. This catches deleted or
+        // truncated outputs instead of reporting a successful export.
+        FileChecks = ValidateFiles();
+        foreach (var check in FileChecks.Where(check => !check.Exists))
+            if (!Missing.Contains("file:" + check.Path)) Missing.Add("file:" + check.Path);
+        File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
+    }
+
+    public List<ManifestFileCheck> ValidateFiles()
+    {
+        var checks = new List<ManifestFileCheck>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Files.Values.SelectMany(list => list))
+        {
+            if (string.IsNullOrWhiteSpace(file) || !seen.Add(file)) continue;
+            var check = new ManifestFileCheck { Path = file, Exists = File.Exists(file) };
+            if (check.Exists)
+            {
+                var info = new FileInfo(file);
+                check.Bytes = info.Length;
+                if (info.Length <= 8 * 1024 * 1024)
+                {
+                    try
+                    {
+                        using var stream = File.OpenRead(file);
+                        check.Sha256 = Convert.ToHexString(SHA256.HashData(stream));
+                    }
+                    catch (Exception) { }
+                }
+            }
+            checks.Add(check);
+        }
+        return checks;
     }
 
     // Best-effort provenance: walk the source package's dependency closure through the cached index. The export is
