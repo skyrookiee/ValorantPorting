@@ -116,35 +116,39 @@ install mode remains the validated path.
 
 The second pass measured the families behind the tabs rather than only the catalogs the tabs expose:
 
-- **Abilities:** 14,684 packages, 17,982 assets, **169** `AbilityPrimaryAsset` objects, **123** `UIData`, **174**
-  tuning DataTables and **8,767** ability animations. Only **61 of 121** ability folders have a UI-eligible model;
-  **60** are effect-only/meshless and absent from the tab.
+- **Abilities:** 14,684 packages, 17,982 assets, **178** `AbilityPrimaryAsset` path objects / 169 classes / **130
+  roots**, 123 UIData, 174 tuning DataTables, **8,750** path-catalog animations (8,767 sequence+montage class
+  assets). **61 roots have a UI-eligible model; 69 are effect-only/meshless.** 109 roots expose `CharacterAnims*`
+  maps with **2,098** root slots (2,119 per primary-asset row) and 1,622 unique targets.
 - **Abilities have explicit animation maps.** `Ability_Wushu_E_Dash_C` exposes
   `CharacterAnimsUpperBody3P`, `EquippableSlot = EAresItemSlot::Ability2`, `WarningFXC`, `AlwaysMovementRatio` and
   1P/3P mesh components. The ability filter currently accepts only `AB_`/`ABTP_`/`ABCS_`, while the folders contain
   5,876 `TP_` and 2,808 `FP_` files.
-- **Agent ability rosters are explicit.** `Wushu_UIData` maps Q/E/C/X/passive to ability UIData, and `Wushu_PC`
-  lists `StartingEquippableClasses` (unarmed, melee, Q/E/C/X, passive). Neither property is read by the app.
+- **Agent ability rosters are explicit and vary:** 20 agents have a 4-entry `UIData.Abilities` map (Q/E/C/X); 10
+  have a 5-entry map including passive (130 entries total). `StartingEquippableClasses` has 6 entries for 20 agents,
+  7 for 9 and 8 for 1. Neither property is read as the roster today.
 - **Attachments are a first-class family:** 11,929 packages, 15,118 assets, 3,816 textures, 2,914 material
   instances, 139 animations and 92 montages. The registry has only 15 normalized attachment data assets, but there
   is no attachment browser.
-- **Melee is a full weapon category:** 180 skins, 299 levels, 442 chromas, 25,895 packages, 32,601 assets and 3,236
-  animations. `Melee_Nexus` exposes **29** explicit slots with 0 missing. `WeaponFamilies` and `weaponaudit` skip
-  melee because the path has no `Guns` segment; the melee animation filter accepts only `EQ_`/`GN_` while the
-  folders contain 2,068 `FP_Core_Melee_*` files.
-- **Skin CDOs are richer than the UI:** 1,443 skins load in **5.31 s** with 0 errors, exposing 2,754 level-array
-  entries and 3,000 chroma-array entries (array lengths; null holes exist on a few skins), plus per-level
-  weapon/magazine/bullet/shell/buddy-mount/effect overrides, wallpaper, streamed video and UUID. Several of those
-  properties are not read by the exporter.
-- **Finishers/buddies/flexes:** 61 finisher folders (7,562 packages, 718 particles, 284 animations); 929 buddies
-  (13,147 packages, 40 animations); 24 flexes (1,270 packages, 302 animations, explicit `CharacterAnims*` maps).
+- **Melee is a full weapon category:** 180 skins, 296 levels, 442 chromas, 25,895 packages, 32,601 assets and 3,236
+  animations. **All 180 expose the same 29 slots: 5,220 explicit refs, 0 missing** (2,520 1P / 2,340 UB 3P / 360
+  LB 3P). `WeaponFamilies` and `weaponaudit` skip melee because the path has no `Guns` segment; the melee animation
+  filter accepts only `EQ_`/`GN_` while the folders contain 2,068 `FP_Core_Melee_*` files.
+- **Skin CDOs are richer than the UI:** 1,443 skins load in **5.31 s** with 0 errors, resolving **2,746 levels and
+  2,997 chromas** (matching the registry). Overrides: 965 skins with attachment overrides; 1,599 levels with effect
+  overrides, 1,471 with model-viewer FXC, 1,883 with videos; 943 chromas with attachment overrides, 983 with
+  model-viewer FXC, 895 with videos.
+- **Finishers/buddies/flexes:** 61 finisher folders (34 with models, 27 effect-only, 65 model instances, 52
+  chromas); 929 buddies (1 level each; 238 animation refs, 42 idle FXC, 30 fire FXC); 24 flexes (8 with explicit
+  maps / 39 slots, 282 path-catalog animations, 18 model-viewer FX, 5 inspect FX).
 - **Pak-native UI metadata exists:** agent/skin/chroma/ability/map `UIData` contains display names, descriptions,
   icons, backgrounds, map coordinates and minimap transforms. The app currently depends on valorant-api + cache for
   names/groups; `StartingEquippableClasses` and `UIData.Abilities` are a stronger source.
 - **Blender delivery is fire-and-forget UDP.** `BlenderService` sends chunks and `MessageFinished` but receives no
   acknowledgement; callers log “Sent” immediately. A successful socket write is not proof of a successful import.
-- **Map structure is larger than the flat list:** Ascent has 43 sublevels, 40 `_BuiltData` assets and 25 `.ubulk`
-  files. No exporter references baked lighting; UIData map names/coordinates are unused.
+- **Map structure is larger than the flat list:** 28 map assets, 915 sublevels, 853 `_BuiltData` and 585 `.ubulk`
+  under their folders. Ascent alone has 43 / 40 / 25. No exporter references baked lighting; UIData map
+  names/coordinates are unused.
 
 ## Readiness assessment
 
@@ -152,8 +156,9 @@ The second pass measured the families behind the tabs rather than only the catal
 |---|---|
 | Local pak discovery | Strong; independent package/class scan works |
 | Agent/weapon/buddy/flex catalogs | Good; counts match registry normalization; melee is 180 skins but not in family audit |
-| Ability catalog | Weak; model-only, 60/121 folders hidden, 169 primary assets unused |
+| Ability catalog | Weak; model-only, 69/130 roots hidden, 178 primary assets unused |
 | Attachments | Export relationships partly handled; no browser and no dedicated audit |
+| Melee | 180 skins / 5,220 slots audited; not a family in the UI/audit path |
 | Animation discovery | Improved; class index finds 104 extra assets, but UI integration is partial |
 | Animation compatibility | Partial; agent/weapon maps read, ability/totem maps unused, one-shot pairing name-based |
 | Blender geometry/materials/animations | Strong for validated scenes; no automated CI |
@@ -165,13 +170,13 @@ The second pass measured the families behind the tabs rather than only the catal
 
 ## Highest-value next steps
 
-1. **Add an ability catalog from the pak**, not model files: 169 `AbilityPrimaryAsset` rows, UIData
-   name/description/icon, 169 slots, 60 effect-only folders, 8,767 animations, 174 tuning DataTables. Link agent
-   `UIData.Abilities` and `StartingEquippableClasses` to the same rows.
+1. **Add an ability catalog from the pak**, not model files: 178 primary-asset rows under 130 roots, UIData
+   name/description/icon, 2,098 slots, 69 effect-only roots, 8,750 animations, 174 tuning DataTables. Link agent
+   `UIData.Abilities` (130 entries) and `StartingEquippableClasses` (6–8 per agent) to the same rows.
 2. **Fix ability/melee animation scope:** filter by folder + explicit map first, then label by prefix. The current
    `AB_`/`ABTP_`/`ABCS_` and `EQ_`/`GN_` filters hide most source clips.
-3. **Make melee a first-class weapon family:** 180 skins / 299 levels / 442 chromas / 29-slot maps; audit all 180,
-   not only Nexus.
+3. **Make melee a first-class weapon family:** 180 skins / 296 levels / 442 chromas / **5,220 explicit slots**; the
+   audit is complete (29/skin, 0 missing), but the UI/audit path still excludes melee.
 4. **Add attachment, per-level override and pak-UIData inspectors:** 11,929 attachment packages, bullet/shell/buddy
    mount/effect overrides, wallpaper/video/UUID, map UIData/minimap transform.
 5. **Make the explicit resolver authoritative** for state/pose slots, and label one-shot pairs

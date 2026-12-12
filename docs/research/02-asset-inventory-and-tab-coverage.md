@@ -96,18 +96,21 @@ These are source catalogs. The UI applies additional filters:
 
 - Agents: 30 (agent audit: 30/30 exportable, 37 FP parts, 93 TP parts, 0 failures).
 - Skins: 1,443; the full export audit previously covered 2,746 levels, 2,997 chromas and 7,186 exports with 0
-  failures. The CDO census reads **2,754 level-array entries / 3,000 chroma-array entries** (0 errors; array lengths,
-  with null holes on a few skins), a small registry/CDO discrepancy.
-- **Melee:** 180 skins / 299 levels / 442 chromas. `WeaponFamilies` only groups `Guns/<category>/<gun>`, so the 20
-  families account for 1,263 skins and all melee is outside `weaponaudit`.
-- Abilities: 100 model files; the source has **169 `AbilityPrimaryAsset`**, 123 `UIData`, 174 DataTables, 8,767
-  animations and **60/121 folders without a model**. Effect-only abilities are hidden, not absent.
-- Finishers: 61 source folders; the tab only lists finishers with models, so effect-only finishers are absent.
-- Maps: 27 names from valorant-api.com; 927 `.umap` packages exist, including 43 Ascent sublevels and 40
-  `_BuiltData` assets.
+  failures. The resolved CDO census matches exactly: **2,746 levels / 2,997 chromas** (0 errors); array lengths are
+  2,754/3,000 because of null holes.
+- **Melee:** 180 skins / 296 levels / 442 chromas / **5,220 explicit slots** (29 per skin, 0 missing).
+  `WeaponFamilies` only groups `Guns/<category>/<gun>`, so the 20 families account for 1,263 skins and all melee is
+  outside `weaponaudit`.
+- Abilities: 100 model files; the source has **178 `AbilityPrimaryAsset` path objects / 169 classes / 130 roots**,
+  123 `UIData`, 174 DataTables, 8,750 animations and **69/130 roots without a model**. Effect-only abilities are
+  hidden, not absent.
+- Finishers: 61 source folders; **34 have models, 27 are effect-only**. The tab lists only the 34.
+- Maps: 27 names from valorant-api.com; 28 map assets, **915 sublevels, 853 `_BuiltData`, 585 `.ubulk`** across
+  their folders. Ascent alone has 43 / 40 / 25.
 - Sounds: 22,154 events; the tab exposes them with categories and variants.
-- Buddies: 929; the class scan finds **40** buddy animations (not 2) and 5 animation blueprints. They are not grouped
-  in the buddy tab.
+- Buddies: 929; every buddy has **1 level**, with **238 animation refs**, 42 idle FX and 30 fire FX. They are not
+  grouped in the buddy tab.
+- Flexes: 24; **8 have explicit maps (39 slots)**, 282 path-catalog animations, 18 model-viewer FX, 5 inspect FX.
 
 ## Coverage matrix
 

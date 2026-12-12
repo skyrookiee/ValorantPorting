@@ -279,7 +279,7 @@ classscan 0 ".../Equippables/Melee/"     25,895 packages / 32,601 assets / 6,723
 classscan 0 "Finisher"                    7,562 packages /  7,851 assets /   314 classes
 classscan 0 ".../Equippables/Buddies/"   13,147 packages / 17,909 assets / 4,771 classes
 classscan 0 ".../Equippables/Totems/"     1,270 packages /  1,503 assets /   250 classes
-census                                    1,443 skins / 2,754 levels / 3,000 chromas / 5.31 s / 0 errors
+census                                    1,443 skins / 2,754 array / 3,000 array / 5.31 s / 0 errors
 animrelations Wushu Melee_Nexus           29 slots / 0 missing
 ```
 
@@ -303,7 +303,7 @@ animrelations Wushu Melee_Nexus           29 slots / 0 missing
 - Ability animation prefixes: TP 5,876 / FP 2,808 / AB 770 / ABTP 412 / ABCS 10. The ability filter accepts only
   AB/ABTP/ABCS.
 - Melee `/Anims/`: 3,228 files; FP 2,068 / EQ 861 / TP 286 / GN 4. The melee filter accepts only EQ/GN.
-- Skin registry vs CDO: 2,746/2,997 vs 2,754/3,000; 0 CDO errors.
+- Skin registry vs CDO: 2,746/2,997 resolved vs 2,754/3,000 array lengths (null holes); 0 CDO errors.
 - Buddy animations: 40, not 2; 5 animation blueprints.
 - Flex animations: 302.
 - Global LevelSequence: 1 (fish VFX), not a map-animation mechanism.
@@ -318,3 +318,32 @@ animrelations Wushu Melee_Nexus           29 slots / 0 missing
 - Whether any source mesh has non-empty morph targets (Blender PSK path disables them).
 - Baked lighting reconstruction feasibility.
 - Blender delivery acknowledgement and temp-file cleanup.
+
+## Third pass — exhaustive catalog load (DeepProbe)
+
+An isolated research probe outside the repository loaded every primary asset and read its source properties. It
+references the built app DLLs and the same CUE4Parse provider; no repository source was changed.
+
+```text
+DeepProbe.exe agents       30 agents / 130 ability UIData entries / 6–8 StartingEquippableClasses
+DeepProbe.exe abilities    178 objects / 169 classes / 130 roots / 61 model / 69 effect-only / 2,098 slots
+DeepProbe.exe melee        180 skins / 29 slots each / 5,220 refs / 0 missing
+DeepProbe.exe buddies      929 buddies / 1 level each / 238 animation refs / 42 idle FX / 30 fire FX
+DeepProbe.exe totems       24 flexes / 8 with maps / 39 slots / 282 catalog anims
+DeepProbe.exe maps         28 maps / 915 umaps / 853 BuiltData / 585 ubulk
+DeepProbe.exe skins        1,443 skins / 2,746 resolved levels / 2,997 resolved chromas / 0 errors
+DeepProbe.exe finishers    61 folders / 34 with models / 27 effect-only / 65 model instances
+```
+
+Corrections:
+
+- 178 ability path objects (169 unique classes) and 130 roots, not 169 primary assets.
+- 69/130 roots without a model, not 60/121 folders.
+- 2,098 ability root slots (2,119 per-asset sum), 8,750 path-catalog animations (8,767 seq+montage class assets).
+- Melee is fully audited: 5,220 slots, 0 missing.
+- 2,746/2,997 resolved levels/chromas; 2,754/3,000 were array lengths with null holes.
+- 61 finishers = 34 model + 27 effect-only; 65 model instances.
+- 929 buddies have 1 level each; 238 animation refs, not 40 total animations.
+- 28 maps, 915 sublevels, 853 BuiltData, 585 ubulk; Ascent 43/40/25.
+
+The probe is at `%TEMP%\opencode\deepprobe\`; outputs are in `%TEMP%\opencode\deepprobe\out\`.

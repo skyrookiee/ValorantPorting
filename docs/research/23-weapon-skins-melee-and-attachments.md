@@ -7,48 +7,62 @@ Documentation-only. No source code was changed.
 
 ## 1. Catalog size (measured from CDOs, not just the registry)
 
-`census` loads every normalized `EquippableSkinDataAsset` CDO and reads its `Levels` and `Chromas` arrays:
+`census` initially counted array lengths; the third-pass resolver loaded every level/chroma object and filtered null
+holes:
 
 | Metric | Value |
 |---|---:|
 | Normalized skins | **1,443** |
 | Skin CDO load errors | **0** |
-| Levels (CDO array length) | **2,754** |
-| Chromas (CDO array length) | **3,000** |
-| Registry levels (normalized) | 2,746 |
-| Registry chromas (normalized) | 2,997 |
+| Levels (resolved objects) | **2,746** |
+| Chromas (resolved objects) | **2,997** |
+| Levels (array length, including null holes) | 2,754 |
+| Chromas (array length, including null holes) | 3,000 |
+| Registry levels / chromas (normalized) | 2,746 / 2,997 |
 | Load time for all 1,443 CDOs | **5.31 s** |
 
-The small +8 level / +3 chroma difference between the registry and the CDOs is a provenance discrepancy worth
-keeping: the CDO arrays are the asset's own truth, while the registry is an index that can lag or double-count. A
-catalog should read the CDO array when an asset is opened and use the registry for discovery, not assume both agree.
+The resolved counts match the registry exactly. The 8 level / 3 chroma difference from the array lengths is null
+holes (the exporter already handles them at `ExportHelpers.cs:490-493`). **Use 2,746/2,997 as the authoritative
+variant counts**; do not use array lengths as exportable variants.
 
-> **Null-hole caveat:** the 2,754/3,000 figures are array lengths, not guaranteed non-null entries. The exporter
-> already handles null level holes on some skins (Carbine Lore, Raygun, SOL; see `ExportHelpers.cs:490-493`). A
-> definitive count should filter nulls; the registry's 2,746/2,997 may be that filtered count. Do not use 2,754/3,000
-> as a “number of exportable variants” without a null-filtered recount.
+### Level/chroma overrides (third pass)
+
+| Metric | Value |
+|---|---:|
+| Skins with skin-level `AttachmentOverrides` | **965** |
+| Levels with `BulletMeshOverride` | **556** |
+| Levels with `Shell Casing 1P` | **537** |
+| Levels with `BuddyMount` | **593** |
+| Levels with `EffectContainerOverrides` | **1,599** |
+| Levels with `ModelViewerFXC` | **1,471** |
+| Levels with `StreamedVideo` | **1,883** |
+| Chromas with `AttachmentOverrides` | **943** |
+| Chromas with `ModelViewerFXC` | **983** |
+| Chromas with `StreamedVideo` | **895** |
+
+These are counts of non-null references, not guesses. They are the concrete scope for the per-level/per-chroma
+inspector (R-24).
 
 ### Level/chroma distribution
 
 | Levels | Skins |
 |---:|---:|
-| 1 | 872 |
+| 1 | 875 |
 | 2 | 124 |
-| 3 | 172 |
-| 4 | 257 |
+| 3 | 171 |
+| 4 | 255 |
 | 5 | 18 |
 
 | Chromas | Skins |
 |---:|---:|
 | 1 | 894 |
 | 2 | 29 |
-| 3 | 36 |
+| 3 | 37 |
 | 4 | 481 |
 | 5 | 2 |
-| 6 | 1 |
 
 The 4-level/4-chroma pattern is the standard premium skin shape. Any UI that assumes “one model per skin” is wrong
-for 571 skins (1,443 − 872) and any UI that assumes one chroma is wrong for 549 skins.
+for 568 skins (1,443 − 875) and any UI that assumes one chroma is wrong for 549 skins.
 
 ### Family split
 
@@ -57,26 +71,29 @@ for 571 skins (1,443 − 872) and any UI that assumes one chroma is wrong for 54
 | Family | Skins | Levels | Chromas |
 |---|---:|---:|---:|
 | Sidearms/BasePistol | 200 | 514 | 263 |
-| **Melee (not a family)** | **180** | **299** | **442** |
+| **Melee (not a family)** | **180** | **296** | **442** |
 | Rifles/AK | 108 | 241 | 261 |
-| Rifles/Carbine | 108 | 228 | 242 |
+| Rifles/Carbine | 108 | 227 | 242 |
 | SubMachineGuns/MP5 | 78 | 146 | 186 |
 | Sidearms/Revolver | 70 | 143 | 160 |
 | Sidearms/Luger | 69 | 120 | 150 |
-| SniperRifles/DMR | 68 | 124 | 150 |
-| SniperRifles/Boltsniper | 67 | 138 | 153 |
+| SniperRifles/DMR | 68 | 123 | 150 |
+| SniperRifles/Boltsniper | 67 | 138 | 151 |
 | Rifles/Burst | 64 | 103 | 132 |
-| Shotguns/AutoShotgun | 58 | 88 | 114 |
+| Shotguns/AutoShotgun | 58 | 87 | 114 |
 | Sidearms/AutoPistol | 56 | 89 | 103 |
 | SniperRifles/Leversniper | 53 | 80 | 97 |
 | HvyMachineGuns/LMG | 48 | 76 | 96 |
 | SubMachineGuns/Vector | 48 | 71 | 97 |
-| Shotguns/PumpShotgun | 45 | 77 | 87 |
+| Shotguns/PumpShotgun | 45 | 75 | 86 |
 | Sidearms/Slim | 41 | 65 | 79 |
 | HvyMachineGuns/HMG | 40 | 76 | 91 |
 | SniperRifles/Doublesniper | 25 | 47 | 65 |
 | Sidearms/Compact | 12 | 21 | 24 |
 | Rifles/BattleRifle | 5 | 8 | 8 |
+
+These are **resolved** level/chroma objects (null holes removed); the totals are 2,746 levels / 2,997 chromas. The
+array lengths were 2,754/3,000.
 
 The 20 gun families account for 1,263 skins. The 180 melee skins are reachable through `WeaponSkins` and the UI's
 “Knife” row, but they are not represented in `WeaponFamilies`, `weaponaudit`, the family audit table, or the
@@ -244,17 +261,18 @@ The right resolver order for one-shot actions is:
 | Metric | Value |
 |---|---:|
 | Melee skins | **180** |
-| Melee levels / chromas | **299 / 442** |
+| Melee levels / chromas | **296 / 442** |
 | Melee packages / assets | **25,895 / 32,601** |
 | Melee animations | **3,236** |
-| Melee explicit slots (Nexus) | **29**, 0 missing |
+| Melee explicit slots (all 180) | **5,220** (29/skin), 0 missing |
 | Melee `ParticleSystem` | 3,194 |
 | Melee `MaterialInstanceConstant` | 5,234 |
 | Melee `Texture2D` | 3,459 |
 | Melee `SkeletalMesh` | 302 |
 | Melee `AnimBlueprintGeneratedClass` | 81 |
 
-The representative `Melee_Nexus` map:
+Every melee skin uses the same 29-slot schema: 2,520 1P, 2,340 UB 3P and 360 LB 3P references. The representative
+`Melee_Nexus` map:
 
 ```text
 1P      14 slots
@@ -328,7 +346,7 @@ attachment animation set, and no indication of which attachment a skin forces or
 | Streamed video | Not shown | `StreamedVideo` | Missing |
 | Wallpaper | Not shown | `Wallpaper` | Missing |
 | UUID | Not shown | `Uuid` | Missing |
-| Melee family | Knife tiles only | 180 skins / 29 slots | No melee audit |
+| Melee family | Knife tiles only | 180 skins / 5,220 slots | No melee family; slots unaudited in UI |
 | Melee animations | Filter accepts EQ_/GN_ only | FP_/TP_ melee clips | Under-reported |
 | One-shot pairing confidence | Name-based, no label | montage/anim references | Unverified |
 

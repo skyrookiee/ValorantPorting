@@ -68,6 +68,12 @@ The second-pass deep-pak research (files 21–29) adds:
 - Blender delivery is fire-and-forget UDP; “Sent” is not an import acknowledgement.
 - Ascent has **43 sublevels / 40 `_BuiltData` / 25 `.ubulk`**; baked lighting and UIData are unused.
 
+A third pass (`docs/research/30-complete-catalog-measurements.md`) loaded every primary asset and produced exact
+counts: **178 ability objects / 169 classes / 130 roots / 61 with models / 69 effect-only / 2,098 slots**;
+**180 melee skins × 29 slots = 5,220 refs, 0 missing**; **2,746 resolved levels / 2,997 resolved chromas**;
+**929 buddies with 238 animation refs**; **24 flexes with 8 maps / 39 slots**; **28 maps / 915 sublevels / 853
+`_BuiltData`**; **61 finishers, 34 with models / 27 effect-only**.
+
 The research library includes the evidence, experiment results, validation framework, architecture
 recommendations and a P0/P1/P2 roadmap. It does not claim 1:1 fidelity or completion of the remaining
 reconstruction gaps.

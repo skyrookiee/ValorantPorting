@@ -64,6 +64,9 @@ UIData. The current app does not read it. Instead, the Abilities tab builds a fl
 `.../Ability_*/.../(Skelmesh|Staticmesh).uasset` paths (`MainViewModel.cs:393-425`) and derives the agent from the
 folder name.
 
+The exhaustive third pass found **130 entries across 30 agents**: 20 agents have four entries (Q/E/C/X) and 10 have
+five (including `Passive`). A UI must not assume every agent has five.
+
 ### Character PC
 
 `Wushu_PC_C` exposes `StartingEquippableClasses`:
@@ -78,8 +81,9 @@ folder name.
 6 Ability_Wushu_Passive_Glide_C
 ```
 
-This is the in-game equip slot list: unarmed, melee, then the four ability slots plus the passive. Guide and Killjoy
-show the same pattern with six entries (no passive in their list). The app does not read this property. It is a
+This is the in-game equip slot list: unarmed, melee, then the ability slots plus the passive. Across 30 agents the
+list has **6 entries for 20 agents, 7 for 9 and 8 for 1**; it is not always six. The app does not read this property.
+It is a
 stronger canonical ability roster than folder scanning and should be used together with `UIData.Abilities`:
 `UIData.Abilities` gives the slot labels and display metadata, `StartingEquippableClasses` gives the executable
 Blueprint class for each slot.
@@ -154,22 +158,25 @@ This confirms three things:
 | Ability packages | 14,684 |
 | Ability assets | 17,982 |
 | Distinct classes | 3,323 |
-| Ability folders | 121 |
-| Folders with a UI-eligible `Skelmesh`/`Staticmesh` | 61 |
-| Folders without one | 60 |
-| `AbilityPrimaryAsset_*` | 169 |
-| `UIData_*` | 123 |
-| `AbilityTuning_*` DataTables | 174 |
+| Ability roots | **130** |
+| Roots with a UI-eligible `Skelmesh`/`Staticmesh` | **61** |
+| Roots without one | **69** |
+| Roots with `CharacterAnims*` maps | **109** |
+| Explicit slots (root de-duplicated) | **2,098** |
+| Explicit slots (per primary-asset row) | **2,119** |
+| `AbilityPrimaryAsset_*` path objects | **178** |
+| `AbilityPrimaryAsset_*` unique classes | **169** |
+| `UIData_*` | **123** |
+| `AbilityTuning_*` DataTables | **174** |
+| Ability-folder catalog animations | **8,750** |
 
-**Only 61 of 121 folders can produce a row in the current model-based Abilities tab.** The other 60 are not
+**Only 61 of 130 roots can produce a row in the current model-based Abilities tab.** The other 69 are not
 “missing assets”; they are effect-only, script-spawned, or use a different representation. The current code hides
 them, which makes the tab look complete when it is not.
 
-> Reconciliation note: the registry reports **356 raw / 178 normalized `AbilityDataAsset`**, while the
-> `AbilityPrimaryAsset_*` path/class census finds **169**. The difference is not fully explained in this pass; it may
-> include `UIData` objects tagged with the same primary type, nested/multi-part assets, or differently named primary
-> assets. A future ability catalog should enumerate both the registry type and the `AbilityPrimaryAsset_*` classes and
-> explain every mismatch, rather than assuming 169 is complete.
+> Reconciliation note: the registry reports **356 raw / 178 normalized `AbilityDataAsset`**, matching the **178**
+> `AbilityPrimaryAsset_*` path objects. The 169 figure is the unique class count, not the total. The 130 roots are
+> the correct UI grouping; 178 objects include multiple placements/variants under the same root.
 
 ### Ability animation coverage
 
@@ -255,7 +262,7 @@ a reload pair is explicit, shared or guessed.
 | Agent list | `CharacterDataAsset` normalized, templates excluded | `AssetCatalog.Characters` | Good |
 | Agent metadata | role, codename, shipping name, source path, slot summary | `MainViewModel` | Description, tags, portraits, colors, performance, UUID missing |
 | Agent ability roster | Not read | `UIData.Abilities`, `StartingEquippableClasses` | Missing |
-| Ability list | 100 model files from folder regex | `MainViewModel.cs:393-425` | 60 folders hidden; 169 primary assets not listed |
+| Ability list | 100 model files from folder regex | `MainViewModel.cs:393-425` | 69 roots hidden; 178 primary assets not listed |
 | Ability metadata | Name + key from nearest UIData; icon from API | `AbilityItem.ReadAbilityInfo` | Description/DisplayIcon from pak missing |
 | Ability animations | Global list; ability filter accepts only AB/ABTP/ABCS | `AnimationFilterOption.cs:57-58` | FP/TP ability clips excluded by the filter |
 | Ability explicit maps | Not read | `CharacterAnims*` on ability BP | Missing |
@@ -267,11 +274,11 @@ a reload pair is explicit, shared or guessed.
 
 ### E-ABL-1 — Inventory reconciliation
 
-- **Question:** why does the tab show 100 models when 169 ability primary assets exist?
+- **Question:** why does the tab show 100 models when 178 ability primary assets exist?
 - **Procedure:** enumerate `AbilityPrimaryAsset_*` packages, load each `_C` CDO, read `Equippable` and `UIData`,
-  count folders with/without a UI-eligible mesh.
-- **Measured:** 169 primary assets, 123 UIData, 121 folders, 61 with a model, 60 without.
-- **Conclusion:** the tab is a model subset, not an ability catalog. The missing 60 are mostly effect-only or
+  group by root, count roots with/without a UI-eligible mesh.
+- **Measured:** 178 primary assets, 169 classes, 130 roots, 123 UIData, 61 roots with a model, 69 without.
+- **Conclusion:** the tab is a model subset, not an ability catalog. The missing 69 are mostly effect-only or
   script-spawned.
 - **Implication:** add metadata-only ability rows; do not claim the tab is complete.
 
@@ -290,7 +297,8 @@ a reload pair is explicit, shared or guessed.
 - **Question:** does an ability expose animation slots like a weapon?
 - **Procedure:** `dumpasset Ability_Wushu_E_Dash_C`; inspect `CharacterAnims*`.
 - **Measured:** `CharacterAnimsUpperBody3P` with `IdleAimUpperBody3P -> TP_null_AimOffset`.
-- **Conclusion:** yes. The schema is reusable. A full audit across 169 abilities is still required.
+- **Conclusion:** yes. The schema is reusable; 109/130 roots expose maps and 2,098 slots were measured. A full
+  per-slot catalog validation is still required.
 
 ### E-ABL-4 — Add an ability set to a Blender scene
 
@@ -328,10 +336,10 @@ a reload pair is explicit, shared or guessed.
 
 ## 7. Acceptance criteria
 
-- The Abilities tab shows 169 ability primary assets or explains every omission.
-- No ability folder with a model is absent; no effect-only ability is silently absent.
-- Selecting an ability shows all animations under its folder and labels their perspective.
-- Selecting an agent shows its five ability slots and links to the same ability rows.
+- The Abilities tab shows 178 primary assets / 130 roots or explains every omission.
+- No root with a model is absent; no effect-only root is silently absent.
+- Selecting an ability shows all animations under its root and labels their perspective.
+- Selecting an agent shows its 4–5 ability slots and links to the same ability rows.
 - An ability's explicit `CharacterAnims*` map is visible, with missing references reported.
 - A Blender scene can contain at least one ability with two Actions, persisted after save/reopen, without
   duplicating the agent or gun armatures.

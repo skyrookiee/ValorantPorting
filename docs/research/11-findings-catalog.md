@@ -35,15 +35,15 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 
 | ID | Severity | Subsystem | Finding | Status |
 |---|---|---|---|---|
-| F-21 | High | Abilities | Ability tab is model-only: 169 primary assets, 60/121 folders and effect-only abilities absent | open |
+| F-21 | High | Abilities | Ability tab is model-only: 178 primary assets / 130 roots, 69/130 roots and effect-only abilities absent | open |
 | F-22 | High | Animation filters | Ability filter hides FP_/TP_ ability clips; melee filter hides FP_/TP_ melee clips | open |
-| F-23 | High | Weapons/melee | 180 melee skins / 299 levels / 442 chromas / 29-slot maps are outside the family audit | open |
+| F-23 | High | Weapons/melee | 180 melee skins / 296 levels / 442 chromas / 5,220 explicit slots are outside the family audit | open |
 | F-24 | High | Attachments | 11,929 attachment packages have no browser or dedicated audit | open |
 | F-25 | Medium | UI metadata | Pak UIData names/descriptions/icons/map transforms are unused; API/cache is the name source | open |
-| F-26 | Medium | Weapon fidelity | Per-level bullet/shell/buddy-mount/effect/video/wallpaper overrides are unread/unshown | open |
-| F-27 | Medium | Buddies/flexes | Buddy idle animation/FXC and 302 flex animations/explicit maps are not grouped/exported | open |
+| F-26 | Medium | Weapon fidelity | 1,599 level effect overrides, 1,471 model-viewer FX, 1,883 videos and other per-level fields are unread/unshown | open |
+| F-27 | Medium | Buddies/flexes | 238 buddy animation refs, 42 idle FX, 30 fire FX and 39 flex slots are not grouped/exported | open |
 | F-28 | High | Blender delivery | UDP send has no ack; UI reports “Sent” as success | open |
-| F-29 | Medium | Maps | Map UIData, 43 Ascent sublevels, animated props and 40 `_BuiltData` assets are not exposed/used | open |
+| F-29 | Medium | Maps | Map UIData, 915 sublevels, 853 `_BuiltData` and 585 `.ubulk` are not exposed/used | open |
 | F-30 | Low | Discovery fallback | First-run gun list/agent names/maps depend on external API when cache is empty | open |
 | F-31 | Medium | Security | Local UDP messages have no token and accept arbitrary `MessageFile` paths | open |
 | F-32 | Medium | Update | Checksum verification is conditional on release digest | open |
@@ -233,8 +233,9 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 
 - **Severity:** Medium.
 - **Subsystem:** Abilities/Finishers tabs, VFX.
-- **Evidence:** 18,092 ParticleSystem assets; 61 finisher source folders; UI filters to models and hides effect-only
-  entries (e.g. smokes/walls/fire, particle-only finishers).
+- **Evidence:** 18,092 ParticleSystem assets; 61 finisher folders, **34 with models / 27 effect-only**; **69/130
+  ability roots without a model**; the UI filters to models and hides effect-only entries (e.g. smokes/walls/fire,
+  particle-only finishers).
 - **Impact:** users cannot discover supporting effects, textures, audio or source paths.
 - **Recommendation:** add a metadata-only VFX/effect browser; mark reconstruction as metadata-only, not failed.
 - **Complexity:** M.
@@ -360,12 +361,12 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 
 - **Severity:** High.
 - **Subsystem:** Abilities tab, `AssetCatalog`, `AbilityResolver`, `MainViewModel.BuildAbilityList`.
-- **Evidence:** `classscan 0 "Ability_"` found 14,684 packages, 17,982 assets, 169 `AbilityPrimaryAsset_*`, 123
-  `UIData`, 174 DataTables and 8,767 animations. Only 61 of 121 ability folders contain a `Skelmesh`/`Staticmesh`;
-  60 do not. The tab builds from `.../Ability_*/.../(Skelmesh|Staticmesh).uasset` only
-  (`MainViewModel.cs:393-425`).
-- **Description:** effect-only and script-spawned abilities are invisible; 169 primary assets are not listed.
-- **Impact:** users cannot discover most ability data; the tab looks complete while omitting half the folders.
+- **Evidence:** third pass loaded every primary asset: 178 `AbilityPrimaryAsset_*` path objects / 169 classes / 130
+  roots; 123 UIData; 174 DataTables; 8,750 path-catalog animations (8,767 sequence+montage class assets); 109 roots
+  with `CharacterAnims*` maps (2,098 root slots); 61 roots with a model, 69 without. The tab builds from
+  `.../Ability_*/.../(Skelmesh|Staticmesh).uasset` only (`MainViewModel.cs:393-425`).
+- **Description:** effect-only and script-spawned abilities are invisible; 178 primary assets are not listed.
+- **Impact:** users cannot discover most ability data; the tab looks complete while omitting more than half the roots.
 - **Root cause:** discovery by model file path rather than primary asset/UIData.
 - **Recommendation:** list `AbilityPrimaryAsset_*`, mark model/effect-only status, link UIData and DataTables; keep
   the model selector for multi-part abilities.
@@ -400,10 +401,12 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 
 - **Severity:** High.
 - **Subsystem:** `AssetCatalog.WeaponFamilies`, `weaponaudit`, weapon UI.
-- **Evidence:** 180 melee skins / 299 levels / 442 chromas; `WeaponFamilies` only accepts `Guns` paths
-  (`AssetCatalog.cs:89-101`); `animrelations Wushu Melee_Nexus` found 29 slots / 0 missing.
-- **Description:** the 20-family / 561-slot audit excludes all melee; the UI treats melee as one “Knife” row.
-- **Impact:** melee slot coverage, attachment/animation relationships and variant counts are unverified.
+- **Evidence:** third pass loaded all 180 melee skins: 29 slots each, **5,220 refs**, 0 missing (2,520 1P / 2,340
+  UB 3P / 360 LB 3P); 296 levels / 442 chromas. `WeaponFamilies` only accepts `Guns` paths
+  (`AssetCatalog.cs:89-101`).
+- **Description:** the 20-family / 561-slot gun audit excludes all melee; the UI treats melee as one "Knife" row.
+- **Impact:** melee slot coverage is complete in the audit but absent from the product/UI model; variants are not
+  first-class.
 - **Root cause:** gun-path assumption in family grouping and audit.
 - **Recommendation:** add a melee family with the same slot/variant model; audit all 180 skins.
 - **Alternatives:** keep a single Knife family but audit every melee skin.
@@ -459,7 +462,9 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 - **Subsystem:** weapon export/UI.
 - **Evidence:** `AK_Hellfire_Lv1_Skin_C` exposes `BulletMeshOverride`, `BulletMaterialOverride`, `Shell Casing`,
   `BuddyMount`, `EffectContainerOverrides`; `AK_Hellfire_v3` exposes `ModelViewerFXC`, `StreamedVideo`,
-  `AttachmentOverrides`, `Uuid`. C# references only `Weapon 1P`, magazine and material overrides.
+  `AttachmentOverrides`, `Uuid`. Third pass: 1,599 levels with effect overrides, 1,471 with model-viewer FXC, 1,883
+  with video, 556 with bullet, 537 with shell, 593 with buddy mount; 943 chromas with attachment overrides, 983 with
+  model-viewer FXC, 895 with video. C# references only `Weapon 1P`, magazine and material overrides.
 - **Description:** level-specific bullets, shells, buddy mounts, FX and videos are ignored.
 - **Impact:** visual fidelity and provenance gaps; users cannot inspect why a level differs.
 - **Root cause:** exporter implemented the first visible mesh/material path only.
@@ -476,9 +481,10 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 
 - **Severity:** Medium.
 - **Subsystem:** Buddies/Flexes tabs, export.
-- **Evidence:** 40 buddy `AnimSequence`, 5 buddy AnimBPs; `Gunbuddy_Attachment_Afterglow_C` has `Charm Animation`,
-  `Idle FXC`, `Fire FXC`; 302 flex animations and explicit `CharacterAnims1P/UpperBody3P` on
-  `Equippable_Airhorn_Totem_C`.
+- **Evidence:** 929 buddies, 1 level each; 238 level animation refs, 42 idle FXC, 30 fire FXC, 921 charm meshes. 24
+  flexes; 8 with explicit maps (39 slots), 282 path-catalog animations, 18 model-viewer FX, 5 inspect FX.
+  `Gunbuddy_Attachment_Afterglow_C` has `Charm Animation`, `Idle FXC`, `Fire FXC`;
+  `Equippable_Airhorn_Totem_C` has `CharacterAnims1P/UpperBody3P`.
 - **Description:** only the model is exported; animations/FXC/sockets are not grouped.
 - **Impact:** buddies/flexes look static; source animation data is undiscoverable.
 - **Root cause:** model-first tab design.
@@ -513,8 +519,9 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 
 - **Severity:** Medium.
 - **Subsystem:** Maps tab, `MapExport`, `UnrealMapExport`.
-- **Evidence:** Ascent has 43 `.umap`, 40 `_BuiltData`, 25 `.ubulk`; `Ascent_UIData_C` has name, tactical
-  description, coordinates, icons and minimap transform; no code references `BuiltData`/`LightMap`/`MapToModeTags`.
+- **Evidence:** 28 map assets; **915 `.umap`, 853 `_BuiltData`, 585 `.ubulk`** under their folders; Ascent alone has
+  43/40/25. `Ascent_UIData_C` has name, tactical description, coordinates, icons and minimap transform; no code
+  references `BuiltData`/`LightMap`/`MapToModeTags`.
 - **Description:** the map tab is a flat name/export list; source structure/lighting is unused.
 - **Impact:** users cannot inspect sublevels, animated props, unsupported components or lighting fidelity.
 - **Root cause:** name-list-first map UI.

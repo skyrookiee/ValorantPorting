@@ -4,6 +4,10 @@ This document records the second pak-exploration pass performed after the consol
 It is documentation-only; no application source code was changed. The purpose is to answer one question with
 evidence: **what does the pak contain that the current tabs still do not represent?**
 
+> **Third-pass correction:** `30-complete-catalog-measurements.md` loads every primary asset and resolves the exact
+> counts. Use it for the authoritative numbers where this document uses an estimate (notably 178 ability path
+> objects / 130 ability roots, 5,220 melee slots, 2,746 levels / 2,997 chromas, 34 model finishers).
+
 The earlier inventory (file 20) established the global totals and the first-pass catalogs. This pass measured the
 large asset families that sit behind the tabs but were not counted independently: abilities, weapon attachments,
 melee content, finishers, buddies, totems, map sublevels and baked map data.
@@ -45,7 +49,7 @@ class names are not a UI taxonomy; primary-asset tags, base classes and explicit
 
 | Family | Packages | Top-level assets | Distinct classes | Key contents |
 |---|---:|---:|---:|---|
-| Ability folders (`/Characters/*/S0/Ability_*`) | **14,684** | **17,982** | **3,323** | 7,343 `AnimSequence`, 1,424 `AnimMontage`, 678 `ParticleSystem`, 174 `DataTable`, 169 `AbilityPrimaryAsset`, 123 `UIData`, 85 `SkeletalMesh`, 71 `StaticMesh`, 33 `AkAudioEvent` |
+| Ability folders (`/Characters/*/S0/Ability_*`) | **14,684** | **17,982** | **3,323** | 7,343 `AnimSequence`, 1,424 `AnimMontage`, 678 `ParticleSystem`, 174 `DataTable`, **178 `AbilityPrimaryAsset` path objects / 169 classes / 130 roots**, 123 `UIData`, 85 `SkeletalMesh`, 71 `StaticMesh`, 33 `AkAudioEvent` |
 | Weapon attachments (`/Equippables/Guns/Attachments/`) | **11,929** | **15,118** | **3,203** | 3,816 `Texture2D`, 2,914 `MaterialInstanceConstant`, 833 `ParticleSystem`, 481 `StaticMesh`, 253 `SkeletalMesh`, 139 `AnimSequence`, 92 `AnimMontage`, 18 `Skeleton`, 17 `AnimBlueprintGeneratedClass` |
 | Melee (`/Equippables/Melee/`) | **25,895** | **32,601** | **6,723** | 5,234 `MaterialInstanceConstant`, 3,459 `Texture2D`, 3,194 `ParticleSystem`, 2,464 `StaticMesh`, 1,787 `AnimSequence`, 1,449 `AnimMontage`, 302 `SkeletalMesh`, 81 `AnimBlueprintGeneratedClass`, 70 `Skeleton` |
 | Finishers (`/Equippables/Finishers/`) | **7,562** | **7,851** | **314** | 2,490 `MaterialInstanceConstant`, 1,394 `Material`, 1,189 `Texture2D`, 846 `StaticMesh`, 718 `ParticleSystem`, 284 animations, 131 `AkAudioEvent`, 45 `SkeletalMesh` |
@@ -75,7 +79,8 @@ package count. None of them is a separate top-level UI tab today.
 | Ability packages | 14,684 |
 | Ability top-level assets | 17,982 |
 | Distinct classes | 3,323 |
-| `AbilityPrimaryAsset_*` assets | **169** |
+| `AbilityPrimaryAsset_*` path objects | **178** |
+| Unique `AbilityPrimaryAsset_*` classes | **169** |
 | `UIData_*` assets | **123** |
 | `DataTable` assets | **174** |
 | Ability animations (`AnimSequence` + `AnimMontage`) | **8,767** |
@@ -87,15 +92,18 @@ package count. None of them is a separate top-level UI tab today.
 | `AnimBlueprintGeneratedClass` | 68 |
 | `AkAudioEvent` | 33 |
 | `PhysicsAsset` | 23 |
-| Ability folders | **121** |
-| Folders with a UI-eligible skel/static mesh | **61** |
-| Folders without one (effect-only or non-mesh) | **60** |
+| Ability roots | **130** |
+| Roots with a UI-eligible skel/static mesh | **61** |
+| Roots without one (effect-only or non-mesh) | **69** |
+| Roots with `CharacterAnims*` maps | **109** |
+| Explicit slots (root de-duplicated) | **2,098** |
+| Explicit slots (per primary-asset row) | **2,119** |
+| Ability-folder catalog animations | **8,750** |
 
-The 121 folders are 30 agents × four slots (Q/E/C/X), plus Rift's fifth folder, minus folders that do not use the
-`Ability_<letter>` naming. The 169 primary assets exceed 121 because some folders contain multiple ability variants
-(console, gun, multi-part). The registry reports **178 normalized `AbilityDataAsset`**; the 9-object difference is
-not reconciled in this pass (possible UIData/nested/differently named primary assets), so 169 is a measured subset,
-not a proven complete total.
+The 130 roots cover 30 agents plus subroots such as `Console`, `Gun`, `Glide` and map-target variants. The 178 path
+objects exceed 130 because some roots contain multiple primary assets. The 2,098 explicit slots are root-deduplicated;
+the per-primary-asset sum is 2,119. The registry reports **178 normalized `AbilityDataAsset`**, matching the 178 path
+objects; the earlier 169 figure was a unique-class count, not a total. This is now reconciled by the third pass.
 
 ### Ability data model (measured)
 
@@ -153,8 +161,8 @@ not a source-data absence.
 
 ### Effect-only abilities
 
-60 of 121 ability folders have no `Skelmesh`/`Staticmesh` under the folder. The current tab hides them completely.
-Examples include folders whose visual representation is particles, decals, walls, smoke, fire, or script-spawned
+69 of 130 ability roots have no `Skelmesh`/`Staticmesh` under the root. The current tab hides them completely.
+Examples include roots whose visual representation is particles, decals, walls, smoke, fire, or script-spawned
 objects. The source still has their `AbilityPrimaryAsset`, `UIData`, DataTables, animations and VFX. They should be
 metadata-only entries with an explicit “effects only” status, not absent rows.
 
@@ -211,7 +219,7 @@ attachment.
 | Melee assets | 32,601 |
 | Distinct classes | 6,723 |
 | Melee skins (`WeaponSkins` path `/Equippables/Melee/`) | **180** |
-| Melee levels | **299** |
+| Melee levels | **296** |
 | Melee chromas | **442** |
 | Melee animations | **3,236** (1,787 sequences + 1,449 montages) |
 | Melee `ParticleSystem` | 3,194 |
@@ -221,8 +229,8 @@ attachment.
 | Melee `AnimBlueprintGeneratedClass` | 81 |
 | Melee `Skeleton` | 70 |
 
-The 180 melee skins are **12.5% of all weapon skins** (180 / 1,443), **10.9% of all level-array entries**
-(299 / 2,754) and **14.7% of all chroma-array entries** (442 / 3,000). They are part of `WeaponSkins`, but
+The 180 melee skins are **12.5% of all weapon skins** (180 / 1,443), **10.8% of all resolved levels**
+(296 / 2,746) and **14.7% of all resolved chromas** (442 / 2,997). They are part of `WeaponSkins`, but
 `WeaponFamilies` skips them because the path has no `Guns` segment. Consequently:
 
 - `tabaudit` reports 20 families and 1,443 skins, but the families only account for 1,263 skins.
@@ -231,7 +239,17 @@ The 180 melee skins are **12.5% of all weapon skins** (180 / 1,443), **10.9% of 
   (`AnimationFilterOption.cs:66-70`). The melee animation folders are dominated by `FP_Core_Melee_*` (2,068 files)
   and `TP_Core_Melee_*` (286 files), so the melee animation view under-reports its own clips.
 
-A representative explicit-slot measurement:
+Exhaustive explicit-slot measurement (all 180 melee skins):
+
+```text
+180 skins × 29 slots = 5,220 explicit slot references
+  1P      2,520
+  UB 3P   2,340
+  LB 3P     360
+Missing   0
+```
+
+The 29-slot schema is identical on every melee skin. A representative map is `Melee_Nexus`:
 
 ```text
 animrelations Wushu Melee_Nexus
@@ -253,6 +271,10 @@ guns; the audit simply never visited melee.
 | Metric | Value |
 |---|---:|
 | Source folders | **61** |
+| Folders with ≥1 model | **34** |
+| Effect-only folders | **27** |
+| Model instances | **65** |
+| Chromas | **52** |
 | Packages / assets | 7,562 / 7,851 |
 | `SkeletalMesh` / `StaticMesh` | 45 / 846 |
 | `ParticleSystem` | 718 |
@@ -272,6 +294,9 @@ right source catalog; the model count is not.
 |---|---:|
 | Normalized buddies | **929** |
 | Packages / assets | 13,147 / 17,909 |
+| Levels per buddy | **1** |
+| Level rows with `Charm Animation` | **238** |
+| Level rows with `Idle FXC` / `Fire FXC` | **42 / 30** |
 | `SkeletalMesh` / `StaticMesh` | 180 / 630 |
 | `AnimSequence` | **40** |
 | `AnimBlueprintGeneratedClass` | 5 |
@@ -302,6 +327,9 @@ Only 40 buddy animations exist; this is a small, tractable set, not a reason to 
 | Normalized flexes | **24** |
 | Packages / assets | 1,270 / 1,503 |
 | Animations | **302** (187 sequences + 115 montages) |
+| Flex roots with `CharacterAnims*` maps | **8** |
+| Explicit slots | **39** |
+| Flex-folder catalog animations | **282** |
 | `SkeletalMesh` / `StaticMesh` | 32 / 66 |
 | `ParticleSystem` | 95 |
 | `AnimBlueprintGeneratedClass` | 18 |
@@ -325,6 +353,9 @@ FXC. The explicit maps are available and should be shown the same way as weapon 
 | `.umap` packages | **927** |
 | `MapDataAsset` normalized | **28** |
 | Named maps in the UI | 27 |
+| `.umap` under the 28 map folders | **915** |
+| `_BuiltData` under the 28 map folders | **853** |
+| `.ubulk` under the 28 map folders | **585** |
 | Ascent sublevels | **43** |
 | Ascent `_BuiltData` assets | **40** |
 | Ascent `.ubulk` files | 25 |
@@ -414,27 +445,27 @@ Legend: **Y** = present/measured, **P** = partial, **N** = not exposed, **?** = 
 |---|---|---|---|---|---|---|---|
 | Agents | 30 | Y | Y | Y | Y | Y | Agent audit 0 failures |
 | Agent UIData (description, tags, portraits, gradients) | 30 | Y | P (name/icon only) | P | N/A | N/A | ? |
-| Agent ability roster | 30 × 5 | Y | N (StartingEquippableClasses unused) | N | P (models only) | P | ? |
-| Ability primary assets | 169 | Y | N | N | N | N | ? |
+| Agent ability roster | 130 entries (4–5/agent) | Y | P (UIData read; Starting classes unused) | P (names/icons) | P (models only) | P | 30/30 agents |
+| Ability primary assets | 178 path / 169 classes / 130 roots | Y | P (models only) | P | P (models) | P | 61 roots with models |
 | Ability UIData (name/description/icon) | 123 | Y | P (name/key only) | P | N/A | N/A | ? |
-| Ability animations | 8,767 | Y | Y (catalog) | P (flat list) | Y | Y | No ability-specific audit |
+| Ability animations | 8,750 catalog / 8,767 seq+montage | Y | Y (catalog) | P (flat list) | Y | Y | No ability-specific audit |
 | Ability VFX | 678 | Y | N | N | N | N | ? |
 | Ability DataTables | 174 | Y | N | N | N | N | ? |
 | Skins | 1,443 | Y | Y | Y | Y | Y | 7,186 exports (prior) |
-| Skin levels/chromas (CDO array entries) | 2,754 / 3,000 | Y | Y | Y (selectors) | Y | Y | 0 CDO errors; null holes possible |
-| Melee skins | 180 | Y | P (not in families) | P (tiles) | P | P | No dedicated audit |
-| Melee explicit slots | 29 per representative skin | Y | P (Nexus only) | N | P | P | 0 missing for Nexus |
+| Skin levels/chromas (resolved) | **2,746 / 2,997** | Y | Y | Y (selectors) | Y | Y | 0 load errors |
+| Melee skins | 180 | Y | P (not in families) | P (tiles) | P | P | 180×29 slots audited |
+| Melee explicit slots | 180 × 29 = **5,220** | Y | Y | N | P | P | 0 missing |
 | Attachments | 15 data assets / 11,929 packages | Y | P | N | Y (applied) | Y | No dedicated audit |
 | Attachment animations | 139 / 92 | Y | Y (catalog) | N | P | P | ? |
-| Buddies | 929 | Y | Y | Y | Y (mesh) | Y | No dedicated audit |
-| Buddy animations | 40 | Y | Y (catalog) | N | N | N | ? |
-| Flexes | 24 | Y | Y | Y | Y (mesh) | Y | No dedicated audit |
-| Flex animations | 302 | Y | Y (catalog) | N | N | N | ? |
-| Finishers | 61 folders | Y | P (model subset) | P | P | P | No dedicated audit |
+| Buddies | 929 | Y | Y | Y | Y (mesh) | Y | 929 levels loaded |
+| Buddy animations | 40 assets / 238 refs | Y | Y (catalog) | N | N | N | 42 idle / 30 fire FXC |
+| Flexes | 24 | Y | Y | Y | Y (mesh) | Y | 24 roots loaded |
+| Flex animations | 302 class / 282 catalog | Y | Y (catalog) | N | N | N | 8 roots with maps |
+| Finishers | 61 folders | Y | Y | P (34 with models) | P | P | 27 effect-only |
 | Finisher VFX/audio | 718 / 131 | Y | N | N | N | N | ? |
-| Maps | 927 `.umap` / 28 data assets | Y | P | P (flat list) | Y | Y | Ascent 3,965 actors (prior) |
-| Map sublevels | 43 on Ascent | Y | P | N | P | P | ? |
-| Map baked lighting | 40 Ascent BuiltData | Y | N | N | N | N | ? |
+| Maps | 28 data assets / 915 sublevels | Y | P | P (flat list) | Y | Y | Ascent 3,965 actors (prior) |
+| Map sublevels | 915 total / 43 Ascent | Y | P | N | P | P | ? |
+| Map baked lighting | 853 total / 40 Ascent BuiltData | Y | N | N | N | N | ? |
 | Map UIData | 28 | Y | N | N | N/A | N/A | ? |
 | Animations (global) | 22,927 union | Y | Y | Y | Y | Y | Montage/Blender tests |
 | Sounds | 22,154 | Y | Y | Y | Y | Y | Prior tests |
@@ -445,10 +476,10 @@ Legend: **Y** = present/measured, **P** = partial, **N** = not exposed, **?** = 
 
 - It does not prove that every ability or finisher VFX can be reconstructed. It only proves the source assets are
   present and discoverable.
-- It does not measure the full melee slot population. Only `Melee_Nexus` was resolved (29 slots, 0 missing). The
-  other 179 melee skins remain a stated verification gap.
-- It does not prove that 60 effect-only ability folders have no mesh anywhere; it proves they have no
-  `Skelmesh`/`Staticmesh` directly under the folder. A script-spawned mesh elsewhere is possible.
+- The second pass measured only `Melee_Nexus`; the third pass resolved all 180 melee skins (29 slots each, 5,220
+  refs, 0 missing). The full audit is no longer a blocker; see `30-complete-catalog-measurements.md`.
+- It does not prove that 69 effect-only ability roots have no mesh anywhere; it proves they have no
+  `Skelmesh`/`Staticmesh` directly under the root. A script-spawned mesh elsewhere is possible.
 - It does not measure the full attachment permutation count per skin/chroma. The override maps are present; the
   combinatorial audit is future work.
 - It does not validate baked lighting reconstruction. The data exists; the exporter ignores it.
@@ -480,9 +511,9 @@ The scans write JSON under `%TEMP%\opencode\gold-export\`. They are research art
 The consolidated finding IDs live in `11-findings-catalog.md`. This pass adds F-21 through F-38. The inventory-related
 ones are:
 
-- F-21: ability catalog is model-only; 60/121 folders and 169 primary assets are not represented.
+- F-21: ability catalog is model-only; 178 primary objects / 130 roots, 69/130 roots and 2,098 slots not represented.
 - F-22: ability and melee animation filters exclude most source clips.
-- F-23: melee is outside the weapon-family audit; 180 skins / 299 levels / 442 chromas / 29-slot maps.
+- F-23: melee is outside the weapon-family audit; 180 skins / 296 levels / 442 chromas / 29-slot maps.
 - F-24: attachments are a first-class 11,929-package family with no browser.
 - F-25: pak-native UIData metadata is not used; the UI depends on an external API cache.
 - F-26: per-level/chroma model, bullet, shell, buddy-mount and effect overrides are not inspectable.

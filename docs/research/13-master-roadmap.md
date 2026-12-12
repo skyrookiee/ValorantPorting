@@ -260,14 +260,14 @@ Task IDs are stable and intended for later implementation agents.
 
 ### R-19 — Ability catalog from primary assets and UIData
 
-- **Problem:** the Abilities tab lists 100 model files; the source has 169 `AbilityPrimaryAsset_*`, 123 `UIData`, 174 tuning DataTables and 60/121 folders without a model.
+- **Problem:** the Abilities tab lists 100 model files; the source has **178 `AbilityPrimaryAsset_*` path objects / 169 classes / 130 roots**, 123 `UIData`, 174 tuning DataTables, 2,098 explicit slots and **69/130 roots without a model**.
 - **Findings:** F-21, F-25.
-- **Solution:** enumerate `AbilityPrimaryAsset_*`; load `Equippable` + `UIData`; classify `model`/`effect-only`/`script-spawned`/`unknown`; show slot, owner agent, description, icon, UUID, source path, DataTables, animations, VFX/audio.
+- **Solution:** enumerate `AbilityPrimaryAsset_*`; group by root; load `Equippable` + `UIData`; classify `model`/`effect-only`/`script-spawned`/`unknown`; show slot, owner agent, description, icon, UUID, source path, DataTables, animations, VFX/audio.
 - **Affected:** new `AbilityCatalog`; `MainViewModel.BuildAbilityList`; `AbilityItem`; `MainView.xaml`.
 - **Benefit:** complete ability discovery; no silent effect-only omissions.
 - **Complexity:** M.
 - **Dependencies:** UIData resolver, ability slot audit.
-- **Tests:** 169 rows or explained omissions; 60 effect-only rows; agent link resolves.
+- **Tests:** 178 rows / 130 roots; 61 model roots; 69 effect-only; 2,098 slots; agent link resolves.
 - **Acceptance:** every primary asset is represented; effect-only is labeled; no duplicate folder/model row.
 - **Priority:** P0.
 
@@ -286,14 +286,14 @@ Task IDs are stable and intended for later implementation agents.
 
 ### R-21 — Melee family and slot audit
 
-- **Problem:** 180 melee skins / 299 levels / 442 chromas are outside `WeaponFamilies` and `weaponaudit`; Nexus has 29 slots.
+- **Problem:** 180 melee skins / 296 levels / 442 chromas are outside `WeaponFamilies` and `weaponaudit`; all 180 expose 29 slots (5,220 refs, 0 missing).
 - **Findings:** F-23.
 - **Solution:** add a melee family; reuse `AnimationRelationships.ForWeapon`; audit every melee skin; add melee path/variant support to UI and pairing.
 - **Affected:** `AssetCatalog.WeaponFamilies`, `weaponaudit`, `AnimationPairs`, weapon UI.
 - **Benefit:** melee becomes first-class; complete slot coverage.
 - **Complexity:** M.
 - **Dependencies:** R-20.
-- **Tests:** 180/180 skins; slot counts; 0 non-null missing; representative export.
+- **Tests:** 180/180 skins; 29 slots each; 5,220 refs; 0 missing; representative export.
 - **Acceptance:** no melee skin is excluded; every non-null slot is reported.
 - **Priority:** P1.
 
@@ -325,7 +325,7 @@ Task IDs are stable and intended for later implementation agents.
 
 ### R-24 — Per-level and per-chroma override inspector
 
-- **Problem:** bullet/shell/buddy-mount/effect/video/wallpaper overrides are unread/unshown.
+- **Problem:** 1,599 levels carry effect overrides, 1,471 model-viewer FX, 1,883 videos, 556 bullets, 537 shells and 593 buddy mounts; 943 chromas override attachments. These are unread/unshown.
 - **Findings:** F-26.
 - **Solution:** parse and display all non-null overrides; classify exportable/metadata-only; include in manifest.
 - **Affected:** `ExportHelpers`, weapon detail model, `MainView.xaml`.
@@ -338,14 +338,14 @@ Task IDs are stable and intended for later implementation agents.
 
 ### R-25 — Buddy and flex animation sets
 
-- **Problem:** buddy idle/FXC and 302 flex animations are not grouped/exported.
+- **Problem:** 238 buddy animation refs, 42 idle FX, 30 fire FX and 8 flexes with 39 explicit slots are not grouped/exported.
 - **Findings:** F-27.
 - **Solution:** read `CharmAnimation`/FXC and totem `CharacterAnims*`; show/export the set; attach to the correct socket/hold.
 - **Affected:** `ExportHelpers`, add-on, Buddies/Flexes tabs.
 - **Benefit:** animated buddies/flexes; source relationships visible.
 - **Complexity:** S-M.
 - **Dependencies:** R-03.
-- **Tests:** Afterglow idle; Airhorn equip/idle; Action persistence.
+- **Tests:** Afterglow idle; Airhorn equip/idle; 238 buddy refs / 39 flex slots.
 - **Acceptance:** one buddy and one flex export with animation + FX metadata.
 - **Priority:** P1.
 

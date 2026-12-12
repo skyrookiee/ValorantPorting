@@ -53,6 +53,8 @@ They also separate measured results from hypotheses and blocked investigations.
 | [27-reliability-security-and-validation.md](27-reliability-security-and-validation.md) | UDP delivery semantics, local trust, updater, parser/cache safety, tests |
 | [28-performance-resource-and-scaling.md](28-performance-resource-and-scaling.md) | Benchmarks, workloads, dedup, lazy loading, budgets |
 | [29-references-and-reproduction.md](29-references-and-reproduction.md) | Report map, evidence index, source references, reproduction commands |
+| [30-complete-catalog-measurements.md](30-complete-catalog-measurements.md) | Exhaustive per-tab counts from every primary asset (third pass) |
+| [31-final-audit-report.md](31-final-audit-report.md) | Final synthesis: 20 core questions, coverage, feasibility, roadmap |
 
 `29-references-and-reproduction.md` contains the authoritative mapping from the assignment's proposed 00–29
 structure to these consolidated files. Use it when a later task refers to a section number rather than a filename.

@@ -47,8 +47,8 @@ Acceptance:
 
 ## Weapon skins
 
-Source: 1,443 normalized skins, **2,754 levels, 3,000 chromas** (CDO census), 20 gun families + **180 melee skins**,
-and 15 normalized attachment data assets (11,929 attachment packages).
+Source: 1,443 normalized skins, **2,746 levels, 2,997 chromas** (resolved CDO objects), 20 gun families + **180 melee
+skins**, and 15 normalized attachment data assets (11,929 attachment packages).
 
 Current: skin families sidebar, level selector, chroma/style selector, export, scene add, explicit slot summary,
 theme/tier, source path.
@@ -109,9 +109,9 @@ Acceptance:
 
 ## Abilities
 
-Source: 356 raw `AbilityDataAsset` entries / **169 `AbilityPrimaryAsset`**; 100 model files matching the UI rule;
-**60 of 121 ability folders have no model**; 8,767 ability animations, 174 tuning DataTables and 678 particle
-systems exist.
+Source: 356 raw `AbilityDataAsset` entries / **178 `AbilityPrimaryAsset` path objects / 169 classes / 130 roots**; 100
+model files matching the UI rule; **69/130 roots have no model**; 2,098 explicit slots; 8,750 path-catalog
+animations, 174 tuning DataTables and 678 particle systems exist.
 
 Current: filtered model list, icon/title/details, export, scene add, source path.
 
@@ -251,10 +251,10 @@ Each must have a defined entry point and must not duplicate asset ownership.
 | Tab | Source coverage | Relationship coverage | Export | Inspector | Status |
 |---|---|---|---|---|---|
 | Agents | Strong (30/30) | Partial (face/lower explicit; ability links missing) | Strong | Partial | Partial |
-| Weapons | Strong (1,443 + 180 melee) | Partial (slots shown; pairing name-based; melee unaudited) | Strong | Partial | Partial |
+| Weapons | Strong (1,443 + 180 melee / 5,220 slots) | Partial (slots shown; pairing name-based; melee unaudited in UI) | Strong | Partial | Partial |
 | Buddies | Strong (929) | Partial (levels/animation sets missing) | Strong | Partial | Partial |
 | Flexes | Strong (24) | Partial (302 animations/maps not grouped) | Strong | Partial | Partial |
-| Abilities | Partial (169 primary assets; 100 models; 60 effect-only hidden) | Partial | Strong for models | Partial | Partial |
+| Abilities | Partial (178 objects / 130 roots; 100 models; 69 effect-only hidden) | Partial | Strong for models | Partial | Partial |
 | Animations | Strong (22,927 union) | Partial (explicit filter/context added) | Single only | Partial | Partial |
 | Maps | Strong (927/27) | Partial (no sublevel/animated prop UI) | Strong | Missing | Partial |
 | Presets | N/A | Partial | Strong | Partial | Partial |

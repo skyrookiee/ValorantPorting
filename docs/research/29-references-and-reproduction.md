@@ -23,8 +23,9 @@ Documentation-only; no source code was changed in this pass.
 | Game paks | 70 files / 32.28 GB |
 | Pak path | `F:\Riot Games\VALORANT\live\ShooterGame\Content\Paks` |
 
-The second pass adds documents 21–29. It does not change source code. Any implementation task referenced here is a
-future task, not a completed change.
+The second pass adds documents 21–29; the third pass adds documents 30–31 (exact per-tab catalog measurements and the
+final synthesis). Neither changes source code. Any implementation task referenced here is a future task, not a
+completed change.
 
 ## 2. Requested structure → actual documents
 
@@ -62,6 +63,8 @@ The assignment proposed files 00–29. The library is consolidated; this table i
 | 27 Future Unreal readiness | `15-future-unreal-readiness.md` |
 | 28 Known limitations | `10-limitations-and-references.md`, `21`, `28` |
 | 29 Research references | this document |
+| Exact per-tab catalog counts | `30-complete-catalog-measurements.md` |
+| Final synthesis / 20 core questions | `31-final-audit-report.md` |
 
 ## 3. Evidence artifacts
 
@@ -77,7 +80,7 @@ They are not committed and may be regenerated. Key files:
 | Artifact | What it proves |
 |---|---|
 | `classscan-all.json` | 293,283 packages / 368,434 assets / 74,724 classes / 0 failures |
-| `classscan-Ability_.json` | 14,684 ability packages / 17,982 assets / 8,767 animations / 169 primary assets / 174 DataTables |
+| `classscan-Ability_.json` | 14,684 ability packages / 17,982 assets / 8,767 animations / 169 classes / 174 DataTables |
 | `classscan-Equippables_Guns_Attachments_.json` | 11,929 attachment packages / 15,118 assets / 3,816 textures |
 | `classscan-Equippables_Melee_.json` | 25,895 melee packages / 32,601 assets / 3,236 animations |
 | `classscan-Finisher.json` | 7,562 finisher packages / 7,851 assets / 718 particles |
@@ -88,8 +91,15 @@ They are not committed and may be regenerated. Key files:
 | `animstateaudit.json` | 30 agents / 211 explicit face/lower-body refs / 0 missing |
 | `weaponaudit.json` | 20 families / 561 explicit refs / 2 null / 0 missing |
 | `animrelations.json` | Wushu + Hellfire 10 + 26 slots / 0 missing |
-| `animrelations-melee.txt` | Melee Nexus 29 slots / 0 missing |
-| `skins.tsv` | 1,443 skins / 2,754 levels / 3,000 chromas / 0 errors |
+| `animrelations-melee.txt` | Representative Melee Nexus 29 slots / 0 missing |
+| `skins.tsv` | 1,443 skins / 2,754 array entries / 3,000 array entries / 0 errors; resolved 2,746/2,997 |
+| `deepprobe/out/abilities.json` | 178 ability objects / 130 roots / 2,098 slots / 8,750 catalog anims |
+| `deepprobe/out/melee.json` | 180 melee skins / 29 slots each / 5,220 refs / 0 missing |
+| `deepprobe/out/skins.json` | 2,746 resolved levels / 2,997 resolved chromas / override counts |
+| `deepprobe/out/buddies.json` | 929 buddies / 1 level / 238 anim refs / 42 idle FX / 30 fire FX |
+| `deepprobe/out/totems.json` | 24 flexes / 8 with maps / 39 slots / 282 anims |
+| `deepprobe/out/maps.json` | 28 maps / 915 umaps / 853 BuiltData / 585 ubulk |
+| `deepprobe/out/finishers.json` | 61 folders / 34 with models / 27 effect-only / 65 model instances |
 | `census.log` | Skin CDO census and family split |
 | `search-ability-paths.txt` | 14,999 ability file paths / folder census |
 | `search-misc.txt` | Melee/buddy/totem/attachment paths |
@@ -256,8 +266,9 @@ Set `VALORANT_PAKS` to override the pak root and `VALORANT_PORTING_AUDIT_OUT` to
 ## 8. Known limitations of this pass
 
 - Full 7,186-export and full Ascent native reload were not re-run on the latest HEAD.
-- Melee slot coverage was measured for one representative skin (Nexus), not all 180.
-- Ability `CharacterAnims*` coverage was sampled on Wushu, not audited across all 169 ability assets.
+- Melee slot coverage is complete: 180 skins × 29 slots = 5,220 refs, 0 missing (third pass).
+- Ability `CharacterAnims*` coverage is complete at the root level: 109/130 roots with maps, 2,098 slots (third
+  pass); per-ability map validation against the catalog still needs a loader test.
 - Attachment permutation counts per skin/chroma were not enumerated.
 - Morph target loss is documented as a code path; the number of source meshes with non-empty morph targets is not
   measured.

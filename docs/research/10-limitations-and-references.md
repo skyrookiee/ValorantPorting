@@ -15,11 +15,12 @@
 
 Second pass:
 
-- 14,684 ability packages / 17,982 assets / 169 primary assets / 123 UIData / 174 DataTables / 8,767 animations;
-  60/121 folders without a model.
+- 14,684 ability packages / 17,982 assets / **178 primary objects / 169 classes / 130 roots** / 123 UIData / 174
+  DataTables / 8,750 catalog animations; **69/130 roots without a model**.
 - 11,929 attachment packages / 15,118 assets / 3,816 textures.
-- 180 melee skins / 299 levels / 442 chromas; 29 explicit slots on `Melee_Nexus`, 0 missing.
-- 1,443 skin CDOs / 2,754 levels / 3,000 chromas in 5.31 s, 0 errors.
+- 180 melee skins / 296 levels / 442 chromas; 29 explicit slots on `Melee_Nexus`, 0 missing.
+- 1,443 skin CDOs / **2,746 resolved levels / 2,997 resolved chromas** in 5.31 s, 0 errors (array lengths
+  2,754/3,000 include null holes).
 - 40 buddy animations / 5 buddy animation blueprints; 302 flex animations.
 - Ascent 43 sublevels / 40 `_BuiltData` / 25 `.ubulk`; 1 global LevelSequence.
 - Wushu 12-mip texture export; Hellfire material 8 textures / 8 scalars / 1 vector / 0 switches.

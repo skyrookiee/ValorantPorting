@@ -71,7 +71,7 @@ What the shared panel still lacks for every asset type:
 ### Acceptance
 
 - 30/30 agents; no template duplicates.
-- Every agent shows its five ability slots and links to the same ability assets as the Abilities tab.
+- Every agent shows its 4–5 ability slots (130 entries total) and links to the same ability assets as the Abilities tab.
 - Every explicit face/lower-body slot is listed and clickable.
 - Missing model parts are reported, not silently omitted.
 
@@ -99,7 +99,7 @@ What the shared panel still lacks for every asset type:
 
 ### Missing
 
-- Melee as a measured family with its 180 skins / 299 levels / 442 chromas and 29-slot map.
+- Melee as a measured family with its 180 skins / 296 levels / 442 chromas and **5,220 explicit slots** (29/skin).
 - Attachment list and overrides.
 - Per-level model/bullet/shell/buddy-mount/effect overrides.
 - Wallpaper, streamed video, UUID.
@@ -193,7 +193,7 @@ What the shared panel still lacks for every asset type:
 
 ### Missing
 
-- 169 `AbilityPrimaryAsset` rows; 60/121 folders with no model.
+- **178 `AbilityPrimaryAsset` path objects / 169 classes / 130 roots**; 69/130 roots with no model; 2,098 slots.
 - Description and pak `DisplayIcon`.
 - Ability roster links from agents.
 - Explicit `CharacterAnims*` maps.
@@ -271,7 +271,7 @@ What the shared panel still lacks for every asset type:
 
 ### Acceptance
 
-- Ascent inspector shows 43 sublevels and counts matching the manifest.
+- Ascent inspector shows 43 sublevels and counts matching the manifest (28 map assets / 915 sublevels total).
 - Unsupported components and animated props are visible.
 - Export selection can include/exclude sublevels without silent data loss.
 
@@ -343,7 +343,7 @@ What the shared panel still lacks for every asset type:
 | View | Source | Why |
 |---|---|---|
 | Attachments | 15 data assets / 11,929 packages | 3,816 textures, 139+92 animations, per-skin overrides |
-| Chroma/levels | 2,754 levels / 3,000 chromas | Variant-specific models, FX, videos |
+| Chroma/levels | 2,746 levels / 2,997 chromas | Variant-specific models, FX, videos |
 | Buddy levels | 929 levels | Attachment/animation per level |
 | VFX metadata | 18,092 particle systems | Effect-only abilities/finishers, muzzle/impact/ambient |
 | Materials/textures | 47,403 MIC / 61,385 textures | Fidelity inspection |
