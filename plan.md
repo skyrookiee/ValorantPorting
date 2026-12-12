@@ -826,7 +826,9 @@ textures (metadata-only), and the Ascent SwitchRoom prop Action persists on its 
 - **Evidence:** docs 10, 28; F-07.
 - **Acceptance:** prior counts reproduced or differences explained.
 
-**Gate 6:** fidelity + benchmarks + full regression pass.
+**Gate 6:** fidelity + benchmarks + full regression pass. **Partially closed 2026-12-12:** FID-01 (structural mesh),
+FID-02 (animation timing/events), FID-03 (Ascent 6,136 instances/148 lights) and FID-04 (benchmarks, map-memory
+exception) pass. FID-05 full 7,186-export/Ascent native reload regression remains unrun on latest HEAD.
 
 ---
 
