@@ -204,8 +204,8 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 
 | ID | Status | Phase |
 |---|---|---|
-| R-01 | todo | 0 |
-| R-02 | todo | 0 |
+| R-01 | active | 0 |
+| R-02 | done | 0 |
 | R-16 | todo | 0 |
 | FND-04 | todo | 0 |
 | FND-05 | todo | 0 |
@@ -271,6 +271,10 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 - **Acceptance:** view counts equal `classscan`/`animindex`; cache invalidation tests pass; no duplicate header scans.
 - **Tests:** cold/warm, corrupted cache, truncated cache, changed package, deleted package, concurrent read.
 - **Deps:** none.
+- **Evidence 2026-12-12:** `GoldExport.exe metaindex` cold **35.5 s**, **293,283 packages / 368,434 assets /
+  74,724 classes / 21,886 animations / 0 failed**; warm cache **0.375 s**. `AnimationIndex` now delegates to the same
+  scan; `animindex` reports **21,886 indexed / 22,823 path / 22,927 union / 104 outside /anim**. Dependency closure
+  remains delegated to `AssetIndex`; R-01 stays active until its dependency view is folded in.
 
 #### R-02 — Animation index state/refresh
 
@@ -279,6 +283,9 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 - **Work:** state machine, progress, refresh catalogs, preserve selection/search/favorites.
 - **Acceptance:** union count 22,927; 104 outside-`/anim` examples searchable without restart.
 - **Tests:** cold start, completion, refresh, selection preserved, no duplicates.
+- **Evidence 2026-12-12:** `AnimationIndexState`/`AnimationCatalogCount` added to `MainViewModel` and bound in the
+  Animations tab; background completion calls `ApplyAnimationCatalog` with a generation guard and restores the
+  selected item. `selftest` **15/15**; warm `animindex` **6.29 s** / `scanned=0` / 21,886 entries.
 
 #### R-16 — Cache/versioning hardening
 

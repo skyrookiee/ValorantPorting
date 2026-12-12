@@ -12,6 +12,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CUE4Parse.FileProvider;
+using CUE4Parse.UE4.AssetRegistry.Objects;
 using CUE4Parse.UE4.Assets.Exports;
 using ValorantPorting.AppUtils;
 using ValorantPorting.Export;
@@ -369,6 +371,11 @@ public partial class MainViewModel : ObservableObject
     private string? followedFilterKey;
     private (string Folder, string[] Prefixes, bool SharedAgentAnimations)? activeAnimationFilter;
     private HashSet<string>? explicitFilterKeys;
+    private int animationListGeneration;
+
+    // Visible index state for the Animations tab: path-only, building progress, or complete with entry count.
+    [ObservableProperty] private string animationIndexState = "Index: path scan";
+    [ObservableProperty] private string animationCatalogCount = "";
 
     public event Action? AnimationFilterChanged;
     public event Action? AbilitiesLoaded;
@@ -1346,6 +1353,9 @@ public partial class MainViewModel : ObservableObject
         var registry = AppVM.CUE4ParseVM.AssetDataBuffers.Where(a => a is not null).ToList();
         var animationIndexPath = Path.Combine(App.DataFolder.FullName, "animation-index.json");
         var animationIndex = AnimationIndex.TryLoadCurrent(animationIndexPath, provider, MapExport.LastGameUpdate());
+        AnimationIndexState = animationIndex == null
+            ? "Index: path scan (building in background)"
+            : $"Index: complete · {animationIndex.Entries.Count:N0}";
         if (animationIndex == null)
         {
             _ = Task.Run(() =>
@@ -1355,27 +1365,45 @@ public partial class MainViewModel : ObservableObject
                     var built = AnimationIndex.LoadOrBuild(provider, animationIndexPath, MapExport.LastGameUpdate(),
                         (done, total) =>
                         {
-                            if (done % 10000 == 0) AppLog.Information($"Animation index: {done}/{total} packages.");
+                            if (done % 10000 != 0 && done != total) return;
+                            Application.Current.Dispatcher.BeginInvoke(() =>
+                                AnimationIndexState = $"Index: building {done:N0}/{total:N0}…");
                         });
-                    AppLog.Information($"Animation index built: {built.Index.Entries.Count} assets ({built.Failed} failed). " +
-                                       "Restart the app to include newly discovered entries.");
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        AnimationIndexState = $"Index: complete · {built.Index.Entries.Count:N0}";
+                        ApplyAnimationCatalog(provider, registry, built.Index.Entries);
+                    });
+                    AppLog.Information($"Animation index ready: {built.Index.Entries.Count:N0} assets ({built.Failed} failed).");
                 }
                 catch (Exception ex)
                 {
+                    Application.Current.Dispatcher.BeginInvoke(() =>
+                        AnimationIndexState = "Index: path scan (build failed)");
                     AppLog.Warning($"Animation index could not be built ({ex.Message}); using the path scan only.");
                 }
             });
         }
 
-        var items = AnimationCatalog.WithFullBodyPairs(AnimationCatalog.Build(provider, registry, animationIndex?.Entries))
+        ApplyAnimationCatalog(provider, registry, animationIndex?.Entries);
+    }
+
+    // Rebuilds the Animations list from a path catalog plus optional class-index entries. Used on first load and when
+    // the background index finishes, so new entries appear without restarting the app.
+    private void ApplyAnimationCatalog(IFileProvider provider, List<FAssetData> registry,
+        IReadOnlyList<AnimationIndex.Entry>? indexed)
+    {
+        var selectedName = SelectedAnimation?.Name;
+        var items = AnimationCatalog.WithFullBodyPairs(AnimationCatalog.Build(provider, registry, indexed))
             .OrderBy(a => a.Title, StringComparer.OrdinalIgnoreCase)
             .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-
+        var generation = ++animationListGeneration;
         Animations = new ObservableCollection<AnimationItem>(items);
-        AppLog.Information($"Animation list loaded: {items.Count} entries" +
-                           (animationIndex is null ? " (class index not built yet)" : $" (class index: {animationIndex.Entries.Count})") + ".");
-        MemoryHelper.ReleaseAfterLoading("Animation list loaded");
+        AnimationCatalogCount = $"{items.Count:N0} listed";
+        RestoreSelectedAnimation(selectedName);
+        AppLog.Information($"Animation list loaded: {items.Count:N0} entries" +
+                           (indexed is null ? " (class index not built yet)" : $" (class index: {indexed.Count:N0})") + ".");
 
         // montages: hide the ones that only repeat animations already listed, mark the ones playing several in a row
         Task.Run(() =>
@@ -1383,18 +1411,30 @@ public partial class MainViewModel : ObservableObject
             var result = AnimationMontages.ClassifyCached(provider, items, MapExport.LastGameUpdate());
             Application.Current.Dispatcher.Invoke(() =>
             {
+                if (generation != animationListGeneration) return;
                 foreach (var (montage, clips) in result.Sequences) montage.MakeSequence(clips);
                 foreach (var (clip, montage) in result.Wrappers) clip.Wrapper = montage;
                 foreach (var additive in result.Additive) additive.IsAdditive = true;
                 // (a "full body" pair of two hidden halves, e.g. two blend spaces, goes too)
-                Animations = new ObservableCollection<AnimationItem>(items.Where(i => !result.Hidden.Contains(i) &&
-                    !(i.Kind == EAnimationKind.FullBody && (result.Hidden.Contains(i.UpperHalf!) || result.Hidden.Contains(i.LowerHalf!)))));
+                var visible = items.Where(i => !result.Hidden.Contains(i) &&
+                    !(i.Kind == EAnimationKind.FullBody && (result.Hidden.Contains(i.UpperHalf!) || result.Hidden.Contains(i.LowerHalf!))))
+                    .ToList();
+                Animations = new ObservableCollection<AnimationItem>(visible);
+                AnimationCatalogCount = $"{visible.Count:N0} listed";
+                RestoreSelectedAnimation(selectedName);
                 AnimationFilterChanged?.Invoke();
                 AppLog.Information($"Animation list: {result.Hidden.Count} hidden (montages repeating listed animations, blend spaces " +
                                    $"and other non-animations), {result.Sequences.Count} sequences, {result.Additive.Count} additive.");
             });
             MemoryHelper.ReleaseAfterLoading("Animation montages sorted");
         });
+    }
+
+    private void RestoreSelectedAnimation(string? name)
+    {
+        if (string.IsNullOrEmpty(name)) return;
+        var match = Animations.FirstOrDefault(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (match != null) SelectedAnimation = match;
     }
 
     [RelayCommand]

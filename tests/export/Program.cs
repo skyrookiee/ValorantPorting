@@ -2734,6 +2734,25 @@ internal static class Program
             return rows.Count > 0 ? 0 : 1;
         }
 
+        if (args.Contains("metaindex"))
+        {
+            var indexPath = Path.Combine(outDir, "metadata-index.json");
+            var result = MetadataIndex.LoadOrBuild(vm.Provider, indexPath, MapExport.LastGameUpdate(),
+                (done, total) =>
+                {
+                    if (done % 10000 == 0 || done == total)
+                        Console.WriteLine("METAINDEX_PROGRESS " + done + "/" + total);
+                });
+            Console.WriteLine($"METAINDEX packages={result.Index.Packages} assets={result.Index.Assets} " +
+                              $"classes={result.Index.Classes} animations={result.Index.Animations.Count} " +
+                              $"scanned={result.Scanned} failed={result.Failed} fromCache={result.FromCache} " +
+                              $"elapsedMs={result.ElapsedMilliseconds} cache={result.CachePath}");
+            var top = result.Index.ClassCounts.OrderByDescending(pair => pair.Value).Take(12);
+            foreach (var (className, count) in top)
+                Console.WriteLine($"METAINDEX_CLASS {className} {count}");
+            return result.Failed == 0 ? 0 : 1;
+        }
+
         if (args.Contains("animindex"))
         {
             var indexPath = Path.Combine(outDir, "animation-index.json");
@@ -3108,6 +3127,13 @@ internal static class Program
             "/Game/Maps/Ascent/Ascent");
         Check("map world rejects non-map",
             AssetCatalog.MapWorldFromAssetPath("/Game/Maps/Ascent/Ascent.Ascent") == null);
+        Check("metadata animation class", MetadataIndex.IsAnimationClass("AnimSequence"));
+        Check("metadata rejects non-animation", !MetadataIndex.IsAnimationClass("Texture2D"));
+        Check("metadata missing cache", MetadataIndex.TryLoad(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json")) == null);
+        var corruptCache = Path.Combine(Path.GetTempPath(), "vp-corrupt-" + Guid.NewGuid().ToString("N") + ".json");
+        File.WriteAllText(corruptCache, "{not json");
+        Check("metadata corrupt cache", MetadataIndex.TryLoad(corruptCache) == null);
+        try { File.Delete(corruptCache); } catch { }
 
         var unsafeName = ExportManifest.SafeName("A/B:C*D?E");
         Check("safe file name", unsafeName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0);

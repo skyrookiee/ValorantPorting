@@ -409,3 +409,28 @@ Buddy_809_tp:        8 armatures, 1 Action persisted (VP_ANIMSET_OK 1)
 The melee is attached to `R_WeaponPoint`; the buddy charm, gun, magazine and RedDot are separate armatures. Melee LODs
 and agent LODs are separate armatures. Only an idle was applied; melee attacks and buddy idle/FXC were not tested.
 See `35-melee-and-buddy-blender-experiments.md`.
+
+## Phase 0 execution — MetadataIndex and animation state
+
+Implemented `ValorantPorting/Export/MetadataIndex.cs`:
+
+- One parallel header scan over all `.uasset`/`.umap` packages.
+- Counts: **293,283 packages / 368,434 assets / 74,724 classes / 21,886 animations / 0 failed**.
+- Cold **35.5 s**; warm **0.375 s** (cached).
+- Cache schema `valorantporting.metadata-index/2`, atomic temp+move.
+- `MetadataIndex.IsAnimationClass` / `TryLoad` / `TryLoadCurrent` / `LoadOrBuild`.
+
+`AnimationIndex` now delegates to `MetadataIndex.LoadOrBuild`; old animation-index caches remain readable. `animindex`
+warm run reports `indexed=21886 path_catalog=22823 indexed_catalog=22927 missing_from_path=104`.
+
+`MainViewModel` now exposes `AnimationIndexState` and `AnimationCatalogCount`; the Animations tab binds the state text.
+When the background index completes, `ApplyAnimationCatalog` rebuilds the list with a generation guard, restores the
+selected item and re-runs montage classification without a restart.
+
+Evidence:
+
+```text
+METAINDEX packages=293283 assets=368434 classes=74724 animations=21886 scanned=293283 failed=0 fromCache=False elapsedMs=35515
+METAINDEX ... fromCache=True elapsedMs=375
+SELFTEST passed=15 failed=0
+```
