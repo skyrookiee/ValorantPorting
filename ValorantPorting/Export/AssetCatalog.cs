@@ -52,6 +52,9 @@ public static class AssetCatalog
     public static List<string> Charms(IEnumerable<FAssetData> registry) =>
         NormalizedPrimaryAssets(registry, "EquippableCharmDataAsset");
 
+    public static List<string> Attachments(IEnumerable<FAssetData> registry) =>
+        NormalizedPrimaryAssets(registry, "EquippableAttachmentDataAsset");
+
     // Registry map assets. The Maps tab additionally requires a matching .umap and a name from valorant-api.com;
     // this is the pak-side inventory, including maps the external name list does not know yet.
     public static List<string> MapAssets(IEnumerable<FAssetData> registry) =>

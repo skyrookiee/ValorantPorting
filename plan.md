@@ -214,7 +214,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-21 / CAT-04 | done | 1 |
 | CAT-03 | done | 1 |
 | R-24 | done | 1 |
-| R-22 / CAT-05 | todo | 1 |
+| R-22 / CAT-05 | done | 1 |
 | R-25 / CAT-06 | todo | 1 |
 | CAT-07 / R-12 | todo | 1 |
 | R-23 / CAT-09 | todo | 1 |
@@ -409,6 +409,12 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
 - **Evidence:** docs 21, 23; F-24.
 - **Acceptance:** every override resolves; 11,929-package family discoverable; no duplicate attachment row.
 - **Tests:** all overrides resolve; selected attachment used in export.
+- **Evidence 2026-12-12:** new `AttachmentCatalog` resolves all 15 `EquippableAttachmentDataAsset` rows:
+  `ATTACHMENTCATALOG registry=15 rows=15 sockets=15 bases=15 uuids=15 meshes=15 familyPackages=11929
+  familyFiles=15550 duplicates=0`. Each row shows socket, gun, base attachment, 1P/3P model and family
+  animation/FX counts; the weapon panel lists the 15-row browser and the selected skin/chroma override chain.
+  Skin/chroma overrides were already resolved by `WeaponDetailCatalog` (943 chroma overrides, 779 skin maps).
+  `selftest` **37/37**.
 
 #### R-25 / CAT-06 — Buddy and flex animation sets
 

@@ -57,6 +57,12 @@ public partial class MainViewModel : ObservableObject
     public Visibility WeaponOverridesVisibility =>
         string.IsNullOrEmpty(WeaponOverrides) ? Visibility.Collapsed : Visibility.Visible;
     private WeaponDetailCatalog.SkinDetail? weaponDetail;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AttachmentBrowserVisibility))]
+    private ObservableCollection<AttachmentRow> attachmentBrowser = new();
+    public Visibility AttachmentBrowserVisibility =>
+        AttachmentBrowser.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    private bool attachmentBrowserLoaded;
     private string selectedWeaponChroma = "";
     public string SelectedWeaponChroma
     {
@@ -194,6 +200,7 @@ public partial class MainViewModel : ObservableObject
         }
         if (type == EAssetType.Weapon)
         {
+            LoadAttachmentBrowser(provider);
             _ = Task.Run(() =>
             {
                 var detail = WeaponDetailCatalog.Build(provider, path);
@@ -269,7 +276,29 @@ public partial class MainViewModel : ObservableObject
         var chroma = detail.Chromas.FirstOrDefault(item =>
                          item.Path.Equals(SelectedWeaponChroma, StringComparison.OrdinalIgnoreCase)) ??
                      detail.Chromas.FirstOrDefault();
-        WeaponOverrides = WeaponDetailCatalog.Describe(level, chroma);
+        WeaponOverrides = WeaponDetailCatalog.Describe(level, chroma, detail);
+    }
+
+    // One-time attachment browser for the whole family; the 15 registry assets, not 11,929 packages.
+    private void LoadAttachmentBrowser(IFileProvider provider)
+    {
+        if (attachmentBrowserLoaded) return;
+        attachmentBrowserLoaded = true;
+        var registry = AppVM.CUE4ParseVM?.AssetDataBuffers?.Where(item => item is not null).ToList() ?? new();
+        _ = Task.Run(() =>
+        {
+            var entries = AttachmentCatalog.Build(provider, AssetCatalog.Attachments(registry));
+            var rows = entries.Select(entry => new AttachmentRow
+            {
+                Label = $"{entry.Socket} · {entry.Gun}",
+                Details = AttachmentCatalog.Describe(entry) + Environment.NewLine + entry.Base,
+            }).ToList();
+            Application.Current.Dispatcher.Invoke(() =>
+            {
+                AttachmentBrowser = new ObservableCollection<AttachmentRow>(rows);
+                OnPropertyChanged(nameof(AttachmentBrowserVisibility));
+            });
+        });
     }
 
     partial void OnSelectedLevelChanged(int value) => RefreshWeaponOverrides();

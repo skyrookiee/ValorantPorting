@@ -58,6 +58,7 @@ public sealed class WeaponDetailCatalog
         public string Wallpaper = "";
         public string Uuid = "";
         public string DefaultChroma = "";
+        public List<Override> AttachmentOverrides = new();
         public List<LevelDetail> Levels = new();
         public List<ChromaDetail> Chromas = new();
         public int SkinAttachmentOverrides;
@@ -82,6 +83,7 @@ public sealed class WeaponDetailCatalog
         };
         detail.HasSkinAttachmentOverrides = MapOf(cdo, "AttachmentOverrides").Count > 0;
         detail.HasDirectSkinAttachmentOverrides = MapDirect(cdo, "AttachmentOverrides").Count > 0;
+        detail.AttachmentOverrides = MapOf(cdo, "AttachmentOverrides");
         if (string.IsNullOrEmpty(detail.Name)) detail.Name = ShortName(path);
 
         var levels = ClassArray(provider, cdo, "Levels");
@@ -135,7 +137,7 @@ public sealed class WeaponDetailCatalog
         return detail;
     }
 
-    public static string Describe(LevelDetail? level, ChromaDetail? chroma)
+    public static string Describe(LevelDetail? level, ChromaDetail? chroma, SkinDetail? skin = null)
     {
         var lines = new List<string>();
         if (level != null)
@@ -163,6 +165,12 @@ public sealed class WeaponDetailCatalog
             if (chroma.AttachmentOverrides.Count > 0) parts.Add($"attachments {chroma.AttachmentOverrides.Count}");
             lines.Add(string.Join(" · ", parts));
             foreach (var attachment in chroma.AttachmentOverrides.Take(12))
+                lines.Add($"  {ShortName(attachment.Property)} -> {ShortName(attachment.Path)}");
+        }
+        if (skin != null && skin.AttachmentOverrides.Count > 0)
+        {
+            lines.Add($"Skin attachments {skin.AttachmentOverrides.Count}");
+            foreach (var attachment in skin.AttachmentOverrides.Take(12))
                 lines.Add($"  {ShortName(attachment.Property)} -> {ShortName(attachment.Path)}");
         }
         return string.Join(Environment.NewLine, lines);

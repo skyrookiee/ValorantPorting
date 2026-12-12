@@ -2830,6 +2830,32 @@ internal static class Program
                    manifest.SelectedWeaponChroma.Contains("AK_Hellfire_v1", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
         }
 
+        if (args.Contains("attachmentcatalog"))
+        {
+            var paths = AssetCatalog.Attachments(vm.AssetDataBuffers);
+            var attachments = AttachmentCatalog.Build(vm.Provider, paths);
+            var familyKeys = vm.Provider.Files.Keys
+                .Where(key => key.Contains("/Equippables/Guns/Attachments/", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var familyPackages = familyKeys.Count(key => key.EndsWith(".uasset", StringComparison.OrdinalIgnoreCase));
+            Console.WriteLine($"ATTACHMENTCATALOG registry={paths.Count} rows={attachments.Count} " +
+                              $"sockets={attachments.Count(a => a.Socket.Length > 0)} " +
+                              $"bases={attachments.Count(a => a.Base.Length > 0)} " +
+                              $"uuids={attachments.Count(a => a.Uuid.Length > 0)} " +
+                              $"meshes={attachments.Count(a => a.Mesh1P.Length > 0 || a.Mesh3P.Length > 0)} " +
+                              $"animations={attachments.Sum(a => a.Animations)} " +
+                              $"particles={attachments.Sum(a => a.Particles)} " +
+                              $"packages={attachments.Sum(a => a.Packages)} " +
+                              $"familyPackages={familyPackages} familyFiles={familyKeys.Count} " +
+                              $"duplicates={attachments.Count - attachments.Select(a => a.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count()}");
+            foreach (var attachment in attachments)
+                Console.WriteLine($"ATTACHMENT {attachment.Socket}|{attachment.Gun}|{attachment.Name}|" +
+                                  $"base={attachment.Base}|1p={attachment.Mesh1P}|3p={attachment.Mesh3P}|" +
+                                  $"anims={attachment.Animations}|fx={attachment.Particles}|models={attachment.Models}|" +
+                                  $"packages={attachment.Packages}|uuid={attachment.Uuid}");
+            return attachments.Count > 0 ? 0 : 1;
+        }
+
         if (args.Contains("metaindex"))
         {
             var indexPath = Path.Combine(outDir, "metadata-index.json");
@@ -3339,6 +3365,21 @@ internal static class Program
         Check("weapon detail level", detailText.Contains("Lv4", StringComparison.Ordinal));
         Check("weapon detail effect", detailText.Contains("effects 1", StringComparison.Ordinal));
         Check("weapon detail chroma", detailText.Contains("attachments 1", StringComparison.Ordinal));
+        Check("attachment display name",
+            AttachmentCatalog.DisplayName(
+                "/Game/Equippables/Guns/Rifles/AK/Attachments/Reflex/RedDot/Attachment_AK_ReflexPrimaryAsset.Attachment_AK_ReflexPrimaryAsset_C") ==
+            "Attachment_AK_Reflex");
+        Check("attachment socket",
+            AttachmentCatalog.SocketLabel(
+                "/Game/Equippables/Guns/_Core/Attachments/Sockets/AttachmentSocket_ReflexPrimaryAsset.AttachmentSocket_ReflexPrimaryAsset_C") ==
+            "Reflex");
+        Check("attachment describe",
+            AttachmentCatalog.Describe(new AttachmentCatalog.AttachmentEntry
+            {
+                Socket = "Reflex",
+                Gun = "AK",
+                Animations = 2,
+            }).Contains("Reflex · AK · 2 anim", StringComparison.Ordinal));
 
         Console.WriteLine("SELFTEST passed=" + passed + " failed=" + failed);
         return failed == 0 ? 0 : 1;

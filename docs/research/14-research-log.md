@@ -632,3 +632,18 @@ WEAPONMANIFEST level=0 chroma=/Game/.../Chromas/v1/AK_Hellfire_v1_PrimaryAsset..
 
 The weapon panel shows the selected level/chroma overrides; level changes rebuild it and StyleSelector pushes the
 selected chroma. `selftest` **34/34**.
+
+## Phase 1 — Attachment browser (R-22/CAT-05)
+
+Added `ValorantPorting/Export/AttachmentCatalog.cs`:
+
+- Resolves the 15 normalized `EquippableAttachmentDataAsset` registry rows (30 raw).
+- Per row: socket, gun, base attachment, UIData, UUID, 1P/3P model, family animation/FX/model/package counts.
+- The 11,929-package attachment family is discoverable without materializing 11,929 rows.
+
+```text
+ATTACHMENTCATALOG registry=15 rows=15 sockets=15 bases=15 uuids=15 meshes=15
+                  familyPackages=11929 familyFiles=15550 duplicates=0
+```
+
+The weapon panel lists the 15-row browser plus the selected skin/chroma override chain. `selftest` **37/37**.
