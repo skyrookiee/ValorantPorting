@@ -6,7 +6,8 @@
 - Independent class scan of all 293,283 packages.
 - Animation class index of 21,886 assets; 104 animations outside `/anim`.
 - 30 agents with 211 explicit face/lower-body references, 0 missing from the catalog.
-- 20 weapon families with 561 explicit animation-slot references, 2 literal nulls.
+- 20 representative weapon families with 561 explicit animation-slot refs, 2 literal nulls; the third pass loaded
+  all 1,443 skins and found **38,769 slots** (0 non-placeholder missing).
 - Tab source counts (agents, skins, families, buddies, flexes, abilities, animations, maps, sounds, finishers).
 - Blender 5.2.2 action persistence, LODs, markers, sockets and FP scene reuse.
 - Gun contact diagnostic before/after animation.

@@ -145,6 +145,69 @@ Every melee skin uses the same 29-slot schema. This makes melee the largest meas
 project: 5,220 refs, all resolved against the 22,823-entry path catalog. The 20 gun families measured earlier
 contribute 561 refs; the original 561 figure was never a total weapon-slot count.
 
+### All weapon skins (third pass)
+
+The exhaustive pass also loaded every one of the 1,443 skins (guns + melee) and read its `CharacterAnims*` maps:
+
+| Metric | Value |
+|---|---:|
+| Skins loaded | **1,443** |
+| Load errors | **0** |
+| Total explicit slots | **38,769** |
+| `CharacterAnims1P` | 16,271 |
+| `CharacterAnimsUpperBody3P` | 14,664 |
+| `CharacterAnimsAltModeUpperBody3P` | 3,128 |
+| `CharacterAnimsAltmode1P` | 2,539 |
+| `CharacterAnimsLowerBody3P` | 2,127 |
+| `CharacterAnimsAltModeLowerBody3P` | 40 |
+| Literal `None` refs | 88 |
+| `FP_NullAdd` placeholder refs | 150 |
+| Other unresolved refs | **0** |
+
+Slot distribution:
+
+| Slots | Skins |
+|---:|---:|
+| 18 | 56 |
+| 20 | 41 |
+| 21 | 326 |
+| 24 | 58 |
+| 25 | 68 |
+| 26 | 280 |
+| 27 | 126 |
+| 28 | 70 |
+| 29 | 180 (melee) |
+| 36 | 53 |
+| 37 | 5 |
+| 38 | 92 |
+| 39 | 48 |
+| 42 | 40 |
+
+The 38,769 total is **69×** the representative 561 gun-family figure. A UI that shows only the base family's 26 slots
+is hiding the majority of the relationship data. `FP_NullAdd` is a real placeholder asset outside `/anim`; it is not
+a missing animation. No non-placeholder reference is unresolved.
+
+## 3c. UI icon and portrait resolvability
+
+The third pass checked every `DisplayIcon`, portrait and swatch reference against the provider file set:
+
+| Kind | Non-empty refs | Resolve | Absent fields |
+|---|---:|---:|---:|
+| Agent (icon, killfeed, minimap, portrait, background) | 150 | **150** | 0 |
+| Ability `DisplayIcon` | 171 | **171** | 7 (passives) |
+| Skin `DisplayIcon` | 1,396 | **1,396** | 47 |
+| Chroma `FullRender` | 2,997 | **2,997** | 0 |
+| Chroma `Swatch` | 2,111 | **2,111** | 886 |
+| Chroma `DisplayIcon` | 2,768 | **2,768** | 229 |
+| Buddy `DisplayIcon` | 929 | **929** | 0 |
+| Flex `DisplayIcon` | 24 | **24** | 0 |
+| Map icons/backgrounds | 90 | **90** | 22 |
+
+**Every non-empty icon reference resolves to a package file.** The 1,191 “missing” fields are absent source
+properties, not broken paths: 7 ability passives, 47 skins, 1,115 chroma fields (mostly swatches) and 22 map fields.
+This means the UI can show pak-native icons/portraits for agents, buddies, flexes, chroma full renders and most
+skins/maps without valorant-api. The fallback is needed only for the absent fields.
+
 ## 4. Buddies
 
 | Metric | Value |
@@ -277,7 +340,7 @@ shader-driven and should be metadata-only rows. The 14-model outlier is a useful
 | 169 ability primary assets | **178** path objects / 169 classes / **130 roots** |
 | 60/121 ability folders without a model | **69/130 roots** without a model; **61** with a model |
 | 8,767 ability animations | **8,750** path-catalog entries; **8,767** sequence+montage class assets |
-| 561 weapon explicit slots | **561 gun-family refs + 5,220 melee refs = 5,781** measured; not a total across every skin |
+| 561 weapon explicit slots | **38,769 slots across all 1,443 skins**; 561 was 20 representative gun families |
 | 180 melee skins, 29 slots representative | **all 180 have 29 slots; 5,220 refs; 0 missing** |
 | 2,754 levels / 3,000 chromas | **2,746 / 2,997 resolved** (array lengths 2,754/3,000 include null holes) |
 | 61 finisher folders shown? | **34 with models, 27 effect-only** |

@@ -28,6 +28,11 @@ The shared panel currently shows:
 | First-person camera | `FirstPersonCamera` | Add-on setting |
 | Export / add to scene | commands | `BlenderService` |
 
+Pak-native icon readiness (third pass): **10,636 of 10,636 non-empty icon/portrait references resolve to a package
+file**; 1,191 fields are simply absent in UIData (7 ability passives, 47 skins, 1,115 chroma fields, 22 map fields).
+Agent 150/150, buddy 929/929, flex 24/24 and chroma `FullRender` 2,997/2,997 all resolve. The UI can show pak-native
+icons for most tabs; the external API is only needed for the absent fields.
+
 What the shared panel still lacks for every asset type:
 
 - asset class and primary type;

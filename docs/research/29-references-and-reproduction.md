@@ -23,9 +23,9 @@ Documentation-only; no source code was changed in this pass.
 | Game paks | 70 files / 32.28 GB |
 | Pak path | `F:\Riot Games\VALORANT\live\ShooterGame\Content\Paks` |
 
-The second pass adds documents 21–29; the third pass adds documents 30–31 (exact per-tab catalog measurements and the
-final synthesis). Neither changes source code. Any implementation task referenced here is a future task, not a
-completed change.
+The second pass adds documents 21–29; the third pass adds documents 30–32 (exact per-tab measurements, final synthesis
+and the hardcoded-assumption map). Neither changes source code. Any implementation task referenced here is a future
+task, not a completed change.
 
 ## 2. Requested structure → actual documents
 
@@ -65,6 +65,7 @@ The assignment proposed files 00–29. The library is consolidated; this table i
 | 29 Research references | this document |
 | Exact per-tab catalog counts | `30-complete-catalog-measurements.md` |
 | Final synthesis / 20 core questions | `31-final-audit-report.md` |
+| Hardcoded assumptions | `32-hardcoded-assumptions-and-source-replacements.md` |
 
 ## 3. Evidence artifacts
 

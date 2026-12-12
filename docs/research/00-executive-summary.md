@@ -20,9 +20,11 @@ registry or the UI:
   VFX montages, skin-specific gun montages, buddy/totem clips, environmental props and game-mode animations.
 - `animstateaudit`: 30 playable agents expose **211 explicit face/lower-body animation references** through
   `AnimationStateComponent`; the union catalog covers all 211.
-- `weaponaudit`: 20 weapon families expose **561 explicit animation-slot references** through
+- `weaponaudit`: 20 representative gun families expose **561 explicit animation-slot references** through
   `CharacterAnims1P`, `CharacterAnimsUpperBody3P`, `CharacterAnimsAltModeUpperBody3P`,
-  `CharacterAnimsLowerBody3P` and their alt-mode variants; only two values are literal `None`.
+  `CharacterAnimsLowerBody3P` and their alt-mode variants; only two values are literal `None`. The third pass loaded
+  **all 1,443 skins** and found **38,769 explicit slots** (16,271 1P / 14,664 UB 3P / 3,128 alt UB 3P / 2,539 alt
+  1P / 2,127 LB 3P / 40 alt LB), with 0 non-placeholder missing.
 - `tabaudit`: source catalogs contain 30 agents, 1,443 skins, 20 weapon families, 929 buddies, 24 flexes,
   100 ability model files, 927 `.umap` packages, 28 `MapDataAsset`s, 22,154 sounds and 61 finisher source folders.
 

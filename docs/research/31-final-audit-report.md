@@ -83,6 +83,10 @@ validated multi-action foundation. It is **not yet a complete asset-discovery pl
 - 238 buddy animation links, 42 idle FX, 30 fire FX; 39 flex slots.
 - Effect-only VFX and most material/texture metadata.
 
+Pak-native display readiness: **10,636 of 10,636 non-empty icon/portrait references resolve to a package file**;
+agent 150/150, buddy 929/929, flex 24/24, chroma full render 2,997/2,997. The 1,191 absent fields are missing source
+properties (7 ability passives, 47 skins, 1,115 chroma fields, 22 map fields), not broken paths.
+
 ### Q6 — Where does information loss occur?
 
 | Stage | Loss |
@@ -105,7 +109,7 @@ and 27 finishers are not represented at all.
 Yes for state/pose slots:
 
 - 30 agents / 211 explicit face/lower-body refs, 0 missing.
-- 20 gun families / 561 explicit refs, 0 non-null missing.
+- 20 gun families / 561 explicit refs; **all 1,443 skins / 38,769 refs**, 0 non-placeholder missing.
 - 180 melee skins / **5,220** refs, 0 missing.
 - 109 ability roots / **2,098** refs; 8 flexes / 39 refs.
 
@@ -210,6 +214,7 @@ V = validated.
 | Ability anims | 8,750 catalog / 8,767 seq+montage | Y | Y | P | Y | Y | 2,098 slots |
 | Melee | 180 skins / 5,220 slots | Y | Y | P | P | P | 0 missing |
 | Skins | 1,443 | Y | Y | Y | Y | Y | 7,186 exports prior |
+| Icons/portraits | 10,636 non-empty refs | Y | Y | P | N/A | N/A | 100% resolve |
 | Levels/chromas | 2,746 / 2,997 | Y | Y | Y | Y | Y | 0 load errors |
 | Attachments | 15 assets / 11,929 packages | Y | P | N | Y applied | Y | No audit |
 | Buddies | 929 | Y | Y | Y | Y mesh | Y | 929 levels |
@@ -236,7 +241,7 @@ Agent
   └── models (TP/FP/CS)
 
 Weapon / skin
-  ├── CharacterAnims1P / UB3P / AltUB3P / LB3P   561 gun refs + 5,220 melee refs
+  ├── CharacterAnims1P / UB3P / AltUB3P / LB3P   38,769 refs across 1,443 skins
   ├── Levels/chromas (2,746/2,997)               model/material/effect overrides
   └── one-shot montages                          still name-paired; needs montage evidence
 

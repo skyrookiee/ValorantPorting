@@ -122,7 +122,7 @@ These are source catalogs. The UI applies additional filters:
 | Agent lower-body/glide | Wushu 3 refs | 3 refs | In animation list | PSA | Yes | animstateaudit |
 | Weapon skins | 1,443 | 1,443 | 1,443 | Yes | glTF/PSK | 7,186 exports, 0 failures (prior) |
 | Skin levels/chromas | 2,746 / 2,997 | Yes | Level/chroma selectors | Yes | Yes | Prior audit |
-| Weapon animation slots | 561 refs / 20 families | 561 | Not shown as slots | Pairing is name-based | Partial | weaponaudit 2 null refs |
+| Weapon animation slots | 38,769 refs / 1,443 skins | 38,769 | Shown as summary only | Pairing is partial | Partial | 0 non-placeholder missing |
 | Attachments | 30 primary assets | 30 | Not a tab | Applied automatically | Yes | No dedicated audit |
 | Gun buddies | 929 | 929 | 929 | Yes | PSK | No dedicated audit |
 | Buddy animations | 2 known + index | Indexed | Animation list | PSA | Yes | Not UI-grouped |
@@ -149,8 +149,9 @@ presentation and relationship modeling.
 
 ### A-02 — High — Explicit animation slots are invisible
 
-The weapon CDO exposes 561 named animation slots; the UI shows a flat animation list and pairs clips by name. Users
-cannot see which slot a clip fills, which clips belong to a weapon, or which clips are missing.
+The weapon CDO exposes **38,769 named animation slots across 1,443 skins** (the 561 figure covered 20 representative
+gun families only); the UI shows a summary and pairs one-shot clips by name. Users cannot see which slot a clip
+fills, which clips belong to a specific skin, or which clips are missing.
 
 ### A-03 — Medium — Effect-only assets are not discoverable
 

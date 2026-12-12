@@ -204,6 +204,28 @@ Per-family slot counts range from 18 (AutoPistol) to 42 (HMG). The maps distingu
 - `CharacterAnimsAltModeUpperBody3P`: alt-mode equivalents.
 - `CharacterAnimsLowerBody3P`: lower-body idle.
 
+### All 1,443 skins (third pass)
+
+The 561 figure is only 20 representative gun families. Loading every skin gives:
+
+| Metric | Value |
+|---|---:|
+| Skins loaded | **1,443** |
+| Explicit slots | **38,769** |
+| `CharacterAnims1P` | 16,271 |
+| `CharacterAnimsUpperBody3P` | 14,664 |
+| `CharacterAnimsAltModeUpperBody3P` | 3,128 |
+| `CharacterAnimsAltmode1P` | 2,539 |
+| `CharacterAnimsLowerBody3P` | 2,127 |
+| `CharacterAnimsAltModeLowerBody3P` | 40 |
+| Literal `None` refs | 88 |
+| `FP_NullAdd` placeholder refs | 150 |
+| Other unresolved refs | **0** |
+
+Slot counts range from 18 to 42; 180 skins (melee) have 29. The 38,769 total is 69× the representative 561 figure.
+`FP_NullAdd` is a real placeholder asset outside `/anim`; it is not a missing animation. The UI must show per-skin
+slots, not one family representative.
+
 ### The AK is not AK-only
 
 `AssaultRifle_AK_C` proves that name-based pairing is unsafe:
@@ -338,7 +360,7 @@ attachment animation set, and no indication of which attachment a skin forces or
 | Chroma selector | Yes | `Chromas` array | Good |
 | Theme / tier | Text | `Theme`, `ContentTier` | Good |
 | Source path | Text | Package path | Good |
-| Explicit slot summary | Text | `CharacterAnims*` maps | Good, but not authoritative for pairing |
+| Explicit slot summary | Text | 38,769 refs across 1,443 skins | Good, but only a summary; not authoritative for pairing |
 | Attachments | Applied silently on export | `AttachmentOverrides` | No browser, no slot list |
 | Level model overrides | Used on export | `Weapon 1P/3P` | Not shown |
 | Bullet / shell / buddy mount | Not used/not shown | `BulletMeshOverride`, `Shell Casing`, `BuddyMount` | Missing |

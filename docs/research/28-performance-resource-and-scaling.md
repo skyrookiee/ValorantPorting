@@ -38,6 +38,10 @@ The second pass measured families that a complete UI would have to represent:
 These are header counts, not decoded-memory counts. A UI that eagerly decodes all of them would be unusable; a
 metadata-only index is the only viable first step.
 
+The all-skin slot audit is a concrete metadata workload: **1,443 skins / 2,746 levels / 2,997 chromas / 38,769
+explicit slot entries**, plus **10,636 icon references**. It is feasible as a cached metadata view, but not as
+eager Blender reconstruction.
+
 ## 3. Where the time goes
 
 The current pipeline has three distinct cost classes:

@@ -66,7 +66,8 @@ package count. None of them is a separate top-level UI tab today.
   browsers.
 - The first-pass weapon audit reported **20 families / 561 explicit slots**. It iterated `WeaponFamilies`, which
   only accepts paths containing `Guns` (`AssetCatalog.cs:89-101`). The **180 melee skins** are therefore excluded
-  from that audit, even though `WeaponSkins` returns them.
+  from that audit, even though `WeaponSkins` returns them. The third pass loaded all 1,443 skins and found
+  **38,769 explicit slots**; 561 was only a representative gun-family figure.
 - Attachments are not a tab at all, yet the attachment folder contains more packages than the entire finisher
   family and 3,816 textures of its own.
 
@@ -234,7 +235,8 @@ The 180 melee skins are **12.5% of all weapon skins** (180 / 1,443), **10.8% of 
 `WeaponFamilies` skips them because the path has no `Guns` segment. Consequently:
 
 - `tabaudit` reports 20 families and 1,443 skins, but the families only account for 1,263 skins.
-- `weaponaudit` measures 561 explicit slots across 20 gun families and **omits all melee slots**.
+- `weaponaudit` measures 561 explicit slots across 20 representative gun families; the all-skin pass measures
+  **38,769** across 1,443 skins, and **omits all melee slots** from the family audit.
 - `AnimationFilterOption.Parse` for a melee weapon accepts `EQ_` and `GN_` only
   (`AnimationFilterOption.cs:66-70`). The melee animation folders are dominated by `FP_Core_Melee_*` (2,068 files)
   and `TP_Core_Melee_*` (286 files), so the melee animation view under-reports its own clips.
@@ -513,7 +515,7 @@ ones are:
 
 - F-21: ability catalog is model-only; 178 primary objects / 130 roots, 69/130 roots and 2,098 slots not represented.
 - F-22: ability and melee animation filters exclude most source clips.
-- F-23: melee is outside the weapon-family audit; 180 skins / 296 levels / 442 chromas / 29-slot maps.
+- F-23: melee is outside the weapon-family audit; 180 skins / 296 levels / 442 chromas / **5,220 slots**.
 - F-24: attachments are a first-class 11,929-package family with no browser.
 - F-25: pak-native UIData metadata is not used; the UI depends on an external API cache.
 - F-26: per-level/chroma model, bullet, shell, buddy-mount and effect overrides are not inspectable.

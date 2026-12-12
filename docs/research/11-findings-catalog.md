@@ -104,9 +104,10 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 - **Severity:** High.
 - **Category:** animation compatibility, agent/weapon synchronization.
 - **Subsystem:** `AnimationRelationships` (new), `AnimationPairs`, `AnimationFilterOption`, scene workflow.
-- **Evidence:** 30 agents expose 211 `AnimsFace3P`/`AnimsLowerBody3P` references; 20 weapon families expose 561
-  `CharacterAnims*` references; only two literal `None`. No pre-audit C# code referenced these properties. The new
-  resolver, filter and selected-clip context validate 0 missing references.
+- **Evidence:** 30 agents expose 211 `AnimsFace3P`/`AnimsLowerBody3P` references; 20 representative weapon
+  families expose 561 `CharacterAnims*` refs; the third pass loaded all 1,443 skins and found **38,769 refs**
+  (88 literal `None`, 150 `FP_NullAdd` placeholders, 0 other missing). No pre-audit C# code referenced these
+  properties. The new resolver, filter and selected-clip context validate 0 missing references.
 - **Description:** the app still uses filename-based pairing for many paths; explicit source maps are shown in the UI
   and used by the new scene filter, but not yet by all pairing/compatibility logic.
 - **Impact:** incorrect or missing pairings; face/glide/rope and alt-mode slots are not consistently used.
