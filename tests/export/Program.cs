@@ -3017,6 +3017,20 @@ internal static class Program
             return maps.Count > 0 ? 0 : 1;
         }
 
+        if (args.Contains("displayaudit"))
+        {
+            var result = DisplayMetadataCatalog.Build(vm.Provider, vm.AssetDataBuffers);
+            Console.WriteLine($"DISPLAYAUDIT nonEmpty={result.Total.NonEmpty} resolved={result.Total.Resolved} " +
+                              $"absent={result.Total.Absent} missing={result.Total.Missing.Count} " +
+                              $"kinds={result.Kinds.Count}");
+            foreach (var (kind, counts) in result.Kinds.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+                Console.WriteLine($"DISPLAYAUDIT_KIND {kind} nonEmpty={counts.NonEmpty} resolved={counts.Resolved} " +
+                                  $"absent={counts.Absent} missing={counts.Missing.Count}");
+            foreach (var missing in result.Total.Missing.Take(20))
+                Console.WriteLine("DISPLAYAUDIT_MISSING " + missing);
+            return result.Total.NonEmpty == result.Total.Resolved ? 0 : 1;
+        }
+
         if (args.Contains("metaindex"))
         {
             var indexPath = Path.Combine(outDir, "metadata-index.json");

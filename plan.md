@@ -217,7 +217,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-22 / CAT-05 | done | 1 |
 | R-25 / CAT-06 | done | 1 |
 | CAT-07 / R-12 | done | 1 |
-| R-23 / CAT-09 | todo | 1 |
+| R-23 / CAT-09 | done | 1 |
 | R-09 | done | 1 |
 | CAT-08 | done | 1 |
 | R-03 / REL-01 | active | 2 |
@@ -450,6 +450,13 @@ quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
 - **Evidence:** docs 22, 24, 30; F-25, F-30.
 - **Acceptance:** 10,636/10,636 non-empty icon refs resolve; 1,191 absent fields labeled; offline start works.
 - **Tests:** no network/no cache; every tab resolves names/icons.
+- **Evidence 2026-12-12:** new `DisplayMetadataCatalog` audits every UIData icon/portrait/swatch/background reference
+  against the provider file set. `displayaudit` reports **10,690 non-empty refs / 10,690 resolved / 0 missing /
+  1,221 absent**; per kind: agent 150/150, ability 171/171 (7 absent), skin 1,396/1,396 (47 absent), chroma
+  full-render 2,997/2,997, swatch 2,111/2,111 (886 absent), chroma icon 2,768/2,768 (229 absent), buddy 929/929,
+  flex 24/24, map fields 144/144. The live build has 54 more non-empty refs and 30 more absent fields than the doc-24
+  snapshot; every non-empty ref resolves. The audit is pak-native (no API/network); the Maps tab is now pak-first.
+  R-23 done.
 
 #### R-09 — Chroma/level browser
 

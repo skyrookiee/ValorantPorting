@@ -709,3 +709,25 @@ are shown in the row Details.
 
 `weaponoverridecensus` reaches 2,746 levels / 2,997 chromas, and `weaponmanifest` records the selected level/chroma.
 `selftest` **42/42**.
+
+## Phase 1 — Pak-native display metadata (R-23/CAT-09)
+
+Added `ValorantPorting/Export/DisplayMetadataCatalog.cs`, a UIData-first audit that resolves every icon/portrait/swatch/
+background reference against the provider file set and counts absent source properties separately:
+
+```text
+DISPLAYAUDIT nonEmpty=10690 resolved=10690 absent=1221 missing=0 kinds=19
+  agent       150/150
+  ability     171/171   (7 absent)
+  skin       1396/1396  (47 absent)
+  chroma     2997/2997 full render
+  swatch     2111/2111  (886 absent)
+  chroma icon 2768/2768 (229 absent)
+  buddy       929/929
+  flex         24/24
+  map fields  144/144
+```
+
+Doc 24's snapshot was 10,636 non-empty / 1,191 absent; the live build has 54 more non-empty refs and 30 more absent
+fields (game content drift). Every non-empty ref resolves and no path is broken. The audit uses the pak only (no API);
+the Maps tab now uses the pak catalog first and API names as optional localization.
