@@ -4,19 +4,31 @@
 
 Source inventory:
 
-- 356 raw `AbilityDataAsset` entries (178 normalized).
+- 356 raw `AbilityDataAsset` entries (178 normalized), **169 `AbilityPrimaryAsset_*` objects** on disk.
 - 100 ability model files matching the UI rule
   (`Characters/<Agent>/S0/Ability_*/.../(Skelmesh|Staticmesh).uasset`).
-- Ability animations under `AB_` (1P), `ABTP_` (3P), `ABCS_` (character select) prefixes and ability folders.
+- **121 ability folders; 61 have a UI-eligible model, 60 do not.**
+- **8,767 ability animations** (7,343 `AnimSequence` + 1,424 `AnimMontage`), plus **174 tuning DataTables**, **123
+  `UIData`**, **678 particle systems** and **85 skeletal meshes**.
+- Ability animations use `AB_` (1P), `ABTP_` (3P), `ABCS_` (character select) prefixes **and** `FP_`/`TP_` folder
+  clips. The current ability filter accepts only the first three.
 - `AbilityResolver` builds an IoStore import graph to map a model to the ability folder/UIData that uses it, including
   multi-part placement and bone attachments.
-- Effect-only abilities (smokes, walls, fire) have no conventional model and are intentionally omitted.
+- Effect-only abilities (smokes, walls, fire) have no conventional model and are hidden rather than metadata-only.
 
 What is preserved today:
 
 - Model parts, placements, skeleton attachments (e.g. Jett knives on bones).
 - Ability animations in the animation catalog.
 - Effects/audio metadata in scene manifests where linked.
+
+What is recoverable but unused:
+
+- **Ability Blueprints expose `CharacterAnims*` maps** (e.g. `Ability_Wushu_E_Dash_C` has
+  `CharacterAnimsUpperBody3P`), plus `EquippableSlot`, `WarningFXC`, `AlwaysMovementRatio` and 1P/3P mesh components.
+- **Agent UIData exposes an `Abilities` map** (Q/E/C/X/passive → ability UIData) and `StartingEquippableClasses`
+  lists the executable ability classes.
+- **Ability UIData exposes `Description` and `DisplayIcon`**; the app currently reads only `DisplayName` and key.
 
 Gaps:
 

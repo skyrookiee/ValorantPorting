@@ -82,7 +82,12 @@ This is direct evidence that face and glide/rope animation sets exist and are ex
 - 0 non-null references missing from the catalog
 
 The slots are the game's own compatibility evidence. They distinguish 1P, 3P upper body, alt-mode upper body,
-lower body and alt-mode lower body. The app currently ignores them.
+lower body and alt-mode lower body. The new `AnimationRelationships` service reads them, the UI shows a summary and
+selected-clip context, and the explicit scene filter uses them. The pairing/authority work is still partial (R-03).
+
+This 561-slot audit excludes **180 melee skins** (no `Guns` path); a representative melee skin exposes 29 slots with
+0 missing. Ability Blueprints and totem equippables also expose `CharacterAnims*` maps that the resolver does not yet
+read. See `22-agent-ability-animation-graph.md` and `23-weapon-skins-melee-and-attachments.md`.
 
 ### Montages
 
@@ -136,20 +141,23 @@ time. A production version should:
 
 ## Findings
 
-### AN-01 — High — Explicit animation maps are the missing compatibility authority
+### AN-01 — High — Explicit maps are the compatibility authority, but adoption is partial
 
-The app's name-based pairing is useful, but the source provides exact slot maps for 20 weapon families and 30
-agents. Using them would eliminate a large class of incorrect or missing pairings.
+The app's name-based pairing is useful, but the source provides exact slot maps for 20 gun families, 30 agents,
+melee, abilities and totems. `AnimationRelationships` now reads the agent/gun maps and the UI shows them, but
+pairing/one-shot selection is still name-based, melee is unaudited and ability/totem maps are unread. The next step is
+to make explicit evidence the first authority and label name-only pairs.
 
 ### AN-02 — High — 104 animations were previously undiscoverable
 
 The class index fixes the inventory, but the UI must surface indexing progress and refresh, otherwise users still
 see the old list until restart.
 
-### AN-03 — Medium — Face/lower-body animations are not presented as relationships
+### AN-03 — Medium — Face/lower-body animations are shown as context, not as grouped relationships
 
-The Animations tab lists them but does not group them by agent slot. A user cannot tell that `TP_Wushu_S0_Face_ADS`
-is Wushu's face ADS clip or that `TP_Wushu_S0_PassiveGlide_LB` is her glide lower body.
+The Animations tab lists them, the agent panel shows a slot summary and the selected clip shows which explicit slot
+references it. The list is still not grouped by agent slot, so a user cannot browse “Wushu face / glide / rope” as a
+set. A grouped view remains future work.
 
 ### AN-04 — Medium — Bulk synchronized export is not in the UI
 

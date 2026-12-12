@@ -46,13 +46,27 @@ package-header inventory and Blender experiments on top of this audit. The most 
   is **22,927**. **104** animation assets were outside the old `/anim` path scan (live narrative, finisher VFX,
   skin-specific gun montages, buddy/totem clips, environmental props).
 - **30** agents expose **211** explicit face/lower-body animation references, all covered by the union catalog.
-- **20** weapon families expose **561** explicit animation-slot references (`CharacterAnims*`), with only two
-  literal `None` values. No C# code references these maps; pairing is still name-based.
+- **20** gun families expose **561** explicit animation-slot references (`CharacterAnims*`), with only two
+  literal `None` values. The new `AnimationRelationships` service now reads these maps; pairing is still partly
+  name-based. The 561 figure excludes **180 melee skins**; a representative melee skin exposes 29 slots.
 - Blender 5.2.2 tests passed for FP Action persistence (3 Actions), LODs (3), event markers (4), sockets (1) and FP
   scene reuse (5 armatures). The gun contact diagnostic showed a **1.1 m** rest-pose gap that drops to **0.03–0.20 m**
   after the authored idle/reload pose.
 - Source tab catalogs: 30 agents, 1,443 skins, 20 families, 929 buddies, 24 flexes, 100 ability model files,
   927 `.umap` packages, 28 map data assets, 22,154 sounds, 61 finisher source folders.
+
+The second-pass deep-pak research (files 21–29) adds:
+
+- **14,684 ability packages / 17,982 assets / 169 `AbilityPrimaryAsset` / 123 UIData / 174 DataTables /
+  8,767 animations**; only 61 of 121 ability folders have a UI-eligible model, so 60 are hidden effect-only or
+  script-spawned abilities.
+- **11,929 attachment packages / 15,118 assets / 3,816 textures** with no browser, and **180 melee skins /
+  299 levels / 442 chromas / 3,236 animations** outside the family audit.
+- **1,443 skin CDOs load in 5.31 s** with 2,754 levels and 3,000 chromas, exposing per-level bullet/shell/
+  buddy-mount/effect/video overrides that are not surfaced.
+- Pak-native UIData names/descriptions/icons/map transforms exist; the UI still depends on valorant-api + cache.
+- Blender delivery is fire-and-forget UDP; “Sent” is not an import acknowledgement.
+- Ascent has **43 sublevels / 40 `_BuiltData` / 25 `.ubulk`**; baked lighting and UIData are unused.
 
 The research library includes the evidence, experiment results, validation framework, architecture
 recommendations and a P0/P1/P2 roadmap. It does not claim 1:1 fidelity or completion of the remaining
@@ -70,6 +84,9 @@ reconstruction gaps.
 | Diff size | 117 files, +17,663 / -336 | `git diff --stat upstream/master..HEAD` |
 | Origin | `https://github.com/skyrvkh/ValorantPorting.git` | `git remote -v` |
 | Upstream remote | `https://github.com/barboncino2901/ValorantPorting.git` | `git remote -v` |
+
+> These are the audit-time numbers (`a1bf415`). The later research baseline is `8e32932` with 136 commits ahead,
+> 139 files and +22,518/−368; see `research/19-upstream-and-dependency-analysis.md` for the current values.
 
 The fork adds substantial destination work: native Unreal map export, source collision, native ISM, montage
 sections/slots, fidelity reports, material reconstruction, LOD/socket persistence, audio attenuation, VFX metadata

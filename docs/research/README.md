@@ -3,9 +3,11 @@
 This directory contains the deep research pass requested after the platform audit. It is intentionally
 Blender-first: Unreal Engine is treated as the source asset technology, not as an active export destination.
 
-The follow-up documentation pass recorded in files 11–20 is **documentation-only**: no source code was changed in
+The follow-up documentation pass recorded in files 11–29 is **documentation-only**: no source code was changed in
 that pass. Earlier commits implemented the metadata index, explicit animation relationships, UI context and
-multi-action Blender test that this documentation describes.
+multi-action Blender test that this documentation describes. Files 21–29 are the second deep-pak pass; they add the
+ability, attachment, melee, buddy/flex, map, fidelity, Blender and reliability evidence that the first pass did not
+measure.
 
 The documents are evidence-based and distinguish:
 
@@ -42,6 +44,18 @@ They also separate measured results from hypotheses and blocked investigations.
 | [18-abilities-effects-and-audio.md](18-abilities-effects-and-audio.md) | Ability models, VFX metadata and audio relationships |
 | [19-upstream-and-dependency-analysis.md](19-upstream-and-dependency-analysis.md) | Fork divergence and dependency/licensing state |
 | [20-asset-container-and-discovery.md](20-asset-container-and-discovery.md) | Container inventory, class scan and discovery gaps |
+| [21-deep-pak-inventory-and-uncatalogued-assets.md](21-deep-pak-inventory-and-uncatalogued-assets.md) | Second-pass inventories: abilities, attachments, melee, finishers, buddies, totems, maps, metadata |
+| [22-agent-ability-animation-graph.md](22-agent-ability-animation-graph.md) | Agent → ability → animation relationships, explicit maps and filter gaps |
+| [23-weapon-skins-melee-and-attachments.md](23-weapon-skins-melee-and-attachments.md) | Skin/level/chroma fields, melee, attachments, one-shot pairing limits |
+| [24-tab-field-matrix.md](24-tab-field-matrix.md) | Tab-by-tab source fields, current coverage, missing fields and acceptance |
+| [25-mesh-skeleton-texture-material-fidelity.md](25-mesh-skeleton-texture-material-fidelity.md) | Geometry/skeleton/texture/material fidelity, map lighting, validation |
+| [26-blender-project-and-action-architecture.md](26-blender-project-and-action-architecture.md) | Action library, shared data, native Scenes vs NLA, incremental export |
+| [27-reliability-security-and-validation.md](27-reliability-security-and-validation.md) | UDP delivery semantics, local trust, updater, parser/cache safety, tests |
+| [28-performance-resource-and-scaling.md](28-performance-resource-and-scaling.md) | Benchmarks, workloads, dedup, lazy loading, budgets |
+| [29-references-and-reproduction.md](29-references-and-reproduction.md) | Report map, evidence index, source references, reproduction commands |
+
+`29-references-and-reproduction.md` contains the authoritative mapping from the assignment's proposed 00–29
+structure to these consolidated files. Use it when a later task refers to a section number rather than a filename.
 
 The earlier current-state audit remains at
 [`../PLATFORM_AUDIT_2026-12-12.md`](../PLATFORM_AUDIT_2026-12-12.md).

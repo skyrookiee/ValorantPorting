@@ -2,18 +2,18 @@
 
 ## Tab-by-tab audit
 
-| Tab | What it shows today | What is missing | Source evidence |
+| Tab | What it shows today | What is still missing | Source evidence |
 |---|---|---|---|
-| Agents | 30 tiles, model selector, camera option, export | role, portraits, theme, performance data, face/glide/rope animation groups, source paths | `Wushu_PrimaryAsset` exposes `Role`, `FullPortrait`, `CharacterBackground`, `CharacterSelectFXC`, `IntendedCharacterPerformance`, `DeveloperName`, `ShippingName` |
-| Weapon Skins | 1,443 skins, 20 families, chroma/level selectors, export | attachment list, explicit animation slots, theme/tier/wallpaper, source paths, per-slot missing clips | `AK_Hellfire` exposes `Equippable`, `Levels`, `Chromas`, `DefaultChroma`, `AttachmentOverrides`, `Theme`, `ContentTier`, `Wallpaper`, `Uuid` |
-| Gun Buddies | 929 buddies, model export | buddy level variants, animations, sockets, source metadata | `EquippableCharmLevelDataAsset` 1,858 raw; buddy animations in class index |
-| Flexes | 24 flexes, model export | flex animations, hold socket, source metadata | `TotemDataAsset` 48 raw; totem animations in index |
-| Abilities | filtered model list, export | effect-only abilities, source ability data, explicit effect/animation relationships, missing model diagnostics | `AbilityDataAsset` 356 raw / 100 model files |
-| Animations | 22,927 union entries, filters, single export, mixes | explicit slot grouping, face/lower-body labels, compatibility confidence, bulk selection, source metadata | 21,886 index entries; 211 agent refs; 561 weapon refs |
-| Maps | 27 named maps, export | sublevel tree, actor/component counts, missing components, animated props, source map assets | 927 `.umap`, 28 `MapDataAsset`, Ascent 43 sublevels |
-| Presets | saved scene configurations | reusable Action library, incremental update, validation | scene/preset code |
-| Sounds | 22,154 events, categories, playback/save | event-to-animation relationship details, missing variant diagnostics | `GameSounds.List` |
-| Finishers | model-only subset | effect-only finishers, full source list, animation/effect metadata | 61 source folders |
+| Agents | 30 tiles, model selector, camera option, export, role/codename/shipping, source path, explicit slot summary | description/tags, portraits/background/select FXC, ability roster, performance data, UUID | `Wushu_PrimaryAsset`, `Wushu_UIData`, `Wushu_PC` |
+| Weapon Skins | 1,443 skins + Knife, 20 gun families, chroma/level selectors, theme/tier, source path, explicit slot summary | melee family audit, attachment list, per-level bullet/shell/mount/effect overrides, wallpaper/video/UUID, pairing confidence | `AK_Hellfire` skin/level/chroma CDOs |
+| Gun Buddies | 929 buddies, model export, level count, source path | level variants, idle animation/FXC, socket | `GunBuddy_Afterglow_Lv1`, `Gunbuddy_Attachment_Afterglow` |
+| Flexes | 24 flexes, model export, totem name, source path | 302 flex animations, explicit maps, model-viewer/inspect FXC | `Totem_Airhorn`, `Equippable_Airhorn_Totem` |
+| Abilities | 100 model files, name/key/icon/details, export | 169 primary assets, 60 effect-only folders, description/icon from UIData, ability maps, 8,767 animations, DataTables/VFX/audio | `AbilityPrimaryAsset_Wushu_E`, `UIData_Wushu_E`, ability BP |
+| Animations | 22,927 union entries, filters, single export, mixes, explicit scene filter/context | ability/totem/finisher context, category filters, confidence labels, bulk Action library, one-shot pair evidence | 21,886 index entries; 211 agent refs; 561 gun refs + melee |
+| Maps | 27 named maps, export, source path | UIData name/coords/minimap, 43 sublevels, actor counts, animated props, baked lighting, unsupported list | 927 `.umap`, 28 `MapDataAsset`, 40 Ascent `_BuiltData` |
+| Presets | saved scene configurations | reusable multi-action library, incremental update, conflict detection | scene/preset code |
+| Sounds | 22,154 events, categories, playback/save | event-to-animation/ability relationship, timing revalidation, native attenuation metadata | `GameSounds.List` |
+| Finishers | model-only subset, chroma versions | effect-only finishers, full VFX/audio/animation dependencies | 61 source folders, 718 particles, 131 audio events |
 
 ## Implemented in this pass
 

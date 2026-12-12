@@ -13,6 +13,19 @@
 - Manifest/file coverage over 20 sample manifests.
 - Dependency advisory state and updater metadata.
 
+Second pass:
+
+- 14,684 ability packages / 17,982 assets / 169 primary assets / 123 UIData / 174 DataTables / 8,767 animations;
+  60/121 folders without a model.
+- 11,929 attachment packages / 15,118 assets / 3,816 textures.
+- 180 melee skins / 299 levels / 442 chromas; 29 explicit slots on `Melee_Nexus`, 0 missing.
+- 1,443 skin CDOs / 2,754 levels / 3,000 chromas in 5.31 s, 0 errors.
+- 40 buddy animations / 5 buddy animation blueprints; 302 flex animations.
+- Ascent 43 sublevels / 40 `_BuiltData` / 25 `.ubulk`; 1 global LevelSequence.
+- Wushu 12-mip texture export; Hellfire material 8 textures / 8 scalars / 1 vector / 0 switches.
+- Agent UIData abilities/tags/colors and `StartingEquippableClasses` evidence.
+- Weapon one-shot pairing: FP 2,046/3,465, TP 95/297, 3,936 unresolved core actions (not all defects).
+
 ## Not revalidated in this pass
 
 - The full 7,186-export weapon audit (prior run recorded 0 failures).
@@ -25,12 +38,17 @@
 
 ## Unverified hypotheses
 
-- Explicit weapon slots cover all skin-specific montages; the audit used base weapon CDOs.
+- Explicit weapon slots cover all skin-specific montages; the audit used base weapon CDOs. One-shot actions are still
+  name-paired, and melee slots are measured for only one representative skin.
 - Face/lower-body maps cover all runtime facial animation; AnimBlueprint state machines were not parsed.
-- PSK preserves every UV channel, vertex color channel and morph target; this needs a numeric Blender comparison.
+- Ability/totem explicit maps cover all ability/flex animation relationships; only Wushu and Airhorn were sampled.
+- PSK preserves extra UV sets and vertex colors (the writer/importer support them), but morph targets are disabled in
+  the Blender path (`ExportHelpers.cs:43`) and no non-empty source morph target was measured.
 - Portable PBR materials reproduce source visual behavior for complex/animated skins.
-- Map materials/lighting match the game under controlled rendering.
+- Map materials/lighting match the game under controlled rendering; baked lightmaps are not used at all.
 - The class index cache is safe across all future game patches; only current-build invalidation was tested.
+- The 169 `AbilityPrimaryAsset` objects are the complete ability catalog; some abilities may be defined only inside
+  character/ability Blueprints without a primary asset.
 
 ## Blockers
 

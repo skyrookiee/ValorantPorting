@@ -74,6 +74,16 @@ code referenced these properties**; `AnimationPairs` used name conventions inste
 `AnimationRelationships` service now reads the maps and exposes them to the UI and the `animrelations` diagnostic.
 The pairing/filtering code still needs to consume the resolver (see the roadmap).
 
+**Important correction from the second pass:** this 561-reference audit covers only the 20 gun families returned by
+`WeaponFamilies`. It excludes the **180 melee skins**, because melee paths have no `Guns` segment
+(`AssetCatalog.cs:89-101`). A representative melee skin (`Melee_Nexus`) exposes **29** explicit slots with 0 missing
+(`animrelations-melee.txt`). The full melee slot population is not yet measured; do not present 561 as the total
+weapon slot count.
+
+The second pass also found explicit `CharacterAnims*` maps on ability Blueprints (e.g. Wushu E) and totem
+equippables (e.g. Airhorn), which `AnimationRelationships` does not read. Ability and flex animation relationships
+are therefore additional unparsed source evidence, not just weapon/agent gaps.
+
 ### Agent slots
 
 `AnimationStateComponent` on each character package exposes `AnimsFace3P` and, for Wushu, `AnimsLowerBody3P`:
@@ -82,8 +92,9 @@ The pairing/filtering code still needs to consume the resolver (see the roadmap)
 - Face slots: idle, firing, hit react, death, ADS, ADS firing, melee (6–7 per agent).
 - Wushu lower body: glide, rope nav horizontal, rope idle additive.
 
-The UI lists these animations in the flat Animations tab but does not label them as face/glide/rope slots or use
-them for compatibility filtering.
+The UI lists these animations in the flat Animations tab and now shows an explicit-slot summary in the agent detail
+panel, a scene-slot filter and selected-clip context. It still does not group the list by face/glide/rope slot or use
+the maps as the final compatibility authority; that remains R-03/R-20.
 
 ### Import graph
 

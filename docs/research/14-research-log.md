@@ -265,3 +265,56 @@ This is a real preview issue: attach is correct, but the rest pose is not the au
 4. Run a map animation discovery pass for all named maps.
 5. Build controlled material/texture/map comparison fixtures.
 6. Add Blender multi-action and scene-isolation tests to CI.
+
+## Second pass — deep pak families (after the research-library commit)
+
+The second pass focused on the families behind the tabs, not the tabs' own catalogs.
+
+### Commands and results
+
+```text
+classscan 0 "Ability_"                   14,684 packages / 17,982 assets / 3,323 classes / 8,767 animations
+classscan 0 ".../Guns/Attachments/"      11,929 packages / 15,118 assets / 3,203 classes
+classscan 0 ".../Equippables/Melee/"     25,895 packages / 32,601 assets / 6,723 classes
+classscan 0 "Finisher"                    7,562 packages /  7,851 assets /   314 classes
+classscan 0 ".../Equippables/Buddies/"   13,147 packages / 17,909 assets / 4,771 classes
+classscan 0 ".../Equippables/Totems/"     1,270 packages /  1,503 assets /   250 classes
+census                                    1,443 skins / 2,754 levels / 3,000 chromas / 5.31 s / 0 errors
+animrelations Wushu Melee_Nexus           29 slots / 0 missing
+```
+
+### Object dumps
+
+- `Wushu_PrimaryAsset_C`: Character, UIData, Role, portraits, FXC, performance data, playable flags, UUID.
+- `Wushu_UIData_C`: description, portraits, tags, colors, `Abilities` map Q/E/C/X/passive.
+- `Wushu_PC_C`: `StartingEquippableClasses` (unarmed, melee, Q/E/C/X, passive), ultimate points, optimal range.
+- `AbilityPrimaryAsset_Wushu_E_C` → `Equippable`, `UIData`, `Uuid`.
+- `UIData_Wushu_E_C` → Tailwind, description, `TX_Wushu_Dash`.
+- `Ability_Wushu_E_Dash_C` → `EquippableSlot`, `CharacterAnimsUpperBody3P`, movement ratio, warning FXC, 1P/3P meshes.
+- `AK_Hellfire_PrimaryAsset_C` → Levels[4], Chromas[4], AttachmentOverrides, Theme, ContentTier, Wallpaper, UUID.
+- `AK_Hellfire_Lv1_Skin_C` → weapon/magazine/bullet/shell/buddy mount/effect overrides.
+- `Gunbuddy_Attachment_Afterglow_C` → Charm mesh, Charm Animation, Idle/Fire FXC.
+- `Equippable_Airhorn_Totem_C` → CharacterAnims1P/UpperBody3P, FXC Inspect.
+- `Ascent_PrimaryAsset_C` / `Ascent_UIData_C` → MapID, URL, UIData, mode tags, name/coordinates/minimap transform.
+
+### Measurements and corrections
+
+- Ability folders: 121; 61 have a UI-eligible model; 60 do not.
+- Ability animation prefixes: TP 5,876 / FP 2,808 / AB 770 / ABTP 412 / ABCS 10. The ability filter accepts only
+  AB/ABTP/ABCS.
+- Melee `/Anims/`: 3,228 files; FP 2,068 / EQ 861 / TP 286 / GN 4. The melee filter accepts only EQ/GN.
+- Skin registry vs CDO: 2,746/2,997 vs 2,754/3,000; 0 CDO errors.
+- Buddy animations: 40, not 2; 5 animation blueprints.
+- Flex animations: 302.
+- Global LevelSequence: 1 (fish VFX), not a map-animation mechanism.
+- Ascent: 43 `.umap` / 40 `_BuiltData` / 25 `.ubulk`; map lighting is dynamic in the exporter.
+- `AK_Hellfire_MI`: 8 textures / 8 scalars / 1 vector / 0 switches.
+
+### New blockers/unknowns
+
+- Full melee slot audit (only Nexus measured).
+- Full ability `CharacterAnims*` audit (only Wushu sampled).
+- Attachment permutation count per skin/chroma.
+- Whether any source mesh has non-empty morph targets (Blender PSK path disables them).
+- Baked lighting reconstruction feasibility.
+- Blender delivery acknowledgement and temp-file cleanup.

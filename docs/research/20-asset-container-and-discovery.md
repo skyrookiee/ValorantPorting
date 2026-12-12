@@ -111,14 +111,16 @@ will double-count assets.
 1. **Animation path dependence.** The path scan missed **104** animation assets outside `/anim`; the class index
    fixes the inventory, but the app only uses the index after a background build and logs that a restart is needed.
 2. **Effects are filtered by model.** Effect-only abilities and finishers are intentionally hidden, but there is no
-   metadata-only browser for them.
+   metadata-only browser for them. The second pass found **60 of 121 ability folders** without a UI-eligible model.
 3. **Maps are a flat list.** The source has 927 `.umap` packages, 28 map data assets and 43 sublevels on Ascent alone;
    the UI exposes a name/export button, not a level tree.
 4. **Attachments and chroma/levels are not browsable.** They are selectable inside a skin/buddy detail panel, not
-   first-class catalog entries.
-5. **VFX and material/texture metadata are not browsable.** 18,092 particle systems and 61,385 textures exist; the
+   first-class catalog entries. Attachments alone are **11,929 packages / 3,816 textures**.
+5. **Melee is not a family.** 180 melee skins / 299 levels / 442 chromas are reachable as “Knife” tiles but excluded
+   from `WeaponFamilies` and the 561-slot weapon audit.
+6. **VFX and material/texture metadata are not browsable.** 18,092 particle systems and 61,385 textures exist; the
    UI only exposes the subset used by a selected export.
-6. **External name dependency.** Map display names come from valorant-api.com; the pak fallback lists technical
+7. **External name dependency.** Map display names come from valorant-api.com; the pak fallback lists technical
    names, not the game’s localized names.
 
 ## Recommendations

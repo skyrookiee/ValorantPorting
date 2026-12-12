@@ -42,15 +42,17 @@ lists for animations, maps, sounds and finishers. This is a sensible first-pass 
 - effect-only abilities/finishers and most VFX assets;
 - material/texture/source metadata for selected assets.
 
-### 2. Explicit animation relationships exist and are currently unused
+### 2. Explicit animation relationships exist; agent/weapon maps are read, ability/totem maps are not
 
 `dumpweapon` shows that the base weapon CDO exposes named slots such as `IdleBaseAnimSlot1P`,
-`LookAnimSlot1P`, `IdleBaseUpperBody3P`, `IdleLowerBody3P`, `RopeIdleUpperBody3P`, etc. The app's animation pairing
-code (`AnimationPairs`) is name-based; `rg` finds no reference to `CharacterAnims1P`, `CharacterAnimsUpperBody3P`,
-`AnimsFace3P` or `AnimsLowerBody3P` in the C# code.
+`LookAnimSlot1P`, `IdleBaseUpperBody3P`, `IdleLowerBody3P`, `RopeIdleUpperBody3P`, etc. The new
+`AnimationRelationships` service reads `AnimsFace3P`, `AnimsLowerBody3P` and `CharacterAnims*`, exposes a summary
+and selected-clip context, and the scene filter uses it. The pairing and one-shot action logic is still name-based,
+and ability/totem `CharacterAnims*` maps are not read at all. The resolver is therefore **partial**, not the final
+compatibility authority.
 
-This is the single largest animation-architecture opportunity: a resolver driven by the source maps would give
-compatibility evidence that naming conventions cannot.
+This remains the single largest animation-architecture opportunity: source maps plus skeleton identity should drive
+compatibility, with naming only as a labeled fallback.
 
 ### 3. The animation path scan was incomplete
 
@@ -92,15 +94,16 @@ detached until an idle pose is applied.
 
 ### 5. The UI is a catalog browser, not yet an asset collection builder
 
-The current tabs show items, not the source relationships behind them. A user cannot currently:
+The current tabs now show source paths, agent role/codename/shipping name, skin theme/tier, buddy level count, flex
+totem name and an explicit-slot summary. They still do not let a user:
 
-- inspect the explicit animation slots for a weapon;
-- filter animations by agent/weapon compatibility from source maps;
-- select multiple compatible animations and export one reusable set;
-- inspect map sublevels and animated props;
-- inspect buddy/flex animations and sockets;
-- see themes, content tiers, wallpapers or source package paths;
-- inspect effect-only abilities/finishers or VFX metadata.
+- inspect the full ability roster and effect-only abilities;
+- see ability/totem explicit animation maps;
+- filter ability or melee animations by their real source clips;
+- inspect attachments, per-level model/FX overrides, wallpapers or streamed videos;
+- inspect map sublevels, UIData, animated props or baked-lighting coverage;
+- select multiple compatible animations and export one reusable Action library;
+- distinguish “sent to Blender” from “imported successfully”.
 
 ### 6. Dependency and security posture improved but is not finished
 
@@ -109,33 +112,73 @@ transitive `SixLabors.ImageSharp 3.1.12`; CUE4Parse-Conversion pins that exact v
 license-gated. The live manifest endpoint (`fmodel.fortnite-api.com`) failed DNS resolution during this pass; local
 install mode remains the validated path.
 
+## Second-pass deep-pak findings
+
+The second pass measured the families behind the tabs rather than only the catalogs the tabs expose:
+
+- **Abilities:** 14,684 packages, 17,982 assets, **169** `AbilityPrimaryAsset` objects, **123** `UIData`, **174**
+  tuning DataTables and **8,767** ability animations. Only **61 of 121** ability folders have a UI-eligible model;
+  **60** are effect-only/meshless and absent from the tab.
+- **Abilities have explicit animation maps.** `Ability_Wushu_E_Dash_C` exposes
+  `CharacterAnimsUpperBody3P`, `EquippableSlot = EAresItemSlot::Ability2`, `WarningFXC`, `AlwaysMovementRatio` and
+  1P/3P mesh components. The ability filter currently accepts only `AB_`/`ABTP_`/`ABCS_`, while the folders contain
+  5,876 `TP_` and 2,808 `FP_` files.
+- **Agent ability rosters are explicit.** `Wushu_UIData` maps Q/E/C/X/passive to ability UIData, and `Wushu_PC`
+  lists `StartingEquippableClasses` (unarmed, melee, Q/E/C/X, passive). Neither property is read by the app.
+- **Attachments are a first-class family:** 11,929 packages, 15,118 assets, 3,816 textures, 2,914 material
+  instances, 139 animations and 92 montages. The registry has only 15 normalized attachment data assets, but there
+  is no attachment browser.
+- **Melee is a full weapon category:** 180 skins, 299 levels, 442 chromas, 25,895 packages, 32,601 assets and 3,236
+  animations. `Melee_Nexus` exposes **29** explicit slots with 0 missing. `WeaponFamilies` and `weaponaudit` skip
+  melee because the path has no `Guns` segment; the melee animation filter accepts only `EQ_`/`GN_` while the
+  folders contain 2,068 `FP_Core_Melee_*` files.
+- **Skin CDOs are richer than the UI:** 1,443 skins load in **5.31 s** with 0 errors, exposing 2,754 levels and
+  3,000 chromas, plus per-level weapon/magazine/bullet/shell/buddy-mount/effect overrides, wallpaper, streamed video
+  and UUID. Several of those properties are not read by the exporter.
+- **Finishers/buddies/flexes:** 61 finisher folders (7,562 packages, 718 particles, 284 animations); 929 buddies
+  (13,147 packages, 40 animations); 24 flexes (1,270 packages, 302 animations, explicit `CharacterAnims*` maps).
+- **Pak-native UI metadata exists:** agent/skin/chroma/ability/map `UIData` contains display names, descriptions,
+  icons, backgrounds, map coordinates and minimap transforms. The app currently depends on valorant-api + cache for
+  names/groups; `StartingEquippableClasses` and `UIData.Abilities` are a stronger source.
+- **Blender delivery is fire-and-forget UDP.** `BlenderService` sends chunks and `MessageFinished` but receives no
+  acknowledgement; callers log “Sent” immediately. A successful socket write is not proof of a successful import.
+- **Map structure is larger than the flat list:** Ascent has 43 sublevels, 40 `_BuiltData` assets and 25 `.ubulk`
+  files. No exporter references baked lighting; UIData map names/coordinates are unused.
+
 ## Readiness assessment
 
 | Area | Status |
 |---|---|
 | Local pak discovery | Strong; independent package/class scan works |
-| Agent/weapon/buddy/flex catalogs | Good; counts match registry normalization |
+| Agent/weapon/buddy/flex catalogs | Good; counts match registry normalization; melee is 180 skins but not in family audit |
+| Ability catalog | Weak; model-only, 60/121 folders hidden, 169 primary assets unused |
+| Attachments | Export relationships partly handled; no browser and no dedicated audit |
 | Animation discovery | Improved; class index finds 104 extra assets, but UI integration is partial |
-| Animation compatibility | Weak; explicit source maps are unused |
+| Animation compatibility | Partial; agent/weapon maps read, ability/totem maps unused, one-shot pairing name-based |
 | Blender geometry/materials/animations | Strong for validated scenes; no automated CI |
-| Blender reusable project workflow | Partial; Actions persist and scenes reuse armatures, but bulk selection is missing |
-| Maps | Strong native/visual path; UI exposes little of the source map structure |
+| Blender reusable project workflow | Partial; Actions persist and scenes reuse armatures, but bulk selection and delivery status are missing |
+| Maps | Strong native/visual path; UIData, sublevels, animated props and baked lighting are not exposed |
 | VFX/effect-only assets | Metadata/discovery only; no reconstruction |
 | Tests/CI | Build + selftest exist; Blender tests are manual |
-| Security | Improved; ImageSharp advisory remains |
+| Security/update | Improved; ImageSharp advisory remains; update digest is optional |
 
 ## Highest-value next steps
 
-1. **Build one metadata index service** that consolidates `AssetIndex`, `AnimationIndex` and `classscan` results,
-   cached by game update, and expose its coverage in the UI.
-2. **Add an explicit animation relationship resolver** using `CharacterAnims*`, `AnimsFace3P`,
-   `AnimsLowerBody3P`, montage slots and skeleton identity; fall back to naming only when source maps are absent.
-3. **Add a details/inspector panel** to every tab: source path, class, dependencies, sockets, materials, textures,
-   animation slots, theme/tier, map level, and known approximations.
-4. **Add bulk animation selection and a unified Blender set export** on top of the existing `animset` foundation.
-5. **Add map and VFX inspectors** so effect-only and environmental assets are discoverable even when they cannot be
-   reconstructed.
-6. **Automate the Blender regression suite** (action persistence, LODs, markers, sockets, scene reuse) on a machine
-   with Blender.
-7. **Apply an idle pose automatically** when a gun is sent without an animation, or document the rest-pose behavior
-   and add a one-click "align to idle" action.
+1. **Add an ability catalog from the pak**, not model files: 169 `AbilityPrimaryAsset` rows, UIData
+   name/description/icon, 169 slots, 60 effect-only folders, 8,767 animations, 174 tuning DataTables. Link agent
+   `UIData.Abilities` and `StartingEquippableClasses` to the same rows.
+2. **Fix ability/melee animation scope:** filter by folder + explicit map first, then label by prefix. The current
+   `AB_`/`ABTP_`/`ABCS_` and `EQ_`/`GN_` filters hide most source clips.
+3. **Make melee a first-class weapon family:** 180 skins / 299 levels / 442 chromas / 29-slot maps; audit all 180,
+   not only Nexus.
+4. **Add attachment, per-level override and pak-UIData inspectors:** 11,929 attachment packages, bullet/shell/buddy
+   mount/effect overrides, wallpaper/video/UUID, map UIData/minimap transform.
+5. **Make the explicit resolver authoritative** for state/pose slots, and label one-shot pairs
+   explicit/shared/name-only/retargeted.
+6. **Add bulk animation selection and a unified Blender Action library** on top of the existing `animset` foundation.
+7. **Separate delivery from success** with a request/response protocol and an import receipt.
+8. **Automate the Blender regression suite** (action persistence, multi-action, LODs, markers, sockets, scene reuse)
+   on a machine with Blender.
+9. **Apply an idle pose automatically** when a gun is sent without an animation, or document the rest-pose behavior
+   and add a one-click “align to idle” action.
+10. **Re-run the full 7,186-export and Ascent native reload** on the latest HEAD before making release-level claims.

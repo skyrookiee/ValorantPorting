@@ -31,6 +31,29 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 | F-19 | Low | Architecture | Three package-header scanners duplicate logic | open |
 | F-20 | Low | Harness | Some diagnostics still use hardcoded filters/paths | mitigated |
 
+### Second-pass findings (F-21–F-38)
+
+| ID | Severity | Subsystem | Finding | Status |
+|---|---|---|---|---|
+| F-21 | High | Abilities | Ability tab is model-only: 169 primary assets, 60/121 folders and effect-only abilities absent | open |
+| F-22 | High | Animation filters | Ability filter hides FP_/TP_ ability clips; melee filter hides FP_/TP_ melee clips | open |
+| F-23 | High | Weapons/melee | 180 melee skins / 299 levels / 442 chromas / 29-slot maps are outside the family audit | open |
+| F-24 | High | Attachments | 11,929 attachment packages have no browser or dedicated audit | open |
+| F-25 | Medium | UI metadata | Pak UIData names/descriptions/icons/map transforms are unused; API/cache is the name source | open |
+| F-26 | Medium | Weapon fidelity | Per-level bullet/shell/buddy-mount/effect/video/wallpaper overrides are unread/unshown | open |
+| F-27 | Medium | Buddies/flexes | Buddy idle animation/FXC and 302 flex animations/explicit maps are not grouped/exported | open |
+| F-28 | High | Blender delivery | UDP send has no ack; UI reports “Sent” as success | open |
+| F-29 | Medium | Maps | Map UIData, 43 Ascent sublevels, animated props and 40 `_BuiltData` assets are not exposed/used | open |
+| F-30 | Low | Discovery fallback | First-run gun list/agent names/maps depend on external API when cache is empty | open |
+| F-31 | Medium | Security | Local UDP messages have no token and accept arbitrary `MessageFile` paths | open |
+| F-32 | Medium | Update | Checksum verification is conditional on release digest | open |
+| F-33 | Low | Reliability | Large-message temp files are not cleaned | open |
+| F-34 | Low | Validation | Manifests are descriptive, not validated against files on disk | open |
+| F-35 | Medium | Cache/UI | Index state/age invisible; new animation entries need restart | open |
+| F-36 | Medium | Performance | Payload decode has no lazy-load contract; metadata is cheap, assets are not | open |
+| F-37 | Medium | Blender | Repeated import/dedup growth is unmeasured; no incremental conflict policy | open |
+| F-38 | Low | Benchmarks | Full class-scan peak memory and ability/totem CDO timing unmeasured | open |
+
 ## Detailed findings
 
 ### F-01 — Transitive ImageSharp advisory remains
@@ -330,3 +353,315 @@ Status legend: **open**, **mitigated**, **resolved**, **blocked**, **verificatio
 - **Evidence:** many probes default to Wushu/AK paths; `animset` uses a fixed matrix fixture; classscan filter defaults.
 - **Recommendation:** keep defaults but document them; derive from catalogs/args where practical.
 - **Status:** mitigated (env vars for paks/output added).
+
+## Second-pass detailed findings
+
+### F-21 — Ability tab is a model subset, not an ability catalog
+
+- **Severity:** High.
+- **Subsystem:** Abilities tab, `AssetCatalog`, `AbilityResolver`, `MainViewModel.BuildAbilityList`.
+- **Evidence:** `classscan 0 "Ability_"` found 14,684 packages, 17,982 assets, 169 `AbilityPrimaryAsset_*`, 123
+  `UIData`, 174 DataTables and 8,767 animations. Only 61 of 121 ability folders contain a `Skelmesh`/`Staticmesh`;
+  60 do not. The tab builds from `.../Ability_*/.../(Skelmesh|Staticmesh).uasset` only
+  (`MainViewModel.cs:393-425`).
+- **Description:** effect-only and script-spawned abilities are invisible; 169 primary assets are not listed.
+- **Impact:** users cannot discover most ability data; the tab looks complete while omitting half the folders.
+- **Root cause:** discovery by model file path rather than primary asset/UIData.
+- **Recommendation:** list `AbilityPrimaryAsset_*`, mark model/effect-only status, link UIData and DataTables; keep
+  the model selector for multi-part abilities.
+- **Alternatives:** keep the model list and add a separate “effects” tab (less integrated).
+- **Complexity:** M.
+- **Dependencies:** UIData resolver, ability slot audit.
+- **Tests:** 169 rows or explained omissions; 60 effect-only rows; no duplicate primary asset.
+- **Acceptance:** every ability primary asset is represented; effect-only is labeled, not hidden.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-22 — Ability and melee animation filters exclude most source clips
+
+- **Severity:** High.
+- **Subsystem:** `AnimationFilterOption.Parse`, Animations tab.
+- **Evidence:** ability filter accepts only `AB_`/`ABTP_`/`ABCS_` (`AnimationFilterOption.cs:57-58`); ability folders
+  contain 5,876 `TP_` and 2,808 `FP_` files. Melee filter accepts only `EQ_`/`GN_` (`:66-70`); melee `/Anims/`
+  contains 2,068 `FP_` and 286 `TP_` files.
+- **Description:** selecting an ability or melee weapon hides the majority of its animations.
+- **Impact:** users see an incomplete animation set and cannot pair FP/TP clips in context.
+- **Root cause:** prefix whitelist instead of folder + explicit map scope.
+- **Recommendation:** scope by asset folder and explicit `CharacterAnims*` maps; use prefixes only for labels.
+- **Alternatives:** add more prefixes (fragile, still misses future naming).
+- **Complexity:** S-M.
+- **Dependencies:** ability/totem relationship resolver.
+- **Tests:** select Wushu E, count all folder animations; select Melee Nexus, count FP/TP/EQ clips.
+- **Acceptance:** every animation under the selected asset folder is visible or explicitly filtered with a reason.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-23 — Melee is outside the weapon-family audit
+
+- **Severity:** High.
+- **Subsystem:** `AssetCatalog.WeaponFamilies`, `weaponaudit`, weapon UI.
+- **Evidence:** 180 melee skins / 299 levels / 442 chromas; `WeaponFamilies` only accepts `Guns` paths
+  (`AssetCatalog.cs:89-101`); `animrelations Wushu Melee_Nexus` found 29 slots / 0 missing.
+- **Description:** the 20-family / 561-slot audit excludes all melee; the UI treats melee as one “Knife” row.
+- **Impact:** melee slot coverage, attachment/animation relationships and variant counts are unverified.
+- **Root cause:** gun-path assumption in family grouping and audit.
+- **Recommendation:** add a melee family with the same slot/variant model; audit all 180 skins.
+- **Alternatives:** keep a single Knife family but audit every melee skin.
+- **Complexity:** M.
+- **Dependencies:** melee slot resolver, animation filter fix.
+- **Tests:** 180 skins; representative slot counts; 0 missing.
+- **Acceptance:** melee is first-class in the catalog and audit; no skin silently excluded.
+- **Confidence:** high for the gap; full slot count unmeasured.
+- **Status:** open.
+
+### F-24 — Attachments have no browser
+
+- **Severity:** High.
+- **Subsystem:** Weapons tab, `ExportHelpers` attachment path.
+- **Evidence:** 11,929 attachment packages / 15,118 assets / 3,816 textures / 2,914 MICs / 139 sequences / 92
+  montages; registry has 15 normalized attachment data assets. `AttachmentOverrides` is used on export
+  (`ExportHelpers.cs:242-399`) but not exposed.
+- **Description:** attachments are silently applied; users cannot browse or inspect them.
+- **Impact:** missing discoverability of a large family; no way to verify which attachment a skin uses.
+- **Root cause:** attachment relationship handled only inside export.
+- **Recommendation:** attachment list (15 entries + skin variants), slot/override details, animations/FX, source
+  paths.
+- **Alternatives:** show overrides inside each skin only (insufficient for 3,816 textures).
+- **Complexity:** M.
+- **Dependencies:** skin/chroma override parser.
+- **Tests:** every override resolves; no duplicate attachment row.
+- **Acceptance:** all 15 data assets and every skin/chroma override are reachable.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-25 — Pak-native UI metadata is unused
+
+- **Severity:** Medium.
+- **Subsystem:** `ValorantNames`, agent/skin/ability/map details.
+- **Evidence:** `Wushu_UIData` has Description, portraits, tags, colors and an `Abilities` map; skin/chroma UIData
+  has display names/icons/swatches; `Ascent_UIData` has name/description/coordinates/minimap transform. The app
+  fetches names/groups from valorant-api and caches them (`ValorantNames.cs:45-118`).
+- **Description:** the pak already contains most UI strings and images; the app depends on an external cache.
+- **Impact:** offline first run shows technical names; missing/renamed API entries hide content.
+- **Root cause:** historical API-first naming.
+- **Recommendation:** make UIData the primary name/icon/description source; keep API as an optional enhancement.
+- **Alternatives:** ship a static name table (stale, hardcoded).
+- **Complexity:** M.
+- **Dependencies:** UIData resolver per asset type.
+- **Tests:** no network/no cache; names/icons still resolve from pak.
+- **Acceptance:** every tab has a pak-native display name/icon fallback.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-26 — Per-level and per-chroma overrides are unread/unshown
+
+- **Severity:** Medium.
+- **Subsystem:** weapon export/UI.
+- **Evidence:** `AK_Hellfire_Lv1_Skin_C` exposes `BulletMeshOverride`, `BulletMaterialOverride`, `Shell Casing`,
+  `BuddyMount`, `EffectContainerOverrides`; `AK_Hellfire_v3` exposes `ModelViewerFXC`, `StreamedVideo`,
+  `AttachmentOverrides`, `Uuid`. C# references only `Weapon 1P`, magazine and material overrides.
+- **Description:** level-specific bullets, shells, buddy mounts, FX and videos are ignored.
+- **Impact:** visual fidelity and provenance gaps; users cannot inspect why a level differs.
+- **Root cause:** exporter implemented the first visible mesh/material path only.
+- **Recommendation:** parse and surface all level/chroma overrides; export or classify each.
+- **Alternatives:** metadata-only listing first, export later.
+- **Complexity:** M.
+- **Dependencies:** weapon detail model.
+- **Tests:** AK Lv1–Lv4 and v1–v3 override comparison.
+- **Acceptance:** every non-null override is shown; exported or explicitly marked metadata-only.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-27 — Buddy/flex animation sets are not grouped or exported
+
+- **Severity:** Medium.
+- **Subsystem:** Buddies/Flexes tabs, export.
+- **Evidence:** 40 buddy `AnimSequence`, 5 buddy AnimBPs; `Gunbuddy_Attachment_Afterglow_C` has `Charm Animation`,
+  `Idle FXC`, `Fire FXC`; 302 flex animations and explicit `CharacterAnims1P/UpperBody3P` on
+  `Equippable_Airhorn_Totem_C`.
+- **Description:** only the model is exported; animations/FXC/sockets are not grouped.
+- **Impact:** buddies/flexes look static; source animation data is undiscoverable.
+- **Root cause:** model-first tab design.
+- **Recommendation:** show the animation set and FX per buddy/flex; add to scene with the correct socket/hold.
+- **Alternatives:** expose animations only in the global Animations tab (poor context).
+- **Complexity:** S-M.
+- **Dependencies:** explicit map resolver.
+- **Tests:** Afterglow buddy idle; Airhorn flex equip/idle; Action persistence.
+- **Acceptance:** at least one buddy and one flex export with animation + FX metadata.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-28 — Blender delivery has no acknowledgement
+
+- **Severity:** High.
+- **Subsystem:** `BlenderService`, UI logs.
+- **Evidence:** `SendMessage` sends UDP chunks + `MessageFinished` (`BlenderService.cs:126-153`); no receive/ack;
+  `PingServer` exists but is unused; callers log “Sent” (`MainViewModel.cs:445/1224`, `Scene.cs:554`).
+- **Description:** transmission is treated as success.
+- **Impact:** users believe an import succeeded when Blender was closed or the import failed.
+- **Root cause:** one-way UDP protocol.
+- **Recommendation:** message IDs, received/imported/failed acks, timeout, receipt counts, temp-file cleanup.
+- **Alternatives:** file-based command queue with a status file.
+- **Complexity:** M.
+- **Dependencies:** add-on protocol versioning.
+- **Tests:** closed Blender, broken import, partial import, success.
+- **Acceptance:** UI never says “Sent” as the terminal state; it shows imported/failed.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-29 — Map UIData, sublevels and baked lighting are not exposed
+
+- **Severity:** Medium.
+- **Subsystem:** Maps tab, `MapExport`, `UnrealMapExport`.
+- **Evidence:** Ascent has 43 `.umap`, 40 `_BuiltData`, 25 `.ubulk`; `Ascent_UIData_C` has name, tactical
+  description, coordinates, icons and minimap transform; no code references `BuiltData`/`LightMap`/`MapToModeTags`.
+- **Description:** the map tab is a flat name/export list; source structure/lighting is unused.
+- **Impact:** users cannot inspect sublevels, animated props, unsupported components or lighting fidelity.
+- **Root cause:** name-list-first map UI.
+- **Recommendation:** map inspector with level tree, counts, UIData, unsupported list, animated props and baked
+  lighting classification.
+- **Alternatives:** metadata-only inspector first; native lighting later.
+- **Complexity:** M-L.
+- **Dependencies:** world DTO, map manifest.
+- **Tests:** Ascent 43 levels; UIData name/coords; BuiltData count.
+- **Acceptance:** inspector matches manifest; baked lighting status is explicit.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-30 — First-run catalog grouping depends on the external name API
+
+- **Severity:** Low.
+- **Subsystem:** `ValorantNames`.
+- **Evidence:** `GunList`, agent names and map names are built from valorant-api JSON with a cache fallback
+  (`ValorantNames.cs:45-118`); if neither network nor cache exists, the sidebar is empty and animations show
+  codenames.
+- **Description:** pak paths contain enough information to group guns/melee/agents even without display names.
+- **Impact:** degraded first run offline; no hardcoded fallback for groups.
+- **Root cause:** API-first naming/catalog.
+- **Recommendation:** derive technical groups from pak paths/primary assets; overlay API/UIData names when
+  available.
+- **Complexity:** S-M.
+- **Tests:** delete cache, disable network, open tabs.
+- **Acceptance:** weapon/agent/map groups still populate with technical names.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-31 — Local UDP messages are unauthenticated
+
+- **Severity:** Medium.
+- **Subsystem:** Blender add-on socket, `BlenderSelectionListener`.
+- **Evidence:** add-on binds `localhost:24283`, reads JSON and `MessageFile` paths; app listens on 24284; no
+  token/signature/origin check.
+- **Description:** any local process can trigger imports or path reads.
+- **Impact:** local denial of service/unexpected file access; not remote code execution.
+- **Root cause:** trusted-local design.
+- **Recommendation:** session token, path allowlist, size/import caps, explicit 127.0.0.1 bind.
+- **Complexity:** S-M.
+- **Tests:** missing token, out-of-root file, oversized message.
+- **Acceptance:** invalid messages rejected with a reason.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-32 — Update checksum verification is conditional
+
+- **Severity:** Medium.
+- **Subsystem:** `UpdateService`.
+- **Evidence:** `if (asset.Sha256 != null && !Sha256Of(file).Equals(...))` (`UpdateService.cs:104`).
+- **Description:** releases without a digest install without verification.
+- **Impact:** supply-chain integrity depends on GitHub always providing a digest.
+- **Root cause:** backward compatibility with older releases.
+- **Recommendation:** require a digest; refuse unsigned releases; sign binaries.
+- **Complexity:** S.
+- **Tests:** release without digest; tampered digest.
+- **Acceptance:** no install without checksum.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-33 — Large-message temp files are not cleaned
+
+- **Severity:** Low.
+- **Subsystem:** `BlenderService`, add-on.
+- **Evidence:** messages >48 KB are written to `%TEMP%\ValorantPorting\message-<guid>.json`
+  (`BlenderService.cs:135-148`); no delete after receipt.
+- **Description:** repeated exports accumulate JSON files.
+- **Impact:** disk clutter; stale data.
+- **Recommendation:** delete after ack/timeout; cap retained files; log cleanup failures.
+- **Complexity:** S.
+- **Tests:** send 20 large messages; temp folder empty after terminal states.
+- **Acceptance:** no orphan message files.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-34 — Manifests are not validated against files
+
+- **Severity:** Low.
+- **Subsystem:** `ExportManifest`, coverage.
+- **Evidence:** manifest/fidelity reports describe parts/materials/textures/animations; no `File.Exists`/hash check
+  in `ExportManifest.cs`.
+- **Description:** a manifest can claim output that failed to write.
+- **Impact:** provenance/reproducibility risk.
+- **Recommendation:** validate file existence/size/hash before marking an export complete; record missing files.
+- **Complexity:** S-M.
+- **Tests:** delete one output file; manifest reports it.
+- **Acceptance:** manifest status matches disk.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-35 — Index state/age is invisible
+
+- **Severity:** Medium.
+- **Subsystem:** `AssetIndex`, `AnimationIndex`, UI.
+- **Evidence:** background build; restart needed for new animation entries; no state/age/count UI.
+- **Description:** users cannot tell whether a list is complete.
+- **Impact:** stale/missed entries; confusing “missing” assets.
+- **Recommendation:** visible state/count/age, rebuild button, live refresh.
+- **Complexity:** S-M.
+- **Tests:** cold build, completion refresh, selection preserved.
+- **Acceptance:** UI shows path-only/building/complete and refreshes without restart.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-36 — No lazy-load contract for payloads
+
+- **Severity:** Medium.
+- **Subsystem:** tabs/catalogs.
+- **Evidence:** metadata is cheap (1,443 CDOs in 5.31 s) but payloads are heavy (3,816 attachment textures, 8,767
+  ability animations, 10,805-file map).
+- **Description:** tabs risk eager loading or blocking on decode.
+- **Impact:** memory/time spikes; poor scaling.
+- **Recommendation:** metadata-first tabs; decode on selection/export; virtualize lists; show counts.
+- **Complexity:** M.
+- **Tests:** tab open with 22,927 animations; memory/time.
+- **Acceptance:** tab open under 500 ms; no payload decode until requested.
+- **Confidence:** high.
+- **Status:** open.
+
+### F-37 — Incremental import/dedup is unmeasured
+
+- **Severity:** Medium.
+- **Subsystem:** Blender add-on/project.
+- **Evidence:** scene reuse works for 5 armatures; no test for 50 Actions, repeated imports or user-modified assets;
+  no conflict policy.
+- **Description:** project growth and overwrite safety are unknown.
+- **Impact:** duplicate data or lost user edits.
+- **Recommendation:** stable asset keys, reuse/duplicate policy, incremental manifest, conflict detection.
+- **Complexity:** M.
+- **Tests:** repeated import, modified mesh, 50 Actions.
+- **Acceptance:** no silent overwrite; no unnecessary duplication.
+- **Confidence:** high that the gap exists.
+- **Status:** open.
+
+### F-38 — Some benchmark numbers are missing
+
+- **Severity:** Low.
+- **Subsystem:** performance.
+- **Evidence:** full class-scan peak memory polling was invalid; ability/buddy/totem CDO timing not measured;
+  GPU/file-size for 50 Actions not measured.
+- **Description:** performance claims are partial.
+- **Impact:** capacity planning uncertainty.
+- **Recommendation:** run B-01..B-14 with recorded hardware.
+- **Complexity:** S-M.
+- **Tests:** benchmark suite.
+- **Acceptance:** every budget has a measured baseline.
+- **Confidence:** high.
+- **Status:** open.

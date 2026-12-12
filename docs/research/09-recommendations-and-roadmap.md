@@ -12,6 +12,9 @@ Source packages
   -> BlenderSetBuilder (shared data + Actions + optional preview scenes)
 ```
 
+The second-pass research adds a fifth cross-cutting service: **DeliveryStatus**, which reports
+sent/received/imported/failed separately instead of treating a UDP write as a successful Blender export.
+
 ### 1. MetadataIndex
 
 Consolidate `AssetIndex`, `AnimationIndex` and `classscan` into one cached, versioned header index with views:
@@ -28,7 +31,8 @@ Cache key: schema + app version + game update + provider file count. Expose hit/
 
 Use source evidence first:
 
-1. explicit `CharacterAnims*`, `AnimsFace3P`, `AnimsLowerBody3P`, montage slot/segment references;
+1. explicit `CharacterAnims*`, `AnimsFace3P`, `AnimsLowerBody3P`, montage slot/segment references — including
+   melee, ability and totem maps;
 2. skeleton path/GUID and reference pose;
 3. verified shared clips;
 4. naming conventions as a last resort.

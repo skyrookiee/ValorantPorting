@@ -96,12 +96,17 @@ These are source catalogs. The UI applies additional filters:
 
 - Agents: 30 (agent audit: 30/30 exportable, 37 FP parts, 93 TP parts, 0 failures).
 - Skins: 1,443; the full export audit previously covered 2,746 levels, 2,997 chromas and 7,186 exports with 0
-  failures.
-- Abilities: 100 model files; effect-only models are intentionally filtered out, so the tab is smaller than the
-  source count.
+  failures. The CDO census reads **2,754 levels / 3,000 chromas** (0 errors) — a small registry/CDO discrepancy.
+- **Melee:** 180 skins / 299 levels / 442 chromas. `WeaponFamilies` only groups `Guns/<category>/<gun>`, so the 20
+  families account for 1,263 skins and all melee is outside `weaponaudit`.
+- Abilities: 100 model files; the source has **169 `AbilityPrimaryAsset`**, 123 `UIData`, 174 DataTables, 8,767
+  animations and **60/121 folders without a model**. Effect-only abilities are hidden, not absent.
 - Finishers: 61 source folders; the tab only lists finishers with models, so effect-only finishers are absent.
-- Maps: 27 names from valorant-api.com; 927 `.umap` packages exist, including sublevels, game modes and test maps.
+- Maps: 27 names from valorant-api.com; 927 `.umap` packages exist, including 43 Ascent sublevels and 40
+  `_BuiltData` assets.
 - Sounds: 22,154 events; the tab exposes them with categories and variants.
+- Buddies: 929; the class scan finds **40** buddy animations (not 2) and 5 animation blueprints. They are not grouped
+  in the buddy tab.
 
 ## Coverage matrix
 

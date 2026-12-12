@@ -9,9 +9,9 @@ Task IDs are stable and intended for later implementation agents.
 
 | Priority | Tasks |
 |---|---|
-| P0 | R-01 metadata index; R-02 animation index UI; R-03 resolver authority; R-04 tab inspectors; R-05 gun idle; R-06 Blender CI; R-07 ImageSharp |
-| P1 | R-08 bulk animations/Action library; R-09 attachments/chroma/level; R-10 map inspector; R-11 map animations; R-12 VFX/effect-only; R-13 material/texture inspector; R-14 audio relationships |
-| P2 | R-15 per-segment montage; R-16 cache/versioning hardening; R-17 full regression/benchmarks; R-18 Unreal readiness |
+| P0 | R-01 metadata index; R-02 animation index UI; R-03 resolver authority; R-04 tab inspectors; R-05 gun idle; R-06 Blender CI; R-07 ImageSharp; R-19 ability catalog; R-20 ability/melee animation scope; R-26 Blender delivery status |
+| P1 | R-08 bulk animations/Action library; R-09 attachments/chroma/level; R-10 map inspector; R-11 map animations; R-12 VFX/effect-only; R-13 material/texture inspector; R-14 audio relationships; R-21 melee family; R-22 attachment browser; R-23 pak-native metadata; R-24 per-level overrides; R-25 buddy/flex sets |
+| P2 | R-15 per-segment montage; R-16 cache/versioning hardening; R-17 full regression/benchmarks; R-18 Unreal readiness; R-27 map baked lighting; R-28 source fallback |
 
 ## R-01 — Unified metadata index
 
@@ -239,13 +239,14 @@ Task IDs are stable and intended for later implementation agents.
 ## Recommended sequence
 
 1. R-01/R-02: complete, visible discovery.
-2. R-03: evidence-based compatibility.
-3. R-04/R-05: trustworthy UI/preview.
+2. R-03/R-19/R-20: evidence-based compatibility, ability catalog and animation scope.
+3. R-04/R-05/R-26: trustworthy UI/preview/delivery status.
 4. R-06/R-07: regression/security gates.
 5. R-08: unified animation library.
-6. R-09/R-10/R-12/R-13/R-14: expose remaining source data.
-7. R-11/R-15/R-16/R-17: deeper reconstruction, caching, validation.
-8. R-18: preserve future destination options.
+6. R-09/R-21/R-22/R-23/R-24/R-25: expose melee, attachments, pak metadata, overrides, buddy/flex sets.
+7. R-10/R-12/R-13/R-14/R-27: expose maps, VFX, materials, audio, baked lighting.
+8. R-11/R-15/R-16/R-17/R-28: deeper reconstruction, caching, validation, fallback.
+9. R-18: preserve future destination options.
 
 ## Migration safeguards
 
@@ -254,3 +255,135 @@ Task IDs are stable and intended for later implementation agents.
 - Keep source paths/versions in every manifest and Action.
 - Add tests before changing pairing/filtering.
 - Do not remove existing UI fields without a replacement.
+
+## Second-pass tasks (R-19–R-28)
+
+### R-19 — Ability catalog from primary assets and UIData
+
+- **Problem:** the Abilities tab lists 100 model files; the source has 169 `AbilityPrimaryAsset_*`, 123 `UIData`, 174 tuning DataTables and 60/121 folders without a model.
+- **Findings:** F-21, F-25.
+- **Solution:** enumerate `AbilityPrimaryAsset_*`; load `Equippable` + `UIData`; classify `model`/`effect-only`/`script-spawned`/`unknown`; show slot, owner agent, description, icon, UUID, source path, DataTables, animations, VFX/audio.
+- **Affected:** new `AbilityCatalog`; `MainViewModel.BuildAbilityList`; `AbilityItem`; `MainView.xaml`.
+- **Benefit:** complete ability discovery; no silent effect-only omissions.
+- **Complexity:** M.
+- **Dependencies:** UIData resolver, ability slot audit.
+- **Tests:** 169 rows or explained omissions; 60 effect-only rows; agent link resolves.
+- **Acceptance:** every primary asset is represented; effect-only is labeled; no duplicate folder/model row.
+- **Priority:** P0.
+
+### R-20 — Ability and melee animation scope
+
+- **Problem:** ability filter accepts only AB/ABTP/ABCS; melee filter accepts only EQ/GN; most folder clips use FP_/TP_.
+- **Findings:** F-22.
+- **Solution:** scope by selected asset folder + explicit maps; use prefixes only as view labels; add “all clips in folder” and “explicit slots only” options.
+- **Affected:** `AnimationFilterOption.Parse`, `MainViewModel.AnimationMatchesFilter`, Animations tab.
+- **Benefit:** correct ability/melee animation sets.
+- **Complexity:** S-M.
+- **Dependencies:** R-19, R-03.
+- **Tests:** Wushu E folder count; Melee Nexus FP/TP/EQ clips; no agent/gun regressions.
+- **Acceptance:** every clip under the folder is visible or explicitly filtered with a reason.
+- **Priority:** P0.
+
+### R-21 — Melee family and slot audit
+
+- **Problem:** 180 melee skins / 299 levels / 442 chromas are outside `WeaponFamilies` and `weaponaudit`; Nexus has 29 slots.
+- **Findings:** F-23.
+- **Solution:** add a melee family; reuse `AnimationRelationships.ForWeapon`; audit every melee skin; add melee path/variant support to UI and pairing.
+- **Affected:** `AssetCatalog.WeaponFamilies`, `weaponaudit`, `AnimationPairs`, weapon UI.
+- **Benefit:** melee becomes first-class; complete slot coverage.
+- **Complexity:** M.
+- **Dependencies:** R-20.
+- **Tests:** 180/180 skins; slot counts; 0 non-null missing; representative export.
+- **Acceptance:** no melee skin is excluded; every non-null slot is reported.
+- **Priority:** P1.
+
+### R-22 — Attachment browser
+
+- **Problem:** 11,929 attachment packages / 15 data assets / 3,816 textures / 139+92 animations; no browser.
+- **Findings:** F-24.
+- **Solution:** list 15 attachment data assets + skin-line variants; show slot, forced/default, per-skin/chroma overrides, models, animations, FX, source path.
+- **Affected:** new attachment catalog; `AssetCatalog`; `MainView.xaml`; export settings.
+- **Benefit:** discoverability, correct attachment selection.
+- **Complexity:** M.
+- **Dependencies:** skin/chroma override parser.
+- **Tests:** every override resolves; selected attachment used on export.
+- **Acceptance:** all 15 assets and every override reachable.
+- **Priority:** P1.
+
+### R-23 — Pak-native display metadata
+
+- **Problem:** names/groups depend on valorant-api + cache; UIData has names/descriptions/icons/map transforms.
+- **Findings:** F-25, F-30.
+- **Solution:** UIData-first resolver for agents, skins, chromas, abilities, buddies, flexes, maps; API overlay optional; pak path fallback for groups.
+- **Affected:** `ValorantNames`, `AssetHandlerViewModel`, `AbilityItem`, `MapItem`.
+- **Benefit:** offline correctness; fewer external dependencies.
+- **Complexity:** M.
+- **Dependencies:** UIData field mapping per type.
+- **Tests:** no network/no cache; all tabs show names/icons.
+- **Acceptance:** every tab has a pak-native fallback.
+- **Priority:** P1.
+
+### R-24 — Per-level and per-chroma override inspector
+
+- **Problem:** bullet/shell/buddy-mount/effect/video/wallpaper overrides are unread/unshown.
+- **Findings:** F-26.
+- **Solution:** parse and display all non-null overrides; classify exportable/metadata-only; include in manifest.
+- **Affected:** `ExportHelpers`, weapon detail model, `MainView.xaml`.
+- **Benefit:** fidelity and provenance.
+- **Complexity:** M.
+- **Dependencies:** R-09.
+- **Tests:** AK Lv1–Lv4 / v1–v3; every override displayed.
+- **Acceptance:** no silent override; export records selected variant.
+- **Priority:** P1.
+
+### R-25 — Buddy and flex animation sets
+
+- **Problem:** buddy idle/FXC and 302 flex animations are not grouped/exported.
+- **Findings:** F-27.
+- **Solution:** read `CharmAnimation`/FXC and totem `CharacterAnims*`; show/export the set; attach to the correct socket/hold.
+- **Affected:** `ExportHelpers`, add-on, Buddies/Flexes tabs.
+- **Benefit:** animated buddies/flexes; source relationships visible.
+- **Complexity:** S-M.
+- **Dependencies:** R-03.
+- **Tests:** Afterglow idle; Airhorn equip/idle; Action persistence.
+- **Acceptance:** one buddy and one flex export with animation + FX metadata.
+- **Priority:** P1.
+
+### R-26 — Blender delivery status protocol
+
+- **Problem:** UDP send has no ack; UI reports “Sent” as success.
+- **Findings:** F-28, F-31, F-33.
+- **Solution:** message IDs, token, received/imported/failed acks, timeout, receipt counts, temp cleanup, UI status.
+- **Affected:** `BlenderService`, add-on socket loop, `MainViewModel` logs.
+- **Benefit:** trustworthy workflow; actionable failures.
+- **Complexity:** M.
+- **Dependencies:** add-on protocol version.
+- **Tests:** closed Blender, broken import, partial import, success, temp cleanup.
+- **Acceptance:** terminal state is imported/failed, never “Sent”.
+- **Priority:** P0.
+
+### R-27 — Map baked lighting and UIData inspector
+
+- **Problem:** 40 Ascent `_BuiltData`, 25 `.ubulk`, map UIData and sublevels are unused.
+- **Findings:** F-29.
+- **Solution:** map inspector with UIData, 43-level tree, counts, unsupported list, animated props, baked-lighting classification; optional lightmap experiment.
+- **Affected:** `MapExport`, `UnrealMapExport`, `MainViewModel.LoadMaps`, `MainView.xaml`.
+- **Benefit:** map fidelity and discoverability.
+- **Complexity:** M-L.
+- **Dependencies:** R-10.
+- **Tests:** Ascent 43 levels; UIData name/coords; BuiltData count; representative animated prop.
+- **Acceptance:** inspector matches manifest; baked lighting status explicit.
+- **Priority:** P2.
+
+### R-28 — Source fallback and full regression
+
+- **Problem:** first-run grouping depends on API; full 7,186-export/Ascent reload not re-run.
+- **Findings:** F-30, F-07.
+- **Solution:** pak path fallback for groups; re-run export audit and Ascent native reload; record counts/timings; add regression gate.
+- **Affected:** `ValorantNames`, audit harness, release workflow.
+- **Benefit:** offline correctness; release confidence.
+- **Complexity:** S-M (process) + runtime.
+- **Dependencies:** local paks/UE project.
+- **Tests:** no-network start; full export audit; Ascent reload.
+- **Acceptance:** prior counts reproduced or differences explained.
+- **Priority:** P2.

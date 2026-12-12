@@ -27,6 +27,10 @@ Potential losses to investigate:
 `SaveTextureMips` path writes the top mip and, where requested, additional mips. Prior audits confirmed source mip
 preservation; `texprobe` can inspect a sample's mip files and sizes.
 
+Second-pass sample: `TP_Wushu_S0_DF` reports **12 mips** and writes the top PNG at **3,085,066 bytes** plus 11 mip
+PNGs (MIP1 929,228 bytes down to MIP11 86 bytes) on a clean probe folder. The Wushu full portrait has **1 mip** and
+writes a 749,092-byte PNG. This confirms full-mip preservation for a normal character texture, not just the top mip.
+
 Remaining research:
 
 - channel-packed textures (masks, ORM-style inputs);
@@ -56,6 +60,14 @@ Known approximations:
 The Wushu FP scene had no material switches (`VP_SWITCH_COUNT 0`), so switch behavior was not validated in this
 pass. A complex skin with switches should be selected for a dedicated test.
 
+Second-pass sample: `AK_Hellfire_MI` reports **8 textures / 8 scalars / 1 vector / 0 switches** (`matdump`). Its
+parent is `1P_Hellfire_MI`, so the chain continues. This is a useful complex-skin fixture, but no parameter-by-parameter
+or render comparison was performed.
+
+Second-pass risk: per-level skin fields `BulletMeshOverride`, `Shell Casing`, `BuddyMount` and
+`EffectContainerOverrides` are not read by the C# exporter. The source stores them; the current fidelity report cannot
+claim they were reconstructed.
+
 ## Maps
 
 Current native map evidence (prior full run):
@@ -77,14 +89,24 @@ Current native map evidence (prior full run):
 Ascent world probe: 68 persistent actors, 43 sublevels; the largest sublevels contain hundreds of actors and
 hundreds of instances.
 
+Second-pass map evidence:
+
+- Ascent has **43 `.umap`**, **40 `_BuiltData`** and **25 `.ubulk`** files. The baked-lighting data exists.
+- `Ascent_UIData_C` has localized display name, tactical description, coordinates, icons/backgrounds and a minimap
+  transform (`XScalarToAdd`, `XMultiplier`, `YScalarToAdd`, `YMultiplier`).
+- `Ascent_PrimaryAsset_C` has `MapID`, `MapURL`, `MapToTags = {BombMode, AROS, FortCollins}` and a UUID.
+- No C#/Python map exporter references `BuiltData`, `LightMap`, `PrecomputedLighting` or `MapBuildDataRegistry`.
+- The global `LevelSequence` count is **1** (a fish VFX), so map animation discovery should not assume LevelSequence
+  is the main mechanism.
+
 Known map gaps:
 
-- cooked PhysX trimesh is not decoded; complex-as-simple uses the render mesh;
+- baked lightmaps/`_BuiltData` are not reconstructed; lighting is dynamic;
+- map UIData name/description/coordinates/minimap transform are unused;
 - no native level streaming;
 - landscape/shape/gameplay actors are not reconstructed;
 - map UI does not expose sublevels/actors/props;
 - environmental animations (e.g. `SwitchRoom_0_SwitchBox_Anim`) are indexed but not exported;
-- lighting is reconstructed from source light components, not baked lightmaps;
 - material blends/decals/vertex paint are approximated by the USD/PBR path.
 
 ## Effects and audio
