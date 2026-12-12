@@ -3160,6 +3160,9 @@ internal static class Program
         var meleeFilter = AnimationFilterOption.Parse("weapon|Equippables/Melee/|Knife");
         Check("melee filter fp/tp/eq", meleeFilter is { } mf &&
             mf.Prefixes.Contains("FP_") && mf.Prefixes.Contains("TP_") && mf.Prefixes.Contains("EQ_"));
+        var abilityFilter = AnimationFilterOption.Parse("ability|Characters/Wushu/S0/Ability_E/|Jett Tailwind");
+        Check("ability filter fp/tp/ab", abilityFilter is { } af &&
+            af.Prefixes.Contains("FP_") && af.Prefixes.Contains("TP_") && af.Prefixes.Contains("AB_"));
 
         var manifest = new ExportManifest
         {

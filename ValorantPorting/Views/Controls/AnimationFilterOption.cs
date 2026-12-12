@@ -54,8 +54,8 @@ public partial class AnimationFilterOption : ObservableObject
             };
         }
 
-        if (parts[0] == "ability") // an ability's models: its AB_ (1st person) / ABTP_ (3rd person) animations
-            return (parts[1], ["AB_", "ABTP_", "ABCS_"], false);
+        if (parts[0] == "ability") // an ability's root: AB_/ABTP_/ABCS_ props plus FP_/TP_/CS_/EQ_ body and item clips
+            return (parts[1], ["FP_", "TP_", "AB_", "ABTP_", "ABCS_", "CS_", "EQ_"], false);
 
         if (parts[0] == "item") // a held item that isn't a gun (the spike): its own EQ_ (1st person) / EQTP_ (3rd person) animations
             return (parts[1], ["EQ_", "EQTP_"], false);

@@ -486,3 +486,9 @@ description. `ExportAbilityData` merges all `ModelItems`; metadata-only rows war
   are both scoped to the selected melee skin.
 - `tabaudit`: **Weapon Families 21** (20 guns + melee), Animations class index 21,886.
 - `selftest` **16/16** includes the melee-filter assertion.
+
+### Ability animation scope (REL-02/R-20)
+
+`AnimationFilterOption.Parse("ability|...")` now accepts `FP_`, `TP_`, `AB_`, `ABTP_`, `ABCS_`, `CS_`, `EQ_`. Melee
+accepts `FP_`, `TP_`, `EQ_`, `EQTP_`, `GN_`. This removes the largest hidden-clip filter: ability folders were
+dominated by FP/TP clips but the filter only selected AB prefixes. `selftest` **17/17** includes both assertions.

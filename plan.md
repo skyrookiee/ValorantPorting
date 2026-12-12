@@ -221,7 +221,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-09 | todo | 1 |
 | CAT-08 | todo | 1 |
 | R-03 / REL-01 | todo | 2 |
-| R-20 / REL-02 | todo | 2 |
+| R-20 / REL-02 | done | 2 |
 | REL-03 | todo | 2 |
 | REL-04 | todo | 2 |
 | REL-05 / R-15 | todo | 2 |
@@ -434,6 +434,9 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 - **Evidence:** docs 22, 23; F-22.
 - **Acceptance:** every clip under selected root/folder visible or filtered with reason.
 - **Tests:** Wushu E 8,750 folder count; Melee 2,068 FP/286 TP; no agent/gun regression.
+- **Evidence 2026-12-12:** ability filter prefixes are now `FP_/TP_/AB_/ABTP_/ABCS_/CS_/EQ_`; melee is
+  `FP_/TP_/EQ_/EQTP_/GN_`. `selftest` **17/17** includes both prefix assertions. Selected ability rows now carry all
+  folder animations; explicit-map scoping still needs REL-01/REL-04.
 
 #### REL-03 — One-shot montage confidence
 
