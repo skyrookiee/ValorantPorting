@@ -863,3 +863,25 @@ VP_ACTION_SETS_OK 3 8
 
 50-Action stress: `VP_ANIMSET_ACTIONS_BEFORE 50`, `VP_ANIMSET_ACTIONS_AFTER 50`, `VP_ANIMSET_OK 50` (all fake users,
 same .blend reopened). Gate 2 is closed.
+
+## Phase 4 — Per-perspective guns (R-29/BL-01, F-39 fixed)
+
+- `MainViewModel.SendScene` detects when both FP and TP agent animations are in the scene and adds a second gun step
+  for the other target when the agent model set includes it.
+- The add-on `share_import_data` assigns each duplicate gun its own Object/AnimationData while sharing the source
+  armature and mesh data (materials/textures stay shared). This is the shared-data/per-object model from doc 26.
+
+Evidence (`test_per_perspective_gun.py`, Wushu/AK FP+TP scene):
+
+```text
+VP_FPTP_GUNS [('GN_AK_S0_Skelmesh_LOD0.ao', 'GN_AK_S0_Skelmesh_LOD0.ad', 'GN_Core_AK_S0_Reload'),
+              ('GN_AK_S0_Skelmesh_LOD0.ao.001', 'GN_AK_S0_Skelmesh_LOD0.ad', 'GNTP_Core_AK_S0_Reload')]
+VP_FPTP_MESH_DATA ['GN_AK_S0_Skelmesh_LOD0.md'] ['GN_AK_S0_Skelmesh_LOD0.md']
+VP_FPTP_TP_ACTION GNTP_Core_AK_S0_Reload True
+VP_FPTP_TP_ATTACHMENTS ['GN_AK_Magazine_S0_Staticmesh_LOD0.ao.001', 'GN_RedDot_S0_Skelmesh_LOD0.ao.001']
+VP_FPTP_GUNS_AFTER [same two objects, same shared data, same Actions]
+VP_FPTP_OK 2 9
+```
+
+The TP reload moves the TP gun body and its magazine/sight attachments; FP keeps its own GN reload Action. The previous
+"no gun is attached to TP_..." warning is gone.

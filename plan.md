@@ -235,7 +235,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | UI-06 / R-13 | todo | 3 |
 | UI-07 / R-14 | todo | 3 |
 | BL-02 / R-08 | done | 4 |
-| R-29 / BL-01 | todo | 4 |
+| R-29 / BL-01 | done | 4 |
 | BL-03 | todo | 4 |
 | BL-04 / R-26 | todo | 4 |
 | BL-06 | todo | 4 |
@@ -652,8 +652,14 @@ sets over eight persistent Actions.
 
 - **Goal:** FP and TP gun objects share mesh/material data but have independent animation; fix F-39.
 - **Evidence:** docs 26, 31; F-39.
-- **Acceptance:** TP reload moves gun/magazine/sight; no “no gun attached”; FP unaffected.
+- **Acceptance:** TP reload moves gun/magazine/sight; no "no gun attached"; FP unaffected.
 - **Tests:** fresh FP+TP scene; contact diagnostic both perspectives.
+- **Evidence 2026-12-12:** a scene with both animated perspectives now emits a second gun step for the other agent
+  rig; the add-on `share_import_data` gives the duplicate gun its own Object/AnimationData while sharing the
+  armature/mesh data. `test_per_perspective_gun.py` on Wushu/AK:
+  **2 gun armatures share `GN_AK_S0_Skelmesh_LOD0.ad` and `GN_AK_S0_Skelmesh_LOD0.md`; FP plays
+  `GN_Core_AK_S0_Reload`, TP plays `GNTP_Core_AK_S0_Reload`; TP has `GN_AK_Magazine…001` and
+  `GN_RedDot…001` attachments; no "no gun attached" warning; 9 Actions survive save/reopen**. R-29 done; F-39 fixed.
 
 #### BL-03 — Incremental export/conflict safety
 

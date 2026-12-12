@@ -2847,6 +2847,8 @@ def import_scene(data):
             else:
                 import_response(step, holder=rigs.get(target) if target else None, use_selection=False)
                 new_rigs = [o for o in bpy.data.objects if o not in before and o.type == 'ARMATURE']
+            if role == "gun" and new_rigs:
+                share_import_data([o for o in bpy.data.objects if o not in before])
         if role == "agent":
             for rig in new_rigs:
                 rigs.setdefault("agent:" + rig.name.split("_")[0].upper(), rig)
@@ -2998,6 +3000,24 @@ class VPORT_PT_action_library(bpy.types.Panel):
 
 
 ACTION_SET_CLASSES = [VPORT_OT_switch_action_set, VPORT_PT_action_library]
+
+
+def share_import_data(objects):
+    """Duplicate imports (the FP and TP guns in a synchronized scene) keep their own Object/AnimationData but reuse
+    the armature/mesh data. This is Blender's share-heavy-data, animate-objects model: materials/textures stay shared
+    and each perspective gets its own Action."""
+    shared = 0
+    for obj in objects:
+        if obj.type not in ('MESH', 'ARMATURE') or obj.data is None:
+            continue
+        base = obj.name.rsplit('.', 1)[0] if '.' in obj.name else obj.name
+        source = bpy.data.objects.get(base)
+        if source is None or source is obj or source.type != obj.type or source.data is None:
+            continue
+        obj.data = source.data
+        shared += 1
+    if shared:
+        Log.information(f"Shared mesh/armature data for {shared} duplicate object(s)")
 
 
 def add_socket_empties(armature, sockets, collection):

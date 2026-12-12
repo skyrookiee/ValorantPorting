@@ -495,12 +495,32 @@ public partial class MainViewModel
                 steps.Add(BlenderService.ExportMessage(data, settings));
                 pieces.Add(new ValorantPorting.Export.Unreal.UnrealSceneExport.Piece(data, settings));
             }
+            var animatedPerspectives = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (SceneAgentAnimation is { } sceneAgentPick) animatedPerspectives.Add(sceneAgentPick.Model);
+            if (withSteps?.AgentSteps is { } savedAgentSteps)
+                foreach (var savedStep in savedAgentSteps)
+                    if (SceneAnimationOf(savedStep.Animation) is { } savedAnimation)
+                        animatedPerspectives.Add(savedAnimation.Model);
             if (SceneGun is { } gun)
             {
                 var data = await ExportSceneAsset(gun);
                 var settings = SceneSettings(gun, "gun", SceneAgent != null ? $"agent:{rig}" : null);
                 steps.Add(BlenderService.ExportMessage(data, settings));
                 pieces.Add(new ValorantPorting.Export.Unreal.UnrealSceneExport.Piece(data, settings));
+                // FP and TP are different skeletons/animation sets: a single gun object cannot carry both the GN and
+                // GNTP Actions. Add a second gun object for the other animated perspective; the add-on shares its
+                // mesh/armature data and keeps independent Actions.
+                var secondaryRig = rig == "FP" ? "TP" : rig == "TP" ? "FP" : null;
+                var secondaryModel = secondaryRig == "FP" ? ECharacterModels.FirstPerson :
+                    secondaryRig == "TP" ? ECharacterModels.ThirdPerson : (ECharacterModels?)null;
+                if (secondaryRig != null && secondaryModel is { } wantedModel &&
+                    animatedPerspectives.Contains(secondaryRig) && agentModels.HasFlag(wantedModel))
+                {
+                    var secondData = await ExportSceneAsset(gun);
+                    var secondSettings = SceneSettings(gun, "gun", $"agent:{secondaryRig}");
+                    steps.Add(BlenderService.ExportMessage(secondData, secondSettings));
+                    pieces.Add(new ValorantPorting.Export.Unreal.UnrealSceneExport.Piece(secondData, secondSettings));
+                }
             }
             if (SceneAbility is { } ability && await ExportAbilityData(ability) is { } abilityData)
             {
