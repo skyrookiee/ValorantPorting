@@ -814,3 +814,19 @@ The common asset panel now shows:
 
 Per-tab selected-item panels already show name/source path/details, and the status bar carries catalog coverage plus
 the animation index count. `selftest` **47/47**.
+
+## Gate 2 status (2026-12-12)
+
+Passing clauses:
+
+- R-03/REL-01: 38,769 weapon slots (180 melee / 5,220), 2,119 ability entries, 0 missing/unresolved;
+  arm/gun pairs labeled exact/base/none.
+- R-20/REL-02: ability/melee filters expose FP/TP/AB/ABTP/ABCS/CS/EQ and FP/TP/EQ/EQTP/GN.
+- REL-03: 4,843 arm one-shots classified (951 exact, 1,194 base-S0, 2,698 no counterpart); no unlabeled exact pair.
+- REL-04: 178 ability owners / 109 with explicit maps / 29 labeled placeholders / 0 missing.
+- REL-05/R-15: Wushu char-select montage segments preserved; Blender marker test passes.
+
+Blocked clause:
+
+- REL-06 synchronized set manifest depends on BL-02 (Phase 4 Action library and one-click set switch). The headless
+  Wushu+AK `animset` scene (3 Actions / 12 PSAs) is the foundation but not a reusable set switch.

@@ -225,7 +225,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | REL-03 | done | 2 |
 | REL-04 | done | 2 |
 | REL-05 / R-15 | done | 2 |
-| REL-06 | todo | 2 |
+| REL-06 | blocked | 2 |
 | R-04 / UI-01 | done | 3 |
 | R-05 / BL-05 | todo | 3 |
 | UI-02 | todo | 3 |
@@ -556,8 +556,14 @@ abilities 130 roots/178 objects/61 model/69 effect-only, melee 180 skins/21 fami
 - **Evidence:** docs 04, 26; F-05.
 - **Acceptance:** one-click set switch in Blender; independent source clips retained.
 - **Deps:** BL-02.
+- **Blocker 2026-12-12:** the synchronized set manifest requires the Phase 4 BL-02 Action library / one-click set
+  switch. The existing `animset` scene proves the pairing foundation (Wushu+AK: 3 Actions / 12 PSAs, persisted), but
+  it is headless and not a reusable set switch. REL-06 is blocked until BL-02 lands; Gate 2's resolver/scope clauses
+  otherwise pass.
 
-**Gate 2:** resolver authority and ability/melee scopes pass; no unlabeled pairings.
+**Gate 2:** resolver authority and ability/melee scopes pass; no unlabeled pairings. **Partially closed 2026-12-12:**
+R-03, R-20, REL-02, REL-03, REL-04 and R-15 pass (38,769 weapon slots / 5,220 melee / 2,119 ability entries all
+resolved, labels on every pair). REL-06 is blocked on BL-02 (Phase 4 Action library / one-click set switch).
 
 ---
 
