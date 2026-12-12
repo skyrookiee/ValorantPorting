@@ -80,7 +80,7 @@ itself.
 | Family | Exact result |
 |---|---|
 | Agents | 30; **130 ability UIData entries** (20×4, 10×5); `StartingEquippableClasses` 6/7/8 for 20/9/1 |
-| Abilities | **178 path objects / 169 classes / 130 roots**; 61 model / 69 effect-only; 109 with explicit maps; **2,098 slots**; **8,750 catalog animations** (8,767 seq+montage); 174 DataTables; 123 UIData |
+| Abilities | **178 path objects / 169 classes / 130 roots**; 61 model / 69 effect-only; 109 with explicit maps; **2,098 root-representative slots** (2,119 raw / 2,090 non-placeholder union / 29 placeholders); **8,750 catalog animations** (8,767 seq+montage); 174 DataTables; 123 UIData |
 | Weapon skins | 1,443; **2,746 levels / 2,997 chromas**; **38,769 explicit slots**; 965 skin attachment overrides |
 | Melee | 180 skins; 296 levels / 442 chromas; **5,220 slots** (29/skin, 0 missing) |
 | Attachments | 11,929 packages / 15,118 assets / 3,816 textures; 15 normalized data assets |
@@ -534,7 +534,7 @@ non-placeholder union / 29 placeholders)**, melee 180 skins/21 families, skins 1
 
 #### REL-04 — Ability explicit maps
 
-- **Goal:** read 109 roots / 2,098 slots; validate target paths against catalog; show missing/placeholder.
+- **Goal:** read 109 roots / **2,098 root-representative slots** (2,119 raw / 2,090 non-placeholder union); validate target paths against catalog; show missing/placeholder.
 - **Evidence:** docs 22, 30.
 - **Acceptance:** **2,098 root-representative slots** (2,119 raw / 2,090 non-placeholder union); 0 unexplained missing.
 - **Evidence 2026-12-13:** `abilityslotaudit` resolves every non-placeholder target:
