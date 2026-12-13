@@ -3127,8 +3127,9 @@ ACTION_SET_CLASSES = [VPORT_OT_switch_action_set, VPORT_PT_action_library]
 def action_signature(action):
     if action is None:
         return None
-    return (len(action.fcurves),
-            sum(len(curve.keyframe_points) for curve in action.fcurves),
+    curves = _action_fcurves(action)
+    return (len(curves),
+            sum(len(curve.keyframe_points) for curve in curves),
             tuple(round(value, 4) for value in action.frame_range))
 
 

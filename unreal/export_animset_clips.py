@@ -52,13 +52,13 @@ def role_of_armature(armature):
 def role_of_action(action):
     name = action.name
     upper = name.upper()
-    if upper.startswith("FP_"):
+    if upper.startswith("FP_") or " FP " in upper or upper.endswith(" FP"):
         return "FP"
     if upper.startswith("GNTP_"):
         return "TPGUN"
     if upper.startswith("GN_"):
         return "GUN"
-    if upper.startswith("TP_") or "AGENT:TP" in upper:
+    if upper.startswith("TP_") or " TP " in upper or upper.startswith("TP"):
         return "TP"
     return None
 
