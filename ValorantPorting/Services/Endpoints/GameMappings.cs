@@ -15,7 +15,7 @@ namespace ValorantPorting.Services.Endpoints;
 //
 // Online/uedb mappings are deliberately unsupported: they lag the live game (13.11 at this baseline) and parsing
 // 13.11 packages with a 13.09/other-build mapping produces wrong or unreadable data.
-public static class UedbMappings
+public static class GameMappings
 {
     private const string FallbackAesKey = "0x4BE71AF2459CF83899EC9DC2CB60E22AC4B3047E0211034BBABE9D174C069DD6";
     private const string LocalMappingPattern = "VALORANT_local_*.usmap";
@@ -141,7 +141,7 @@ public static class UedbMappings
     }
 }
 
-// Watches the log for game files that failed to read (see UedbMappings.CheckAfterReadError)
+// Watches the log for game files that failed to read (see GameMappings.CheckAfterReadError)
 public class ReadErrorWatch(string mappingsDir) : Serilog.Core.ILogEventSink
 {
     public void Emit(Serilog.Events.LogEvent logEvent)
@@ -151,7 +151,7 @@ public class ReadErrorWatch(string mappingsDir) : Serilog.Core.ILogEventSink
         {
             if (error is CUE4Parse.UE4.Exceptions.ParserException)
             {
-                UedbMappings.CheckAfterReadError(mappingsDir);
+                GameMappings.CheckAfterReadError(mappingsDir);
                 return;
             }
         }

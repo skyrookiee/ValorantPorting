@@ -59,7 +59,7 @@ internal static class Program
                               ?? Path.Combine(AppContext.BaseDirectory, "Mappings");
             var pakRoot = Environment.GetEnvironmentVariable("VALORANT_PAKS")
                           ?? @"F:\Riot Games\VALORANT\live\ShooterGame\Content\Paks";
-            var mapping = await UedbMappings.ResolveMappingsAsync(mappingsDir, pakRoot);
+            var mapping = await GameMappings.ResolveMappingsAsync(mappingsDir, pakRoot);
             if (mapping is null)
             {
                 Console.WriteLine("MAPPINGPROBE none dir=" + mappingsDir);
@@ -69,7 +69,7 @@ internal static class Program
                 .MappingsForGame.Types.Count;
             var bytes = File.ReadAllBytes(mapping);
             var sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
-            Console.WriteLine($"MAPPINGPROBE path={mapping} version={UedbMappings.LoadedVersion} " +
+            Console.WriteLine($"MAPPINGPROBE path={mapping} version={GameMappings.LoadedVersion} " +
                               $"bytes={bytes.Length} types={types} sha256={sha}");
             return types > 0 ? 0 : 1;
         }
@@ -4331,7 +4331,7 @@ internal static class Program
         var onlineMapping = Path.Combine(mappingDir, "VALORANT_13.11_br.usmap");
         File.WriteAllText(localMapping, "local");
         File.WriteAllText(onlineMapping, "online");
-        var removedMappings = UedbMappings.StripOnlineMappings(mappingDir);
+        var removedMappings = GameMappings.StripOnlineMappings(mappingDir);
         Check("mapping strip online", removedMappings == 1 && File.Exists(localMapping) &&
                                       !File.Exists(onlineMapping));
         try { Directory.Delete(mappingDir, true); } catch { }

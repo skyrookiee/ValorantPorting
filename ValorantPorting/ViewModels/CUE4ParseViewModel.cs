@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -52,7 +52,7 @@ public class CUE4ParseViewModel : ObservableObject
     {
         if (Provider is null) return;
 
-        var mappingsPath = await UedbMappings.ResolveMappingsAsync(MappingsDir, _installDirectory);
+        var mappingsPath = await GameMappings.ResolveMappingsAsync(MappingsDir, _installDirectory);
         if (mappingsPath is null)
         {
             AppLog.Warning($"No local UsmapGen mapping could be loaded from \"{MappingsDir}\". " +
@@ -110,7 +110,7 @@ public class CUE4ParseViewModel : ObservableObject
 
     private async Task InitializeKeys()
     {
-        await Provider.SubmitKeyAsync(Globals.ZERO_GUID, new FAesKey(UedbMappings.AesKey));
+        await Provider.SubmitKeyAsync(Globals.ZERO_GUID, new FAesKey(GameMappings.AesKey));
     }
 
 

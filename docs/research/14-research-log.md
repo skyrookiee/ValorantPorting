@@ -1380,6 +1380,6 @@ MAPPINGPROBE path=...\Mappings\VALORANT_local_238137960_639321853596102044.usmap
 The same probe against the app's `bin\Release\net10.0-windows\Mappings` (which also contained online mappings during
 the check) resolves the local file, not `VALORANT_13.11_br.usmap`. A plant test in a temp folder deleted
 `VALORANT_13.11_br.usmap` and kept the local file (`StripOnlineMappings`); `selftest` is **70/70**. `rg` finds no
-`uedb`/`HttpClient` path in `UedbMappings`/`LocalMappings`. `classscan 500 AbilityPrimaryAsset` remains 178 packages,
+`uedb`/`HttpClient` path in `GameMappings`/`LocalMappings`. `classscan 500 AbilityPrimaryAsset` remains 178 packages,
 0 failed, 0 errors. The generated mapping is intentionally not committed (`docs/AUDIT_AND_PLAN.md`); it lives under
 the app's `Mappings` folder.
