@@ -55,7 +55,8 @@ public class CUE4ParseViewModel : ObservableObject
         var mappingsPath = await UedbMappings.ResolveMappingsAsync(MappingsDir, _installDirectory);
         if (mappingsPath is null)
         {
-            AppLog.Warning($"No mappings found in \"{MappingsDir}\" and none could be downloaded. Valorant assets will fail to parse without them.");
+            AppLog.Warning($"No local UsmapGen mapping could be loaded from \"{MappingsDir}\". " +
+                           "Valorant assets will fail to parse without one; point the app at the local game install.");
         }
         else
         {

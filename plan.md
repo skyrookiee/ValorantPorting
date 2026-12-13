@@ -70,6 +70,7 @@ itself.
 | .NET SDK | 10.0.301 |
 | CUE4Parse | 1.2.2.202612 |
 | CUE4Parse-Conversion | vendored Apache-2.0 fork (ImageSharp removed) |
+| UsmapGen mapping | `VALORANT_local_238137960_639321853596102044.usmap` · 694,998 B · 16,416 types · SHA-256 `933794A2…F0BC` |
 | Blender | 5.2.5 LTS (CI; fixture tests also pass) |
 | Paks | 70 files / 32.28 GB |
 | Full header scan | 293,283 packages / 368,434 assets / 74,724 classes / 0 failures / 34.55 s |
@@ -210,6 +211,7 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
 | R-16 | done | 0 |
 | FND-04 | done | 0 |
 | FND-05 | done | 0 |
+| FND-06 / R-30 | done | 0 |
 | R-19 / CAT-02 | done | 1 |
 | CAT-01 | done | 1 |
 | R-21 / CAT-04 | done | 1 |
@@ -326,9 +328,25 @@ lists goal, evidence, acceptance and tests. A task is not done until its tests p
   in the status bar: agents, skins (melee split), ability primary objects, maps. Animation index state/count is bound
   in the Animations tab.
 
-**Gate 0:** build, `selftest`, MetadataIndex tests and coverage dashboard pass. **Closed 2026-12-12:** build 0 errors,
-`selftest` 24/24, metaindex cold 40.5 s / warm 1.30 s, classscan and animindex counts unchanged, corrupt cache
-quarantined. R-01, R-02, R-16, FND-04 and FND-05 are done.
+#### FND-06 / R-30 - Local-only UsmapGen mappings
+
+- **Goal:** generate the `.usmap` for the installed game build with the embedded
+  [UsmapGen](https://github.com/Ka1serM/UsmapGen); never download or use an online mapping; remove online files.
+- **Evidence:** docs `AUDIT_AND_PLAN.md` §2.3; SEC-01 pin.
+- **Acceptance:** `VALORANT_local_<exe-size>_<exe-mtime>.usmap` loads with a non-zero type count; no uedb/HTTP path
+  in the mapping service; an online `VALORANT_<version>*.usmap` is deleted and never selected.
+- **Evidence 2026-12-13:** `usmapgen.exe` generated the mapping from the installed
+  `VALORANT-Win64-Shipping.exe` in **10.21 s**: **694,998 bytes**, SHA-256
+  `933794A2C5D2514BEA73E1D91A2EF8519704680395612685D8B3AC12B7C7F0BC`, **16,416 types**. `mappingprobe` resolves
+  `Mappings\VALORANT_local_238137960_639321853596102044.usmap (local)` in both the harness and the app bin (the
+  app bin also contained online mappings during the check). `StripOnlineMappings` deleted a planted
+  `VALORANT_13.11_br.usmap` and kept the local file; `selftest` **70/70** includes that strip test. `rg` finds no
+  `uedb`/`HttpClient` path in the mapping service. `classscan 500 AbilityPrimaryAsset` remains **178 packages /
+  0 failed / 0 errors**. FND-06 done.
+
+**Gate 0:** build, `selftest`, MetadataIndex tests, local mappings and coverage dashboard pass. **Closed 2026-12-13:**
+build 0 errors, `selftest` 70/70, metaindex cold 52.3 s / warm 1.36 s, classscan and animindex counts unchanged,
+corrupt cache quarantined, UsmapGen local mapping verified. R-01, R-02, R-16, FND-04, FND-05 and FND-06 are done.
 
 ---
 
@@ -965,7 +983,7 @@ reductions / 0 missing.
   `NEGCORPUS_REAL ... defects=0`; `NEGCORPUS_CASE truncated kind=Truncated`; `bad_name_map kind=BadNameMap`;
   `missing_bulk kind=MissingBulkData`; `class_mismatch kind=ClassMismatch`; `cycle kind=CyclicReference`;
   `NEGCORPUS_CONTINUE scanned=3 succeeded=2 failed=1 stopped=False`; `NEGCORPUS_STRICT ... stopped=True`;
-  `NEGCORPUS_SCAN scanned=2 failed=1 stopped=False errors=1`; `NEGCORPUS_OK passed=10 failed=0`. `selftest` **69/69** (includes the ImageSharp-free Gray16 PNG writer and the manifest provenance checks).
+  `NEGCORPUS_SCAN scanned=2 failed=1 stopped=False errors=1`; `NEGCORPUS_OK passed=10 failed=0`. `selftest` **70/70** (includes the ImageSharp-free Gray16 PNG writer, manifest provenance and the online-mapping strip test).
   The `classscan 500 AbilityPrimaryAsset` integration scan reports 178/178 packages, 356 assets, 0 failed. SEC-06 done.
 
 **Gate 7:** security/reliability green. **Closed 2026-12-13:** SEC-01 (ImageSharp removed by vendoring the conversion),
@@ -1014,7 +1032,7 @@ FUT-03 pass; no Unreal/gameplay implementation was added.
 
 ### Final gate audit (2026-12-13)
 
-- `selftest` **69/69**; `negcorpus` **10/10**; metadata schema `/6`; warm `metaindex` **1,359 ms** from cache with
+- `selftest` **70/70**; `negcorpus` **10/10**; metadata schema `/6`; warm `metaindex` **1,359 ms** from cache with
   **0 failed / 0 errors**.
 - `classscan 20000 Equippables/Guns`: **20,000 packages / 25,783 assets / 0 failed / 0 errors**; full `metaindex` schema-`/6` pass: **293,283 packages / 368,434 assets / 74,724 classes / 21,886 animations / 52,344 ms / 0 failed**, no error records.
 - `abilityslotaudit`: **178 owners / 109 with slots / 2,119 raw / 2,098 root-representative / 2,090
@@ -1033,6 +1051,8 @@ FUT-03 pass; no Unreal/gameplay implementation was added.
   [49036249456](https://github.com/skyrookiee/ValorantPorting/actions/runs/49036249456) green on `0c55ff0`.
 - `fidelityaudit`: **2/2 source meshes** (Wushu TP LOD0 14,627/64,551/4 sections/2 UV; AK Hellfire LOD0
   8,854/39,090/1/1).
+- Mappings: **local-only** `VALORANT_local_238137960_639321853596102044.usmap` from UsmapGen (694,998 B, SHA-256
+  `933794A2…F0BC`, 16,416 types); online `VALORANT_<version>*.usmap` stripped, no uedb/HTTP path.
 - Dependency advisory check: **no vulnerable packages** for the app or vendored conversion.
 - Full `exportaudit` on 2026-12-13 after the conversion swap: **skins=1443 / skins_ok=1443 / levels=2746 /
   chromas=2997 / exports=7186 / failures=0** — the exact FID-05 baseline.

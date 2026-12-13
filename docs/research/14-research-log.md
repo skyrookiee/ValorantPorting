@@ -3,7 +3,8 @@
 This is the working log for the deep audit. It records what was inspected, what was measured, what was
 contradicted, and what remains unverified. It is documentation-only.
 
-> **Latest status 2026-12-13:** all phase gates are closed. `selftest` is **69/69**; the parser negative corpus is
+> **Latest status 2026-12-13:** all phase gates are closed. `selftest` is **70/70**; mappings are local-only
+> UsmapGen output for the installed 13.11 executable; the parser negative corpus is
 > **10/10**; the ImageSharp advisory is removed (vendored conversion); Blender 5.2.5 runs in CI and blocks releases;
 > ability/weapon/map/display/anim-state audits reproduce the documented counts. The detailed evidence is in the
 > dated sections at the end of this log.
@@ -1210,7 +1211,7 @@ metadata schema to `/6` so the cache stores the last failure count/errors. A 178
 `classscan 500 AbilityPrimaryAsset` reports `scanned=178 assets=356 classes=179 failed=0 errors=0`, and a
 20,000-package `classscan 20000 Equippables/Guns` reports `scanned=20000 assets=25783 classes=5806 failed=0
 errors=0`, so the validators do not false-positive on real IoStore packages. The full schema-/6 `metaindex` pass reports **293,283 packages / 368,434 assets / 74,724 classes / 21,886 animations / 52,344 ms / 0 failed** with no `METAINDEX_ERROR` lines; the warm cache reload is **1,359 ms**
-with 0 failed/0 errors. `selftest` is **69/69** (the last
+with 0 failed/0 errors. `selftest` is **70/70** (the last
 checks cover the ImageSharp-free Gray16 PNG writer and manifest provenance).
 
 ## Phase 4 - Blender regression CI on a hosted runner (R-06); Gate 4 closed
@@ -1350,3 +1351,35 @@ instances=6136 missing=0 unsupported=200 (source LOD reductions)
 
 The prior file-level run reported 3,966 components; the one-component difference is the manifest's component
 classification, while instances/lights/missing/unsupported reproduce exactly.
+
+## Local-only UsmapGen mappings (FND-06/R-30, 2026-12-13)
+
+The installed game is **13.11**; uedb's online mapping does not match it. The app now has one mapping source: the
+`.usmap` generated from the installed `VALORANT-Win64-Shipping.exe` by the embedded
+[UsmapGen](https://github.com/Ka1serM/UsmapGen). The online download path was removed and downloaded
+`VALORANT_<version>*.usmap` files are stripped.
+
+Generated on the live install:
+
+```text
+usmapgen.exe "F:\Riot Games\VALORANT\live\ShooterGame\Binaries\Win64\VALORANT-Win64-Shipping.exe" \
+  "%TEMP%\opencode\usmapgen-verify\VALORANT.usmap"
+→ 10.21 s, 694,998 bytes
+sha256 = 933794A2C5D2514BEA73E1D91A2EF8519704680395612685D8B3AC12B7C7F0BC
+```
+
+The executable cache key is `238137960_639321853596102044` (size + UTC mtime), so a game patch regenerates the
+mapping automatically. `mappingprobe`:
+
+```text
+MAPPINGPROBE path=...\Mappings\VALORANT_local_238137960_639321853596102044.usmap
+  version=VALORANT_local_238137960_639321853596102044.usmap (local)
+  bytes=694998 types=16416 sha256=933794A2...
+```
+
+The same probe against the app's `bin\Release\net10.0-windows\Mappings` (which also contained online mappings during
+the check) resolves the local file, not `VALORANT_13.11_br.usmap`. A plant test in a temp folder deleted
+`VALORANT_13.11_br.usmap` and kept the local file (`StripOnlineMappings`); `selftest` is **70/70**. `rg` finds no
+`uedb`/`HttpClient` path in `UedbMappings`/`LocalMappings`. `classscan 500 AbilityPrimaryAsset` remains 178 packages,
+0 failed, 0 errors. The generated mapping is intentionally not committed (`docs/AUDIT_AND_PLAN.md`); it lives under
+the app's `Mappings` folder.

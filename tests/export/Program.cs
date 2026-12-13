@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CUE4Parse.UE4.Assets.Exports;
 using CUE4Parse.UE4.Assets.Exports.Wwise;
 using CUE4Parse.UE4.Objects.UObject;
+using CUE4Parse.MappingsProvider.Usmap;
 using CUE4Parse_Conversion.Dto;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -13,6 +14,7 @@ using ValorantPorting.AppUtils;
 using ValorantPorting.Export;
 using ValorantPorting.Export.Blender;
 using ValorantPorting.Services;
+using ValorantPorting.Services.Endpoints;
 using ValorantPorting.ViewModels;
 using ValorantPorting.Views.Controls;
 
@@ -50,6 +52,27 @@ internal static class Program
 
         if (args.Contains("selftest"))
             return RunSelfTest();
+
+        if (args.Contains("mappingprobe"))
+        {
+            var mappingsDir = Environment.GetEnvironmentVariable("VP_MAPPINGS_DIR")
+                              ?? Path.Combine(AppContext.BaseDirectory, "Mappings");
+            var pakRoot = Environment.GetEnvironmentVariable("VALORANT_PAKS")
+                          ?? @"F:\Riot Games\VALORANT\live\ShooterGame\Content\Paks";
+            var mapping = await UedbMappings.ResolveMappingsAsync(mappingsDir, pakRoot);
+            if (mapping is null)
+            {
+                Console.WriteLine("MAPPINGPROBE none dir=" + mappingsDir);
+                return 1;
+            }
+            var types = new CUE4Parse.MappingsProvider.Usmap.FileUsmapTypeMappingsProvider(mapping)
+                .MappingsForGame.Types.Count;
+            var bytes = File.ReadAllBytes(mapping);
+            var sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes));
+            Console.WriteLine($"MAPPINGPROBE path={mapping} version={UedbMappings.LoadedVersion} " +
+                              $"bytes={bytes.Length} types={types} sha256={sha}");
+            return types > 0 ? 0 : 1;
+        }
 
         if (args.Contains("manifestprobe"))
         {
@@ -89,6 +112,13 @@ internal static class Program
         {
             Console.WriteLine("NO_PROVIDER");
             return 2;
+        }
+
+        var mappingOverride = Environment.GetEnvironmentVariable("VALORANT_MAPPINGS");
+        if (!string.IsNullOrWhiteSpace(mappingOverride) && File.Exists(mappingOverride))
+        {
+            vm.Provider.MappingsContainer = new FileUsmapTypeMappingsProvider(mappingOverride);
+            Console.WriteLine("MAPPING_OVERRIDE " + mappingOverride);
         }
 
         if (args.Contains("soundprobe"))
@@ -4293,6 +4323,18 @@ internal static class Program
             key => key == "truncated" ? throw new EndOfStreamException() : key, AssetLoadMode.Strict);
         Check("negative corpus strict stops", strictBatch is { Scanned: 1, Succeeded: 1, Failed: 1, Stopped: true } &&
                                                strictBatch.Errors[0].Kind == AssetErrorKind.Truncated);
+
+        // Local-only mappings: an online VALORANT_<version>.usmap is removed, the UsmapGen local file is kept.
+        var mappingDir = Path.Combine(Path.GetTempPath(), "vp-mappings-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(mappingDir);
+        var localMapping = Path.Combine(mappingDir, "VALORANT_local_selftest.usmap");
+        var onlineMapping = Path.Combine(mappingDir, "VALORANT_13.11_br.usmap");
+        File.WriteAllText(localMapping, "local");
+        File.WriteAllText(onlineMapping, "online");
+        var removedMappings = UedbMappings.StripOnlineMappings(mappingDir);
+        Check("mapping strip online", removedMappings == 1 && File.Exists(localMapping) &&
+                                      !File.Exists(onlineMapping));
+        try { Directory.Delete(mappingDir, true); } catch { }
 
         // SEC-01: the vendored conversion writes the landscape heightmap PNG itself (no ImageSharp).
         var heightmap = new CUE4Parse_Conversion.Dto.LandscapeHeightmap(2, 2);

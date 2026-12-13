@@ -10,8 +10,9 @@ using ValorantPorting.Services;
 
 namespace ValorantPorting.Services.Endpoints;
 
-// Generates mappings from the installed game executable with the embedded UsmapGen, so a game patch doesn't depend
-// on uedb.dev having published mappings for it yet. The executable is only read as data; the game is never started.
+// Generates mappings from the installed game executable with the embedded UsmapGen. This is the only mapping source:
+// online mappings lag the live build (13.11 at this baseline), so the app never downloads or uses one. The executable
+// is only read as data; the game is never started.
 public static class LocalMappings
 {
     public const string ToolName = "usmapgen.exe";
@@ -72,7 +73,7 @@ public static class LocalMappings
         return File.Exists(path) && IsValid(path) ? path : null;
     }
 
-    // Returns a usable local mapping, generating one if needed. Null means "use the online/local-file fallback".
+    // Returns a usable local mapping, generating one if needed. Null means no local mapping is available.
     public static async Task<string?> EnsureMappingAsync(string mappingsDir, string? paksDirectory,
         CancellationToken cancellationToken = default)
     {
@@ -100,7 +101,7 @@ public static class LocalMappings
         var tool = BlenderAddonInstaller.EnsureUsmapGen();
         if (tool is null)
         {
-            AppLog.Information("This build has no local mapping generator; the downloaded mappings will be used.");
+            AppLog.Warning("This build has no local mapping generator (usmapgen.exe), and online mappings are not used.");
             return null;
         }
 
@@ -122,7 +123,7 @@ public static class LocalMappings
         catch (Exception ex)
         {
             TryDelete(temp);
-            AppLog.Warning($"Could not generate local mappings ({ex.Message}); the downloaded mappings will be tried.");
+            AppLog.Warning($"Could not generate local mappings ({ex.Message}); no online mapping will be used.");
             return null;
         }
     }

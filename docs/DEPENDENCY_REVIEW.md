@@ -47,6 +47,11 @@ against the same pinned `CUE4Parse` package.
 Oodle is downloaded through CUE4Parse's helper; the app does not add a separate unpinned download. The CUE4Parse
 NuGet package supplies `CUE4Parse-Natives.dll`.
 
+Game mappings are **local-only**: the app runs the pinned UsmapGen on the installed
+`VALORANT-Win64-Shipping.exe` and uses `VALORANT_local_<size>_<mtime>.usmap`. It does not download or use uedb/online
+mappings, and strips `VALORANT_<version>*.usmap` files from the mapping folder. This baseline generated a
+694,998-byte mapping with 16,416 types (SHA-256 `933794A2C5D2514BEA73E1D91A2EF8519704680395612685D8B3AC12B7C7F0BC`).
+
 ## Review cadence
 
 - Every push/PR: `ci.yml` runs the blocking advisory check and `selftest`.

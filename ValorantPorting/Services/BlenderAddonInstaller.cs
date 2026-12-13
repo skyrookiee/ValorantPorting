@@ -37,7 +37,7 @@ public static class BlenderAddonInstaller
     // ---- UsmapGen (local mappings from the game executable)
 
     // Puts the built-in UsmapGen next to the app and returns its path. Null when this build doesn't have it (dev
-    // build): the caller then falls back to the downloaded mappings.
+    // build): no mapping is available, and online mappings are not used.
     public static string? EnsureUsmapGen()
     {
         try
@@ -50,7 +50,7 @@ public static class BlenderAddonInstaller
         }
         catch (Exception ex)
         {
-            AppLog.Warning($"Could not unpack usmapgen.exe next to the app ({ex.Message}); downloaded mappings will be used.");
+            AppLog.Warning($"Could not unpack usmapgen.exe next to the app ({ex.Message}); no online mapping will be used.");
             return null;
         }
     }
