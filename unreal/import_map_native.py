@@ -37,7 +37,7 @@ def to_transform(data):
 def set_transform(component, data):
     transform = to_transform(data)
     try:
-        component.set_world_transform(transform, False)
+        component.set_world_transform(transform, False, False)
     except Exception as error:
         unreal.log_warning("VP_MAP_TRANSFORM_FAILED " + component.get_name() + " " + str(error))
     return transform
