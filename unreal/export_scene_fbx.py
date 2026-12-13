@@ -28,6 +28,7 @@ def parse_args():
     parser.add_argument("--out", required=True, help="output base path; _agent/_gun/_ability.fbx are written beside it")
     parser.add_argument("--report", required=True)
     parser.add_argument("--fps", type=int, default=60)
+    parser.add_argument("--mesh-out", default=None, help="optional skinned mesh+armature FBX output")
     return parser.parse_args(argv)
 
 
@@ -105,6 +106,32 @@ def export_armature(armature, path):
     )
 
 
+def export_skinned_mesh(armature, path):
+    """Export the armature plus every mesh skinned to it as one FBX (bind pose, no action)."""
+    bpy.ops.object.select_all(action="DESELECT")
+    armature.select_set(True)
+    selected = [armature]
+    for obj in bpy.data.objects:
+        if obj.type != "MESH":
+            continue
+        if any(mod.type == "ARMATURE" and mod.object == armature for mod in obj.modifiers):
+            obj.select_set(True)
+            selected.append(obj)
+    bpy.context.view_layer.objects.active = armature
+    bpy.ops.export_scene.fbx(
+        filepath=path,
+        use_selection=True,
+        object_types={"ARMATURE", "MESH"},
+        bake_anim=False,
+        add_leaf_bones=False,
+        primary_bone_axis="Y",
+        secondary_bone_axis="X",
+        mesh_smooth_type="FACE",
+        use_mesh_modifiers=True,
+    )
+    return len(selected) - 1
+
+
 def main():
     args = parse_args()
     report = {
@@ -137,6 +164,17 @@ def main():
         if not extension:
             extension = ".fbx"
         os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+
+        if args.mesh_out:
+            mesh_rigs = agents + guns
+            for index, rig in enumerate(mesh_rigs):
+                mesh_path = args.mesh_out
+                if len(mesh_rigs) > 1:
+                    mesh_base, mesh_ext = os.path.splitext(args.mesh_out)
+                    mesh_path = mesh_base + "_" + str(index) + (mesh_ext or ".fbx")
+                meshes = export_skinned_mesh(rig, mesh_path)
+                report.setdefault("mesh_fbx", []).append(
+                    {"armature": rig.name, "fbx": mesh_path, "meshes": meshes})
 
         def write(kind, rig):
             action = rig.animation_data.action if rig.animation_data else None

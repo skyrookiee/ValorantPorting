@@ -40,6 +40,18 @@ BLENDS = {
     "Additive": ("M_VP_Additive", "BLEND_ADDITIVE"),
 }
 
+# The master must compile even before any instance overrides its textures. UE 5.8 rejects
+# unassigned Normal/LinearColor texture parameters because the engine default is a Color
+# texture, so seed them with real imported textures of the matching sampler type.
+DEFAULT_NORMAL_TEXTURE = (
+    "/Game/ValorantPorting/Skirmish_A/Materials/Textures/Ground_M0_StoneBricks_NM."
+    "Ground_M0_StoneBricks_NM"
+)
+DEFAULT_MRA_TEXTURE = (
+    "/Game/ValorantPorting/Skirmish_A/Materials/Textures/Ground_M0_StoneBricks_MRA."
+    "Ground_M0_StoneBricks_MRA"
+)
+
 
 def blend_family(blend):
     """Map source blend-mode names to the four portable master families."""
@@ -148,6 +160,9 @@ def create_master(blend, two_sided=False, switch_names=None, extra_textures=None
     # Metallic (R), roughness (G) and occlusion (B) from the packed MRA texture.
     mra = _texture(material, "MetallicRoughnessTexture", -700, 300,
                    unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    mra_default = unreal.EditorAssetLibrary.load_asset(DEFAULT_MRA_TEXTURE)
+    if mra_default:
+        mra.set_editor_property("texture", mra_default)
     metallic = _scalar(material, "MetallicFactor", 1.0, -700, 450)
     metallic_mul = _multiply(material, mra, "R", metallic, "", -350, 350)
     _property(metallic_mul, "", unreal.MaterialProperty.MP_METALLIC)
@@ -161,6 +176,9 @@ def create_master(blend, two_sided=False, switch_names=None, extra_textures=None
     _property(occlusion_mul, "", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
 
     normal = _texture(material, "NormalTexture", -700, 800, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+    normal_default = unreal.EditorAssetLibrary.load_asset(DEFAULT_NORMAL_TEXTURE)
+    if normal_default:
+        normal.set_editor_property("texture", normal_default)
     _property(normal, "RGB", unreal.MaterialProperty.MP_NORMAL)
 
     # Emissive: texture RGB * factor * strength.
@@ -187,8 +205,6 @@ def create_master(blend, two_sided=False, switch_names=None, extra_textures=None
         if name in used_textures:
             continue
         sampler = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
-        if name == "OcclusionTexture":
-            sampler = unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR
         _texture(material, name, -700, y, sampler)
         y += 180
     for name in SCALARS:
